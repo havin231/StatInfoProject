@@ -245,6 +245,9 @@
                     <span><i class="fas fa-bell me-2"></i>{{ _('Notifications Hub') }}</span>
                     {% if total_notifications_count %}<span class="badge bg-secondary">{{ total_notifications_count }}</span>{% endif %}
                 </a>
+                <a href="{{ url_for('admin.admin_emails') }}" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-envelope-open-text me-2"></i>{{ _('Automated Emails & Settings') }}
+                </a>
                 <hr class="text-muted opacity-25 my-1">
                 <a href="/admin/system/commands" class="btn btn-outline-body btn-sm">
                     <i class="fas fa-terminal me-2"></i>{{ _('System Commands') }}

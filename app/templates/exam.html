@@ -82,21 +82,52 @@
                                         <option value="female">{{ _('Female') }}</option>
                                     </select>
                                 </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-bold">{{ _('Your Email') }} <span class="text-danger">*</span></label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="email" name="taker_email" id="taker_email" class="form-control"
+                                            placeholder="name@example.com" {% if not unlocked_student and not is_restricted %}required{% endif %}>
+                                        {% if email_verification_required %}
+                                        <button type="button" class="btn btn-outline-primary"
+                                            onclick="window.sendEmailOtp('taker_email', 'guest', 'examOtpStatus', this)">
+                                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                    <div id="examOtpStatus" class="d-none"></div>
+                                </div>
+                                {% if email_verification_required %}
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">{{ _('Email Verification Code') }} <span class="text-danger">*</span></label>
+                                    <input type="text" name="email_otp" id="taker_email_otp"
+                                        class="form-control form-control-sm font-monospace" maxlength="6" pattern="[0-9]{6}"
+                                        placeholder="{{ _('6-digit code') }}" {% if not unlocked_student and not is_restricted %}required{% endif %}>
+                                </div>
+                                {% endif %}
                             </div>
-                            <div class="form-check mt-3">
-                                <input class="form-check-input" type="checkbox" name="generate_exam_guest_code" id="generate_exam_guest_code" value="1">
-                                <label class="form-check-label small text-muted" for="generate_exam_guest_code">
-                                    {{ _('Generate an 8-character Guest Exam Code so I can skip entering my details next time (separate from student codes)') }}
-                                </label>
+                            <div class="small text-muted mt-3">
+                                <i class="fas fa-key me-1 text-primary"></i>
+                                {{ _('Your unified 8-character Guest Code will be emailed automatically after submitting (separate from Student Codes).') }}
                             </div>
                         </div>
 
-                        <!-- GUEST EXAM CODE FIELD -->
+                        <!-- GUEST CODE FIELD -->
                         <div id="guestCodeField" class="d-none">
-                            <label class="form-label small fw-bold">{{ _('Guest Exam Code') }} <span class="text-danger">*</span></label>
+                            <label class="form-label small fw-bold">{{ _('8-Char Guest Code') }} <span class="text-danger">*</span></label>
                             <input type="text" name="exam_guest_code" id="exam_guest_code"
-                                   class="form-control form-control-sm font-monospace text-uppercase"
-                                   placeholder="{{ _('Enter your 8-character Guest Exam Code') }}">
+                                   class="form-control form-control-sm font-monospace text-uppercase mb-2"
+                                   placeholder="{{ _('Enter your 8-character Guest Code') }}">
+                            <div class="p-2 rounded border bg-body-tertiary">
+                                <div class="small text-muted mb-1">{{ _('Forgot your 8-char code? Resend it to your email:') }}</div>
+                                <div class="input-group input-group-sm">
+                                    <input type="email" id="examResendEmail" class="form-control" placeholder="name@example.com">
+                                    <button type="button" class="btn btn-outline-secondary"
+                                        onclick="window.resendGuestCode('examResendEmail', 'examResendStatus', this)">
+                                        <i class="fas fa-envelope me-1"></i>{{ _('Resend Code') }}
+                                    </button>
+                                </div>
+                                <div id="examResendStatus" class="d-none"></div>
+                            </div>
                         </div>
 
                         <!-- STUDENT CODE FIELD -->
@@ -190,6 +221,8 @@
         const codeBox = document.getElementById('studentCodeField');
         const dobEl = document.getElementById('taker_birth_date');
         const genderEl = document.getElementById('taker_gender');
+        const emailEl = document.getElementById('taker_email');
+        const otpEl = document.getElementById('taker_email_otp');
         const guestCodeEl = document.getElementById('exam_guest_code');
         const codeEl = document.getElementById('student_code');
         if (!guestBox || !codeBox) return;
@@ -199,6 +232,8 @@
         codeBox.classList.add('d-none');
         if (dobEl) dobEl.required = false;
         if (genderEl) genderEl.required = false;
+        if (emailEl) emailEl.required = false;
+        if (otpEl) otpEl.required = false;
         if (guestCodeEl) guestCodeEl.required = false;
         if (codeEl) codeEl.required = false;
 
@@ -212,6 +247,8 @@
             guestBox.classList.remove('d-none');
             if (dobEl) dobEl.required = true;
             if (genderEl) genderEl.required = true;
+            if (emailEl) emailEl.required = true;
+            if (otpEl) otpEl.required = true;
         }
     }
 
@@ -224,12 +261,10 @@
                 if (!form) return;
                 const state = {};
                 form.querySelectorAll('input[type="radio"]:checked').forEach(r => { state[r.name] = r.value; });
-                ['taker_name', 'taker_birth_date', 'taker_gender', 'exam_guest_code', 'student_code'].forEach(id => {
+                ['taker_name', 'taker_birth_date', 'taker_gender', 'taker_email', 'taker_email_otp', 'exam_guest_code', 'student_code'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el && el.value) state[id] = el.value;
                 });
-                const chk = document.getElementById('generate_exam_guest_code');
-                if (chk && chk.checked) state.generate_exam_guest_code = true;
                 sessionStorage.setItem(EXAM_STATE_KEY, JSON.stringify(state));
             }
         });
@@ -242,10 +277,7 @@
                     if (r) { r.checked = true; switchTakerMode(state.taker_mode); }
                 }
                 Object.entries(state).forEach(([k, v]) => {
-                    if (k === 'generate_exam_guest_code') {
-                        const chk = document.getElementById('generate_exam_guest_code');
-                        if (chk) chk.checked = Boolean(v);
-                    } else if (k.startsWith('q_')) {
+                    if (k.startsWith('q_')) {
                         const radio = document.querySelector(`input[name="${k}"][value="${v}"]`);
                         if (radio) radio.checked = true;
                     } else if (k !== 'taker_mode') {

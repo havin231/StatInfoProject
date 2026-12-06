@@ -579,3 +579,31 @@ Whenever a change or new feature is added, append a new version block following 
   - Updated all 76 Kurdish translations (0 remaining) and compiled `messages.mo`.
   - Updated `tests/test_v090_features.py` & `tests/test_v091_features.py`, and added `tests/test_v092_features.py`; all 51 tests pass (100% pass rate).
   - Created local `version_0.9.2` snapshot under `~/Documents/statinfopro/`.
+
+---
+
+## Version 0.9.3
+**Date:** 2026-12-06
+**Summary:** Mandatory real email verification with 6-digit OTPs & anti-spam validation, unified Guest email identity requiring real emails everywhere while rejecting uncoded duplicate guest emails, automatic emailing of one reusable 8-character Guest Code per verified Guest across Comments/Feedback/Public Exams, Teacher/Staff email verification + lifecycle emails, Admin Automated Emails Center (`/admin/emails` with Brevo HTTP API for PythonAnywhere Free, SendGrid, SMTP, Console + 6 bilingual EN/KU templates + logs), and 26-CSV full backup/restore.
+
+### Changes & Improvements:
+- **Real Email Validation & 6-Digit OTP Verification (`app/email_service.py`, `app/models.py`, `app/routes/public.py`)**:
+  - Added `EmailVerification` (SHA-256 hashed 6-digit OTP, 15-min expiry, max 5 attempts, 30-min session verification cache), `DISPOSABLE_EMAIL_DOMAINS` blocking, syntax validation (`email_validator`), and configurable DNS MX deliverability checking via `validate_real_email()`.
+  - Added `POST /api/email/send-otp` (for `guest`, `teacher_apply`, `staff_email`) and `window.sendEmailOtp()` / `window.resendGuestCode()` helpers in `base.html`.
+- **Unified Guest Email System, Duplicate Blocking & Auto-Emailed 8-Char Code (`app/routes/public.py`, `app/routes/helpers.py`, templates)**:
+  - Replaced separate opt-in comment/exam checkboxes with `GuestAccount` (`guest_account` table): Guests must verify a real email address everywhere (`#commentDetailsModal`, `#footerFeedbackModal`, `exam.html`) and automatically receive one reusable 8-character Guest Code by email (`guest_unified_code`).
+  - Returning Guests who enter a previously registered email without using their 8-char code receive a clear warning (`/api/email/send-otp` HTTP `409 already_used` and route flash) with a 1-click **Resend My Code** button (`POST /api/guest/resend-code` sending `guest_code_resend`).
+  - Unified Guest Codes work seamlessly across Lecture Comments, Footer Feedback, Public Final Exams, and Public Lecture Quizzes while remaining strictly blocked from `Student`-only and `PrivateExam` assessments; legacy `CommentGuest` and `ExamGuest` records remain supported cleanly.
+- **Staff & Teacher Email Lifecycle (`app/routes/auth.py`, `app/routes/admin.py`, `app/routes/teacher.py`, templates)**:
+  - Enforced real-email + OTP verification on `/teacher/apply` (`teacher_apply.html`).
+  - Existing Admins and Teachers default to `email_verified=True` (no lockouts); added **Verified / Unverified** badges, `POST /teacher/verify_email`, and `staff_email` OTP verification when staff change their email via `/teacher/profile/update`.
+  - Dispatched automatic bilingual emails on teacher request approval (`teacher_request_approved`), rejection (`teacher_request_rejected`), and Admin direct staff creation (`staff_account_welcome`).
+- **Admin Automated Emails Center (`/admin/emails`, `app/templates/admin/emails.html`, `app/routes/admin.py`)**:
+  - Added `EmailSettings`, `EmailTemplate`, and `EmailLog` models and `/admin/emails` 3-tab hub (**Sender & Provider Settings**, **Automated Email Templates**, **Delivery Logs**) linked from `admin_dashboard.html`.
+  - Supports **Brevo HTTP API** (`https://api.brevo.com/v3/smtp/email` — free 300/day, allowlisted on PythonAnywhere Free & Paid), **SendGrid HTTP API**, **SMTP** (Gmail App Password / custom SMTP), and **Console** simulation mode with API key/password preservation, editable EN & KU (RTL/LTR HTML) templates, Send Test Email (`POST /admin/emails/test`), and Log Clear (`POST /admin/emails/logs/clear`).
+- **Auto-Migrations, 26-CSV Backup, Translations & Verification**:
+  - Updated **27 SQLAlchemy Models** with 7 idempotent legacy column auto-migrations in `app/__init__.py`.
+  - Expanded `/admin/export/full_backup`, wipe, and restore (`app/routes/analytics.py`) to **26 CSVs** (`23_guest_accounts.csv`–`26_email_logs.csv`, backwards compatible with v0.6–v0.9.2 archives).
+  - Extracted, translated all 113 new Kurdish strings (0 untranslated/fuzzy remaining), and compiled `app/translations/ku/LC_MESSAGES/messages.mo`.
+  - Updated existing test suites (`tests/conftest.py`, `test_exam.py`, `test_v070_features.py`, `test_v080_features.py`, `test_v090_features.py`, `test_v091_features.py`, `test_v092_features.py`) and added `tests/test_v093_features.py`; all 56 tests pass (100% pass rate).
+  - Created local `version_0.9.3` snapshot under `~/Documents/statinfopro/`.

@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% set cur_lang = get_locale().language %}
+
+{% block title %}{{ _('Automated Emails Center') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="fas fa-envelope-open-text me-2 text-primary"></i>{{ _('Automated Emails Center') }}
+        </h1>
+        <p class="text-muted small mb-0">
+            {{ _('Configure your outbound sender email address, mail provider, real-email verification rules, and every bilingual automated email.') }}
+        </p>
+    </div>
+    <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Dashboard') }}
+    </a>
+</div>
+
+<!-- 3 TABS -->
+<ul class="nav nav-pills gap-2 mb-4 flex-wrap" id="emailCenterTabs">
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if active_tab == 'settings' else '' }}"
+            href="{{ url_for('admin.admin_emails', tab='settings') }}">
+            <i class="fas fa-sliders-h me-1"></i>{{ _('Sender & Mail Settings') }}
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if active_tab == 'templates' else '' }}"
+            href="{{ url_for('admin.admin_emails', tab='templates') }}">
+            <i class="fas fa-file-alt me-1"></i>{{ _('Automated Email Templates') }}
+            <span class="badge bg-secondary ms-1">{{ templates|length }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if active_tab == 'logs' else '' }}"
+            href="{{ url_for('admin.admin_emails', tab='logs') }}">
+            <i class="fas fa-history me-1"></i>{{ _('Delivery Logs') }}
+            <span class="badge bg-secondary ms-1">{{ logs|length }}</span>
+        </a>
+    </li>
+</ul>
+
+{% if active_tab == 'settings' %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm card-accent border-0 mb-4">
+            <div class="card-header bg-transparent fw-bold border-bottom">
+                <i class="fas fa-paper-plane me-2 text-primary"></i>{{ _('Sender Email & Delivery Provider') }}
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('admin.update_email_settings') }}">
+                    {{ settings_form.hidden_tag() }}
+
+                    <div class="mb-3">
+                        {{ settings_form.provider.label(class="form-label small fw-bold") }}
+                        {{ settings_form.provider(id="mailProviderSelect", class="form-select", onchange="toggleProviderFields(this.value)") }}
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            {{ settings_form.sender_email.label(class="form-label small fw-bold") }}
+                            {{ settings_form.sender_email(class="form-control", placeholder="noreply@yourdomain.com") }}
+                        </div>
+                        <div class="col-md-5">
+                            {{ settings_form.sender_name.label(class="form-label small fw-bold") }}
+                            {{ settings_form.sender_name(class="form-control", placeholder="StatInfoPRO") }}
+                        </div>
+                    </div>
+
+                    <!-- HTTP API KEY (Brevo / SendGrid) -->
+                    <div id="apiCredentialsBox" class="p-3 rounded border bg-body-tertiary mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            {{ settings_form.api_key.label(class="form-label small fw-bold mb-0") }}
+                            {% if settings.api_key %}
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{{ _('Saved') }}</span>
+                            {% endif %}
+                        </div>
+                        {{ settings_form.api_key(class="form-control form-control-sm", autocomplete="new-password", placeholder=_('Paste API Key (optional to change)...')) }}
+                    </div>
+
+                    <!-- SMTP CREDENTIALS -->
+                    <div id="smtpCredentialsBox" class="p-3 rounded border bg-body-tertiary mb-3">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-8">
+                                {{ settings_form.smtp_host.label(class="form-label small fw-bold") }}
+                                {{ settings_form.smtp_host(class="form-control form-control-sm", placeholder="smtp.gmail.com") }}
+                            </div>
+                            <div class="col-md-4">
+                                {{ settings_form.smtp_port.label(class="form-label small fw-bold") }}
+                                {{ settings_form.smtp_port(class="form-control form-control-sm", type="number") }}
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                {{ settings_form.smtp_username.label(class="form-label small fw-bold") }}
+                                {{ settings_form.smtp_username(class="form-control form-control-sm") }}
+                            </div>
+                            <div class="col-md-6">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    {{ settings_form.smtp_password.label(class="form-label small fw-bold") }}
+                                    {% if settings.smtp_password %}
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{{ _('Saved') }}</span>
+                                    {% endif %}
+                                </div>
+                                {{ settings_form.smtp_password(class="form-control form-control-sm", autocomplete="new-password") }}
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-4 mt-2">
+                            <div class="form-check form-switch small">
+                                {{ settings_form.smtp_use_tls(class="form-check-input", role="switch") }}
+                                {{ settings_form.smtp_use_tls.label(class="form-check-label") }}
+                            </div>
+                            <div class="form-check form-switch small">
+                                {{ settings_form.smtp_use_ssl(class="form-check-input", role="switch") }}
+                                {{ settings_form.smtp_use_ssl.label(class="form-check-label") }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VERIFICATION POLICIES -->
+                    <div class="p-3 rounded border mb-4">
+                        <div class="small fw-bold text-primary mb-2">
+                            <i class="fas fa-shield-alt me-1"></i>{{ _('Anti-Spam & Verification Rules') }}
+                        </div>
+                        <div class="form-check form-switch mb-2">
+                            {{ settings_form.check_mx_records(class="form-check-input", role="switch") }}
+                            {{ settings_form.check_mx_records.label(class="form-check-label fw-semibold small") }}
+                        </div>
+                        <div class="form-check form-switch">
+                            {{ settings_form.require_email_verification(class="form-check-input", role="switch") }}
+                            {{ settings_form.require_email_verification.label(class="form-check-label fw-semibold small") }}
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fas fa-save me-2"></i>{{ _('Save Email Settings') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- SEND TEST EMAIL CARD -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-transparent fw-bold border-bottom">
+                <i class="fas fa-vial me-2 text-success"></i>{{ _('Send Test Email') }}
+            </div>
+            <div class="card-body p-3">
+                <form method="POST" action="{{ url_for('admin.send_test_email') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">{{ _('Recipient Email') }}</label>
+                        <input type="email" name="test_recipient_email" class="form-control form-control-sm"
+                            placeholder="your@email.com" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-sm">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Test Email') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- PYTHONANYWHERE FREE & PAID GUIDE -->
+        <div class="card shadow-sm border-info">
+            <div class="card-header bg-info-subtle fw-bold small text-info-emphasis" data-bs-toggle="collapse"
+                data-bs-target="#setupGuideCollapse" style="cursor: pointer;">
+                <i class="fas fa-lightbulb me-1"></i>{{ _('Free & Reliable Setup Guide (PythonAnywhere)') }}
+            </div>
+            <div class="collapse show" id="setupGuideCollapse">
+                <div class="card-body small">
+                    <p class="fw-bold mb-1">1. Brevo HTTP API ({{ _('Free, Works on Free PythonAnywhere') }})</p>
+                    <p class="text-muted mb-2">
+                        {{ _('Free tier allows 300 real emails/day via HTTPS api.brevo.com (not blocked on Free PythonAnywhere). Verify your sender email in Brevo -> Senders, paste your API key above, and select Brevo HTTP API.') }}
+                    </p>
+                    <p class="fw-bold mb-1">2. Gmail App Password SMTP ({{ _('Free, Paid PythonAnywhere / Local') }})</p>
+                    <p class="text-muted mb-0">
+                        {{ _('Enable 2-Step Verification on Google, generate a 16-char App Password, set Host smtp.gmail.com, Port 587 (STARTTLS), Username & Sender Email to your Gmail.') }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleProviderFields(provider) {
+        const apiBox = document.getElementById('apiCredentialsBox');
+        const smtpBox = document.getElementById('smtpCredentialsBox');
+        if (!apiBox || !smtpBox) return;
+        apiBox.classList.toggle('d-none', !(provider === 'brevo_api' || provider === 'sendgrid_api'));
+        smtpBox.classList.toggle('d-none', provider !== 'smtp');
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        const sel = document.getElementById('mailProviderSelect');
+        if (sel) toggleProviderFields(sel.value);
+    });
+</script>
+
+{% elif active_tab == 'templates' %}
+<!-- ALL AUTOMATED EMAIL TEMPLATES -->
+<div class="d-flex flex-column gap-4">
+    {% for tpl in templates %}
+    <div class="card shadow-sm card-accent border-0">
+        <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom">
+            <div>
+                <h2 class="h6 fw-bold mb-0">
+                    {{ tpl.name_ku if cur_lang == 'ku' and tpl.name_ku else tpl.name_en }}
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis font-monospace ms-1">{{ tpl.template_key }}</span>
+                </h2>
+                <small class="text-muted">
+                    {{ tpl.description_ku if cur_lang == 'ku' and tpl.description_ku else tpl.description_en }}
+                </small>
+            </div>
+            {% if tpl.placeholders_hint %}
+            <span class="badge bg-info-subtle text-info-emphasis border font-monospace">{{ tpl.placeholders_hint }}</span>
+            {% endif %}
+        </div>
+        <div class="card-body p-4">
+            <form method="POST" action="{{ url_for('admin.update_email_template', template_key=tpl.template_key) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">{{ _('Subject (English)') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="subject_en" class="form-control form-control-sm"
+                            value="{{ tpl.subject_en }}" maxlength="200" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">{{ _('Subject (Kurdish)') }}</label>
+                        <input type="text" name="subject_ku" class="form-control form-control-sm"
+                            value="{{ tpl.subject_ku or '' }}" maxlength="200" dir="rtl">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">{{ _('Body (English)') }} <span class="text-danger">*</span></label>
+                        <textarea name="body_en" class="form-control form-control-sm" rows="6" required>{{ tpl.body_en }}</textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">{{ _('Body (Kurdish)') }}</label>
+                        <textarea name="body_ku" class="form-control form-control-sm" rows="6" dir="rtl">{{ tpl.body_ku or '' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                            name="is_enabled" id="tplEnabled_{{ tpl.template_key }}"
+                            {% if tpl.is_enabled %}checked{% endif %}>
+                        <label class="form-check-label small fw-bold" for="tplEnabled_{{ tpl.template_key }}">
+                            {{ _('Enable This Automated Email') }}
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">
+                        <i class="fas fa-save me-1"></i>{{ _('Save Template') }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% else %}
+<!-- DELIVERY LOGS TAB -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center border-bottom">
+        <span class="fw-bold">{{ _('Recent Outbound Emails') }} ({{ logs|length }})</span>
+        {% if logs %}
+        <form method="POST" action="{{ url_for('admin.clear_email_logs') }}"
+            onsubmit="return confirm('{{ _('Clear all email logs?') }}');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="fas fa-trash-alt me-1"></i>{{ _('Clear Logs') }}
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">{{ _('Date') }}</th>
+                    <th>{{ _('Recipient') }}</th>
+                    <th>{{ _('Sender') }}</th>
+                    <th>{{ _('Template') }}</th>
+                    <th>{{ _('Provider') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th>{{ _('Subject / Details') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="ps-3 small text-muted">{{ log.created_at.strftime('%Y-%m-%d %H:%M') if log.created_at else '' }}</td>
+                    <td class="small fw-semibold">{{ log.recipient_email }}</td>
+                    <td class="small text-muted">{{ log.sender_email or '—' }}</td>
+                    <td class="small"><span class="badge bg-secondary-subtle text-secondary-emphasis font-monospace">{{ log.template_key or 'custom' }}</span></td>
+                    <td class="small text-muted">{{ log.provider or '—' }}</td>
+                    <td>
+                        {% if log.status == 'sent' %}
+                        <span class="badge bg-success">{{ _('Sent') }}</span>
+                        {% elif log.status == 'simulated' %}
+                        <span class="badge bg-info text-dark">{{ _('Simulated') }}</span>
+                        {% else %}
+                        <span class="badge bg-danger">{{ _('Failed') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-break">
+                        <div>{{ log.subject }}</div>
+                        {% if log.error_message %}
+                        <div class="text-danger small mt-1">{{ log.error_message }}</div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center py-4 text-muted">{{ _('No emails logged yet.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

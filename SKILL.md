@@ -10,11 +10,26 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.2 (2026-12-06)
+- **Current Version:** 0.9.3 (2026-12-06)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.3)
+- **Real Email Confirmation (6-Digit OTP) & Anti-Spam Validation (`app/email_service.py`, `app/routes/public.py`)**:
+  - Added `validate_real_email()` rejecting invalid syntax, known disposable email domains (`DISPOSABLE_EMAIL_DOMAINS`), and non-deliverable domains (configurable DNS MX check), plus `POST /api/email/send-otp` dispatching SHA-256-hashed 6-digit OTPs (`EmailVerification`, 15-min expiry, max 5 failed attempts, 30-min session verification cache).
+  - Required real email + OTP confirmation across all Guest submissions (Lecture Comments, Global Footer Feedback, Public Exams/Quizzes), Teacher Signup Applications (`/teacher/apply`), and Staff Email Changes/Confirmations (`/teacher/profile/update`, `/teacher/verify_email`), while existing Admins/Teachers default to `email_verified=True` so they are never locked out.
+- **Unified Guest Email Identity, Duplicate Rejection & Auto-Emailed 8-Char Code**:
+  - Replaced separate optional guest code checkboxes with **one unified `GuestAccount` system**: every verified Guest submission automatically generates and emails one reusable 8-character Guest Code (`guest_unified_code`) valid across Lecture Comments, Footer Feedback, AND Public Exams/Quizzes (while remaining strictly separate from `Student` codes and blocked from `PrivateExam` / student-only exams).
+  - If a returning Guest enters a previously used email without their 8-character code, both `/api/email/send-otp` (HTTP `409` `already_used`) and form submissions reject cleanly with a 1-click **Resend My Code** action (`POST /api/guest/resend-code` sending `guest_code_resend`).
+  - Backwards compatible with legacy `CommentGuest` and `ExamGuest` records.
+- **Admin Automated Emails Center (`/admin/emails`, `app/templates/admin/emails.html`, `app/routes/admin.py`)**:
+  - Dedicated 3-tab Admin workspace (**Sender & Provider Settings**, **Automated Email Templates**, **Delivery Logs** + sidebar link in `admin_dashboard.html`) allowing Admins to change the Sender Email/Name, configure **Brevo HTTP API** (300/day free, allowlisted on PythonAnywhere Free & Paid), **SendGrid HTTP API**, **SMTP** (Gmail App Password / custom SMTP), or **Console** simulation mode, send test emails, and inspect/clear `EmailLog` records.
+  - Added 6 bilingual (EN & KU, RTL/LTR HTML-wrapped) customizable email templates (`email_verification_otp`, `guest_unified_code`, `guest_code_resend`, `teacher_request_approved`, `teacher_request_rejected`, `staff_account_welcome`), preserving existing API keys/SMTP passwords when blank fields are saved.
+- **Schema Auto-Migrations, 26-CSV Backup, Translations & Tests**:
+  - Added `GuestAccount`, `EmailSettings`, `EmailTemplate`, `EmailVerification`, `EmailLog` (**27 SQLAlchemy Models total**) and 7 idempotent legacy column `ALTER TABLE` statements in `app/__init__.py`.
+  - Expanded Full Backup, Wipe, and Restore to **26 CSVs** (`23_guest_accounts.csv`–`26_email_logs.csv`), translated 113 strings to Sorani Kurdish (0 remaining) + compiled `messages.mo`, and added `tests/test_v093_features.py` (56/56 tests passing).
 
 ## RECENT CHANGES (v0.9.2)
 - **Tools (`/toolbase`) Fixes & Inline Editing**:
@@ -211,6 +226,7 @@ StatInfoProject_PlayGround (Project Root)
 ├── Elite-Prompter-Agent.md   # AI Prompt Engineering Guide
 └── app/
     ├── __init__.py           # App Factory, Blueprints, Extensions (DB, Bcrypt, CSRF)
+    ├── email_service.py      # Real Email Validation, 6-Digit OTP & Multi-Provider Dispatch (Brevo/SendGrid/SMTP/Console)
     ├── models.py             # Database Schema (Source of Truth)
     ├── forms.py              # WTForms definitions
     ├── routes/               # Blueprint Architecture (Modular Routing)
@@ -250,11 +266,12 @@ StatInfoProject_PlayGround (Project Root)
         ├── admin/
         │   ├── commands.html         # System Documentation Hub
         │   ├── comments.html         # Lecture Comments Moderation & Reply Hub
-        │   ├── edit_about.html       # Bilingual About Editor
+        │   ├── edit_about.html       # Bilingual About & Help Editor
         │   ├── edit_teacher.html     # Edit Staff Account
+        │   ├── emails.html           # Automated Emails Center (Sender, Provider, EN/KU Templates & Logs)
         │   ├── import_preview.html   # Batch Import Confirmation UI
         │   ├── notifications.html    # Permanent Admin Notifications Hub
-        │   ├── restore_center.html   # 21-CSV Backup/Restore & Wipe Center
+        │   ├── restore_center.html   # 26-CSV Backup/Restore & Wipe Center
         │   ├── stats.html            # Detailed Admin Statistics & CSV Export
         │   └── teacher_requests.html # Teacher Signup Request Approval Queue
         └── teacher/
@@ -270,9 +287,9 @@ StatInfoProject_PlayGround (Project Root)
 Database Engine: MySQL (Production) / SQLite (Dev).
 Constraint: InnoDB Engine (Enforces Foreign Keys).
 
-Models & Fields (22 SQLAlchemy Models)
+Models & Fields (27 SQLAlchemy Models)
 
-- User: id, username (String 100), username_kurdish (String 100, nullable), email, password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
+- User: id, username (String 100), username_kurdish (String 100, nullable), email, email_verified (Bool, default=True), password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
 - TeacherRequest (`teacher_request`): id, name_en, name_ku, email, password_hash, gender, birth_date, bio (nullable), reason, status ('pending' | 'approved' | 'rejected'), reviewed_by_id (FK user.id), reviewed_at, admin_note, created_at.
 - Subject: id, name, name_kurdish (VARCHAR 100, nullable), slug, description, description_kurdish (TEXT, nullable), teacher_id (FK user.id), is_public (Bool, default=True), exam_student_only (Bool, default=False).
 - SubjectTeacher: id, subject_id (FK subject.id), teacher_id (FK user.id), is_primary (Bool), show_name (Bool, default=True), added_at. Unique (subject_id, teacher_id).
@@ -284,14 +301,19 @@ Models & Fields (22 SQLAlchemy Models)
 - PrivateExamQuestion (`private_exam_question`): id, private_exam_id (FK private_exam.id), private_question_id (FK private_question.id). Unique (private_exam_id, private_question_id).
 - Student (`student_record`): id, name_en, name_ku, birth_date (Date), gender, department_en, department_ku, student_code (String 16, unique, >= 8 chars, no password/login), created_by_id (FK user.id), created_at.
 - StudentTeacher (`student_teacher`): id, student_id (FK student_record.id), teacher_id (FK user.id), assigned_at. Unique (student_id, teacher_id).
-- CommentGuest (`comment_guest`): id, guest_code (String 16, unique), author_name, author_birth_date (Date), personality_info, created_at.
-- ExamGuest (`exam_guest`): id, guest_code (String 16, unique), taker_name, taker_birth_date (Date), taker_gender, created_at.
-- ExamResult: id, score (0-100), correct_count (nullable), total_questions (nullable), date_submitted, subject_id (FK subject.id), page_id (Nullable FK page.id), private_exam_id (Nullable FK private_exam.id), student_record_id (Nullable FK student_record.id), exam_guest_id (Nullable FK exam_guest.id), taker_name (nullable), taker_birth_date (nullable), taker_gender (nullable).
-- PageComment (`page_comment`): id, page_id (FK page.id), parent_id (Self-FK page_comment.id, nullable), author_user_id (FK user.id, nullable), comment_guest_id (FK comment_guest.id, nullable), is_teacher_reply (Bool), is_read_by_admin (Bool), author_name, author_birth_date (Date), author_age (Integer, nullable legacy), personality_info (TEXT, nullable), comment_text (TEXT), created_at.
+- GuestAccount (`guest_account`): id, guest_code (String 16, unique, 8 chars), email (String 120, unique), email_verified (Bool), name (nullable), birth_date (Date), gender (nullable), personality_info (nullable), created_at.
+- CommentGuest (`comment_guest`): id, guest_code (String 16, unique), email (nullable legacy), author_name, author_birth_date (Date), personality_info, created_at.
+- ExamGuest (`exam_guest`): id, guest_code (String 16, unique), email (nullable legacy), taker_name, taker_birth_date (Date), taker_gender, created_at.
+- ExamResult: id, score (0-100), correct_count (nullable), total_questions (nullable), date_submitted, subject_id (FK subject.id), page_id (Nullable FK page.id), private_exam_id (Nullable FK private_exam.id), student_record_id (Nullable FK student_record.id), guest_account_id (Nullable FK guest_account.id), exam_guest_id (Nullable FK exam_guest.id), taker_name (nullable), taker_email (nullable), taker_birth_date (nullable), taker_gender (nullable).
+- PageComment (`page_comment`): id, page_id (FK page.id), parent_id (Self-FK page_comment.id, nullable), author_user_id (FK user.id, nullable), guest_account_id (FK guest_account.id, nullable), comment_guest_id (FK comment_guest.id, nullable), is_teacher_reply (Bool), is_read_by_admin (Bool), author_name, author_email (nullable), author_birth_date (Date), author_age (Integer, nullable legacy), personality_info (TEXT, nullable), comment_text (TEXT), created_at.
 - AdminNotification: id, notification_type ('question_added' | 'question_edited' | 'page_added' | 'page_edited' | 'teacher_message' | 'teacher_request' | 'comment_added' | 'user_feedback'), title, message, actor_type, actor_id, actor_name, related_subject_id, related_page_id, related_question_id, is_checked, checked_at, delete_scheduled_at, is_deleted, created_at (small box displays unread only; `/admin/notifications` persists until deleted).
 - TeacherNotification: id, teacher_id (FK user.id), sender_id (FK user.id, nullable), notification_type ('comment' | 'admin_message'), title, message, related_subject_id, related_page_id, is_read, created_at (small box displays unread only; `/teacher/notifications` persists until deleted).
 - SiteInfo: id, key ('about' | 'help_guest' | 'help_teacher' | 'help_admin'), title, title_kurdish (VARCHAR 200, nullable), content, content_kurdish (HTML, nullable), last_updated.
 - FaqItem (`faq_item`): id, question, question_kurdish (nullable), answer, answer_kurdish (nullable), sort_order (Integer, default=0), created_at.
+- EmailSettings (`email_settings`): id, provider ('brevo_api' | 'sendgrid_api' | 'smtp' | 'console'), sender_email, sender_name, api_key (nullable), smtp_host, smtp_port, smtp_username, smtp_password, smtp_use_tls, smtp_use_ssl, check_mx_records, require_email_verification, updated_at.
+- EmailTemplate (`email_template`): id, template_key (unique), name_en, name_ku, description_en, description_ku, subject_en, subject_ku, body_en, body_ku, placeholders_hint, is_enabled, updated_at.
+- EmailVerification (`email_verification`): id, email, purpose ('guest' | 'teacher_apply' | 'staff_email'), code_hash (SHA-256), is_used (Bool), attempts (Int), expires_at, created_at.
+- EmailLog (`email_log`): id, recipient_email, sender_email, template_key, subject, body_preview, provider, status ('sent' | 'simulated' | 'failed'), error_message, created_at.
 - SystemCommand: id, title, title_kurdish (VARCHAR 100, nullable), command_text, description, description_kurdish (TEXT, nullable). Bulk Import Supported via `/admin/system/commands/import`.
 - Tool: id, title, title_kurdish (VARCHAR 100, nullable), link, description, description_kurdish (TEXT, nullable), created_at.
 
@@ -351,17 +373,17 @@ If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Fina
 
 If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Final Exam).
 
-F. Full System Restore Strategy (Zero-Loss 22-CSV Backup)
+F. Full System Restore Strategy (Zero-Loss 26-CSV Backup)
 
 Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI: `restore_center.html`).
 
 Logic:
 1. Wipe: `_wipe_all_non_user_tables()` deletes rows in strict InnoDB bottom-up FK order, then `1_users.csv` upserts/syncs users safely.
 2. Rehydrate: Streams UTF-8-SIG CSVs from the backup ZIP, normalizing line endings cleanly (`\r\n`/`\r` -> `\n` without touching `rn` substrings).
-3. Strict Dependency Order (22 CSVs):
-   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv`.
+3. Strict Dependency Order (26 CSVs):
+   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `23_guest_accounts.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `25_email_templates.csv` -> `26_email_logs.csv`.
 
-Backup Compatibility: Backwards compatible with v0.6–v0.9.1 backup ZIPs while preserving 100% of v0.9.2 fields and foreign keys.
+Backup Compatibility: Backwards compatible with v0.6–v0.9.2 backup ZIPs while preserving 100% of v0.9.3 fields and foreign keys.
 
 G. The Translation Toggle Fix (v2.x)
 

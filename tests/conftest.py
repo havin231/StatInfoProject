@@ -18,6 +18,16 @@ class TestConfig(Config):
     RATELIMIT_ENABLED = False
 
 
+def verify_otp_for_email(app, client, email, purpose='guest'):
+    """Request a real 6-digit OTP via /api/email/send-otp and return it from the app outbox."""
+    resp = client.post('/api/email/send-otp', json={'email': email, 'purpose': purpose})
+    assert resp.status_code == 200, f"OTP send failed: {resp.get_data(as_text=True)}"
+    key = f"{purpose}:{email.strip().lower()}"
+    otp = app.extensions['last_otp_by_email'][key]
+    assert len(otp) == 6
+    return otp
+
+
 @pytest.fixture(scope='function')
 def app():
     """Create a fresh app instance for each test."""

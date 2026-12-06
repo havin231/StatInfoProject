@@ -16,6 +16,7 @@ from app.forms import (
     StudentManageForm
 )
 from app.routes.helpers import can_edit_subject, generate_student_code
+from app.email_service import validate_real_email, verify_email_otp, send_templated_email
 
 teacher = Blueprint('teacher', __name__)
 
@@ -150,6 +151,23 @@ def update_own_profile():
                 flash(_('Error: The name "%(username)s" is already taken.', username=new_username), 'danger')
                 return redirect(redirect_url)
 
+        submitted_email = (form.email.data or '').strip()
+        if submitted_email and submitted_email.lower() != (target_user.email or '').lower():
+            email_ok, clean_email, email_err = validate_real_email(submitted_email)
+            if not email_ok:
+                flash(email_err, 'danger')
+                return redirect(redirect_url)
+            existing_email_owner = User.query.filter_by(email=clean_email).first()
+            if existing_email_owner and existing_email_owner.id != target_user.id:
+                flash(_('Error: The email address "%(email)s" is already in use.', email=clean_email), 'danger')
+                return redirect(redirect_url)
+            otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'staff_email')
+            if not otp_ok:
+                flash(otp_err, 'danger')
+                return redirect(redirect_url)
+            target_user.email = clean_email
+            target_user.email_verified = True
+
         target_user.username = new_username
         target_user.username_kurdish = form.username_kurdish.data.strip() if form.username_kurdish.data else None
         target_user.gender = form.gender.data or None
@@ -176,6 +194,41 @@ def update_own_profile():
         for field_errors in form.errors.values():
             for err in field_errors:
                 flash(str(err), 'danger')
+
+    return redirect(redirect_url)
+
+
+@teacher.route('/teacher/verify_email', methods=['POST'])
+@login_required
+def verify_my_email():
+    """Confirm a logged-in Teacher or Admin's current email using a 6-digit OTP."""
+    target_uid = request.form.get('target_user_id', type=int)
+    if target_uid and target_uid != current_user.id:
+        if not current_user.is_admin:
+            abort(403)
+        target_user = User.query.get_or_404(target_uid)
+        redirect_url = url_for('teacher.view_teacher', teacher_id=target_user.id)
+    else:
+        target_user = current_user
+        redirect_url = url_for('teacher.teacher_dashboard')
+
+    email_ok, clean_email, email_err = validate_real_email(target_user.email)
+    if not email_ok:
+        flash(email_err, 'danger')
+        return redirect(redirect_url)
+
+    otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'staff_email')
+    if not otp_ok:
+        flash(otp_err, 'danger')
+        return redirect(redirect_url)
+
+    try:
+        target_user.email_verified = True
+        db.session.commit()
+        flash(_('Your email address has been verified!'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error verifying email: %(error)s', error=str(e)), 'danger')
 
     return redirect(redirect_url)
 
@@ -397,11 +450,15 @@ def add_teacher():
 
     # 2. Form Processing
     if form.validate_on_submit():
+        email_ok, clean_email, email_err = validate_real_email(form.email.data)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return redirect(url_for('teacher.teacher_dashboard'))
 
         # A. Uniqueness Check (Email)
-        existing_email = User.query.filter_by(email=form.email.data).first()
+        existing_email = User.query.filter_by(email=clean_email).first()
         if existing_email:
-            flash(_('Error: The email address "%(email)s" is already in use.', email=form.email.data), 'danger')
+            flash(_('Error: The email address "%(email)s" is already in use.', email=clean_email), 'danger')
             return redirect(url_for('teacher.teacher_dashboard'))
 
         # B. Uniqueness Check (Username)
@@ -409,6 +466,12 @@ def add_teacher():
         if existing_name:
             flash(_('Error: The name "%(username)s" is already taken.', username=form.username.data), 'danger')
             return redirect(url_for('teacher.teacher_dashboard'))
+
+        raw_staff_otp = (request.form.get('staff_email_otp') or '').strip()
+        is_email_confirmed = False
+        if raw_staff_otp:
+            otp_ok, _otp_err = verify_email_otp(clean_email, raw_staff_otp, 'staff_email')
+            is_email_confirmed = bool(otp_ok)
 
         # C. Security: Hash Password
         password_hash_str = bcrypt.generate_password_hash(form.password.data).decode('utf-8')
@@ -418,7 +481,8 @@ def add_teacher():
         new_staff_member = User(
             username=form.username.data,
             username_kurdish=form.username_kurdish.data,
-            email=form.email.data,
+            email=clean_email,
+            email_verified=is_email_confirmed,
             password_hash=password_hash_str,
             gender=form.gender.data or None,
             birth_date=form.birth_date.data,
@@ -432,6 +496,16 @@ def add_teacher():
             db.session.commit()
 
             role_label = _("Administrator") if is_admin_user else _("Teacher")
+            send_templated_email(
+                'staff_account_welcome',
+                new_staff_member.email,
+                context={
+                    'name': new_staff_member.username,
+                    'email': new_staff_member.email,
+                    'role': role_label,
+                    'login_url': url_for('auth.login', _external=True),
+                }
+            )
             flash(_('Success: %(role)s account created for %(username)s.', role=role_label, username=form.username.data), 'success')
         except Exception as db_err:
             db.session.rollback()
@@ -462,15 +536,27 @@ def edit_teacher(teacher_id):
                 flash(_('Error: The new username is already taken.'), 'danger')
                 return redirect(url_for('teacher.edit_teacher', teacher_id=target_staff.id))
 
-        if target_staff.email != form.email.data:
-            if User.query.filter_by(email=form.email.data).first():
+        submitted_email = (form.email.data or '').strip()
+        if submitted_email.lower() != (target_staff.email or '').lower():
+            email_ok, clean_email, email_err = validate_real_email(submitted_email)
+            if not email_ok:
+                flash(email_err, 'danger')
+                return redirect(url_for('teacher.edit_teacher', teacher_id=target_staff.id))
+            existing_email_owner = User.query.filter_by(email=clean_email).first()
+            if existing_email_owner and existing_email_owner.id != target_staff.id:
                 flash(_('Error: The new email is already in use.'), 'danger')
                 return redirect(url_for('teacher.edit_teacher', teacher_id=target_staff.id))
+            target_staff.email = clean_email
+            raw_staff_otp = (request.form.get('staff_email_otp') or '').strip()
+            if raw_staff_otp:
+                otp_ok, _otp_err = verify_email_otp(clean_email, raw_staff_otp, 'staff_email')
+                target_staff.email_verified = bool(otp_ok)
+            else:
+                target_staff.email_verified = False
 
         # Update Visible Info
         target_staff.username = form.username.data
         target_staff.username_kurdish = form.username_kurdish.data
-        target_staff.email = form.email.data
         target_staff.gender = form.gender.data or None
         target_staff.birth_date = form.birth_date.data
         target_staff.bio = form.bio.data.strip() if form.bio.data else None

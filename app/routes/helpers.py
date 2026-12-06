@@ -37,15 +37,16 @@ def can_edit_subject(subject, user=current_user):
 def _generate_unique_8char_code(length=8):
     """
     Generate an unambiguous uppercase alphanumeric code guaranteed unique across
-    Student, CommentGuest, and ExamGuest code tables.
+    Student, GuestAccount, CommentGuest, and ExamGuest code tables.
     """
-    from app.models import Student, CommentGuest, ExamGuest
+    from app.models import Student, GuestAccount, CommentGuest, ExamGuest
     alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     code_len = max(8, length)
     while True:
         code = ''.join(secrets.choice(alphabet) for _ in range(code_len))
         if (
             not Student.query.filter_by(student_code=code).first()
+            and not GuestAccount.query.filter_by(guest_code=code).first()
             and not CommentGuest.query.filter_by(guest_code=code).first()
             and not ExamGuest.query.filter_by(guest_code=code).first()
         ):
@@ -57,14 +58,59 @@ def generate_student_code(length=8):
     return _generate_unique_8char_code(length)
 
 
+def generate_unified_guest_code(length=8):
+    """Generates a unified 8-char code for verified Guests (Comments, Feedback, Public Exams)."""
+    return _generate_unique_8char_code(length)
+
+
 def generate_comment_guest_code(length=8):
-    """Generates a separate 8-char code for lecture comment guests."""
+    """Generates a separate 8-char code for legacy lecture comment guests."""
     return _generate_unique_8char_code(length)
 
 
 def generate_exam_guest_code(length=8):
-    """Generates a separate 8-char code for public exam/quiz guests."""
+    """Generates a separate 8-char code for legacy public exam/quiz guests."""
     return _generate_unique_8char_code(length)
+
+
+def find_guest_by_email(raw_email):
+    """
+    Return the first Guest record matching a normalized email address across
+    GuestAccount, legacy CommentGuest, or legacy ExamGuest.
+    """
+    email = (raw_email or '').strip().lower()
+    if not email:
+        return None
+    from app.models import GuestAccount, CommentGuest, ExamGuest
+    ga = GuestAccount.query.filter_by(email=email).first()
+    if ga:
+        return ga
+    cg = CommentGuest.query.filter_by(email=email).first()
+    if cg:
+        return cg
+    return ExamGuest.query.filter_by(email=email).first()
+
+
+def resolve_guest_by_code(raw_code):
+    """
+    Look up an 8-char Guest Code across GuestAccount ('unified'),
+    legacy CommentGuest ('comment_legacy'), and legacy ExamGuest ('exam_legacy').
+    Returns (kind_str, obj) or (None, None).
+    """
+    code = (raw_code or '').strip().upper()
+    if not code:
+        return None, None
+    from app.models import GuestAccount, CommentGuest, ExamGuest
+    ga = GuestAccount.query.filter_by(guest_code=code).first()
+    if ga:
+        return 'unified', ga
+    cg = CommentGuest.query.filter_by(guest_code=code).first()
+    if cg:
+        return 'comment_legacy', cg
+    eg = ExamGuest.query.filter_by(guest_code=code).first()
+    if eg:
+        return 'exam_legacy', eg
+    return None, None
 
 
 def generate_private_exam_token(length=16):

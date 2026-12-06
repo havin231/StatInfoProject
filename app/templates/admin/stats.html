@@ -197,12 +197,17 @@
                         {% if stu %}
                             <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace">{{ stu.student_code }}</span>
                             <strong>{{ stu.display_name(cur_lang) }}</strong>
+                        {% elif r.guest_account %}
+                            <span class="badge bg-info-subtle text-info-emphasis border font-monospace">{{ r.guest_account.guest_code }}</span>
+                            {{ r.taker_name or r.guest_account.display_name() }}
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ r.taker_email or r.guest_account.email }}</div>
                         {% elif r.exam_guest %}
                             <span class="badge bg-info-subtle text-info-emphasis border font-monospace">{{ r.exam_guest.guest_code }}</span>
                             {{ r.taker_name or _('Guest') }}
                         {% else %}
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border">{{ _('Guest') }}</span>
                             {{ r.taker_name or _('Anonymous') }}
+                            {% if r.taker_email %}<div class="text-muted" style="font-size: 0.72rem;">{{ r.taker_email }}</div>{% endif %}
                         {% endif %}
                     </td>
                     <td class="small text-muted">{{ stu.display_department(cur_lang) if stu else '—' }}</td>

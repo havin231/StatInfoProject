@@ -79,7 +79,15 @@ def create_app(config_class=Config):
 
     @app.context_processor
     def inject_locale():
-        return dict(get_locale=babel_get_locale)
+        req_verif = True
+        try:
+            from app.models import EmailSettings
+            es = EmailSettings.query.order_by(EmailSettings.id.asc()).first()
+            if es is not None:
+                req_verif = bool(es.require_email_verification)
+        except Exception:
+            pass
+        return dict(get_locale=babel_get_locale, email_verification_required=req_verif)
 
     # --- INITIALIZE EXTENSIONS ---
     db.init_app(app)
@@ -165,6 +173,13 @@ def create_app(config_class=Config):
             "ALTER TABLE tool ADD COLUMN title_kurdish VARCHAR(100)",
             "ALTER TABLE tool ADD COLUMN description_kurdish TEXT",
             "ALTER TABLE site_info ADD COLUMN content_kurdish TEXT",
+            "ALTER TABLE user ADD COLUMN email_verified BOOLEAN DEFAULT 1",
+            "ALTER TABLE exam_result ADD COLUMN guest_account_id INTEGER",
+            "ALTER TABLE exam_result ADD COLUMN taker_email VARCHAR(120)",
+            "ALTER TABLE page_comment ADD COLUMN guest_account_id INTEGER",
+            "ALTER TABLE page_comment ADD COLUMN author_email VARCHAR(120)",
+            "ALTER TABLE comment_guest ADD COLUMN email VARCHAR(120)",
+            "ALTER TABLE exam_guest ADD COLUMN email VARCHAR(120)",
         ]:
             try:
                 with db.engine.connect() as conn:

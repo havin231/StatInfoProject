@@ -156,6 +156,9 @@
                         {% if r.student_record %}
                             <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace me-1">{{ r.student_record.student_code }}</span>
                             {{ r.student_record.display_name(cur_lang) }}
+                        {% elif r.guest_account %}
+                            <span class="badge bg-info-subtle text-info-emphasis border font-monospace me-1">{{ r.guest_account.guest_code }}</span>
+                            {{ r.taker_name or r.guest_account.display_name() }}
                         {% elif r.exam_guest %}
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border font-monospace me-1">{{ r.exam_guest.guest_code }}</span>
                             {{ r.taker_name or _('Guest') }}

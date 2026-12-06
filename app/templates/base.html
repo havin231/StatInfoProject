@@ -289,6 +289,32 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label small fw-bold text-body-emphasis">
+                                    {{ _('Your Email') }} <span class="text-danger">*</span>
+                                </label>
+                                <div class="input-group">
+                                    <input type="email" name="author_email" id="ffAuthorEmail"
+                                        class="form-control" maxlength="120" placeholder="name@example.com" required>
+                                    {% if email_verification_required %}
+                                    <button type="button" class="btn btn-outline-primary btn-sm"
+                                        onclick="window.sendEmailOtp('ffAuthorEmail', 'guest', 'ffOtpStatus', this)">
+                                        <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
+                                    </button>
+                                    {% endif %}
+                                </div>
+                                <div id="ffOtpStatus" class="d-none"></div>
+                            </div>
+                            {% if email_verification_required %}
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">
+                                    {{ _('Email Verification Code (6 Digits)') }} <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" name="email_otp" id="ffEmailOtp"
+                                    class="form-control font-monospace" maxlength="6" pattern="[0-9]{6}"
+                                    placeholder="{{ _('Enter the 6-digit code sent to your email') }}" required>
+                            </div>
+                            {% endif %}
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">
                                     {{ _('Your Birth Date') }} <span class="text-danger">*</span>
                                 </label>
                                 <input type="date" name="author_birth_date" id="ffAuthorDob" class="form-control" required>
@@ -302,21 +328,30 @@
                                     class="form-control" maxlength="500"
                                     placeholder="{{ _('Optional: share your interests, hobbies, or personality...') }}"></textarea>
                             </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="generate_comment_code" id="ffGenerateCode" value="1">
-                                <label class="form-check-label small text-muted" for="ffGenerateCode">
-                                    {{ _('Generate an 8-character code so I do not need to enter my details next time') }}
-                                </label>
+                            <div class="small text-muted">
+                                <i class="fas fa-key me-1 text-primary"></i>
+                                {{ _('An 8-character Guest Code will be emailed to you automatically so you can reuse it across Comments, Feedback, and Public Exams.') }}
                             </div>
                         </div>
 
                         <div id="ffCodeBox" class="d-none">
                             <label class="form-label small fw-bold text-body-emphasis">
-                                {{ _('Comment / Feedback Guest Code') }} <span class="text-danger">*</span>
+                                {{ _('Your 8-Char Guest Code') }} <span class="text-danger">*</span>
                             </label>
                             <input type="text" name="comment_guest_code" id="ffCodeInput"
-                                class="form-control font-monospace text-uppercase"
+                                class="form-control font-monospace text-uppercase mb-3"
                                 placeholder="{{ _('Enter your 8-character code') }}">
+                            <div class="p-2 rounded border bg-body-tertiary">
+                                <div class="small text-muted mb-1">{{ _('Forgot your 8-char code? Resend it to your email:') }}</div>
+                                <div class="input-group input-group-sm">
+                                    <input type="email" id="ffResendEmail" class="form-control" placeholder="name@example.com">
+                                    <button type="button" class="btn btn-outline-secondary"
+                                        onclick="window.resendGuestCode('ffResendEmail', 'ffResendStatus', this)">
+                                        <i class="fas fa-envelope me-1"></i>{{ _('Resend Code') }}
+                                    </button>
+                                </div>
+                                <div id="ffResendStatus" class="d-none"></div>
+                            </div>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -411,6 +446,8 @@
             const detailsBox = document.getElementById('ffDetailsBox');
             const codeBox = document.getElementById('ffCodeBox');
             const nameEl = document.getElementById('ffAuthorName');
+            const emailEl = document.getElementById('ffAuthorEmail');
+            const otpEl = document.getElementById('ffEmailOtp');
             const dobEl = document.getElementById('ffAuthorDob');
             const codeEl = document.getElementById('ffCodeInput');
             if (!detailsBox || !codeBox) return;
@@ -419,16 +456,109 @@
                 detailsBox.classList.add('d-none');
                 codeBox.classList.remove('d-none');
                 if (nameEl) nameEl.required = false;
+                if (emailEl) emailEl.required = false;
+                if (otpEl) otpEl.required = false;
                 if (dobEl) dobEl.required = false;
                 if (codeEl) codeEl.required = true;
             } else {
                 detailsBox.classList.remove('d-none');
                 codeBox.classList.add('d-none');
                 if (nameEl) nameEl.required = true;
+                if (emailEl) emailEl.required = true;
+                if (otpEl) otpEl.required = true;
                 if (dobEl) dobEl.required = true;
                 if (codeEl) codeEl.required = false;
             }
         }
+
+        window.sendEmailOtp = async function (emailInputId, purpose, statusElId, btnEl) {
+            const emailEl = document.getElementById(emailInputId);
+            const statusEl = document.getElementById(statusElId);
+            if (!emailEl || !statusEl) return;
+            const emailVal = (emailEl.value || '').trim();
+            if (!emailVal || !emailEl.checkValidity()) {
+                emailEl.reportValidity();
+                return;
+            }
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
+            const origHtml = btnEl ? btnEl.innerHTML : '';
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            }
+            statusEl.className = 'alert alert-info py-1 px-2 small mt-2';
+            statusEl.textContent = '{{ _("Sending 6-digit verification code...") }}';
+            try {
+                const res = await fetch('/api/email/send-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                    body: JSON.stringify({ email: emailVal, purpose: purpose })
+                });
+                const data = await res.json();
+                if (res.ok && data.status === 'sent') {
+                    statusEl.className = 'alert alert-success py-1 px-2 small mt-2';
+                    statusEl.textContent = data.message;
+                } else if (data.status === 'already_used') {
+                    statusEl.className = 'alert alert-warning py-2 px-2 small mt-2';
+                    statusEl.textContent = data.message + ' ';
+                    const resendBtn = document.createElement('button');
+                    resendBtn.type = 'button';
+                    resendBtn.className = 'btn btn-link btn-sm p-0 fw-bold align-baseline';
+                    resendBtn.textContent = '{{ _("Resend My Code") }}';
+                    resendBtn.onclick = function () {
+                        window.resendGuestCode(emailInputId, statusElId, resendBtn);
+                    };
+                    statusEl.appendChild(resendBtn);
+                } else {
+                    statusEl.className = 'alert alert-danger py-1 px-2 small mt-2';
+                    statusEl.textContent = data.message || '{{ _("Failed to send verification code.") }}';
+                }
+            } catch (err) {
+                statusEl.className = 'alert alert-danger py-1 px-2 small mt-2';
+                statusEl.textContent = '{{ _("Network error while sending code.") }}';
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = origHtml;
+                }
+            }
+        };
+
+        window.resendGuestCode = async function (emailInputId, statusElId, btnEl) {
+            const emailEl = document.getElementById(emailInputId);
+            const statusEl = document.getElementById(statusElId);
+            if (!emailEl || !statusEl) return;
+            const emailVal = (emailEl.value || '').trim();
+            if (!emailVal || !emailEl.checkValidity()) {
+                emailEl.reportValidity();
+                return;
+            }
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
+            const origHtml = btnEl ? btnEl.innerHTML : '';
+            if (btnEl) btnEl.disabled = true;
+            try {
+                const res = await fetch('/api/guest/resend-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                    body: JSON.stringify({ email: emailVal })
+                });
+                const data = await res.json();
+                statusEl.className = res.ok
+                    ? 'alert alert-success py-1 px-2 small mt-2'
+                    : 'alert alert-danger py-1 px-2 small mt-2';
+                statusEl.textContent = data.message || '{{ _("Error resending code.") }}';
+            } catch (err) {
+                statusEl.className = 'alert alert-danger py-1 px-2 small mt-2';
+                statusEl.textContent = '{{ _("Network error while resending code.") }}';
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerHTML = origHtml;
+                }
+            }
+        };
 
         document.addEventListener('DOMContentLoaded', function () {
             const ffModal = document.getElementById('footerFeedbackModal');

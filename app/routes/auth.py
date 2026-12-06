@@ -5,6 +5,7 @@ from flask_login import login_user, current_user, logout_user
 from app import db, bcrypt, limiter
 from app.models import User, TeacherRequest, AdminNotification
 from app.forms import LoginForm, TeacherRequestForm
+from app.email_service import validate_real_email, verify_email_otp
 
 auth = Blueprint('auth', __name__)
 
@@ -68,7 +69,11 @@ def teacher_apply():
     if form.validate_on_submit():
         name_en = form.name_en.data.strip()
         name_ku = form.name_ku.data.strip()
-        email = form.email.data.strip().lower()
+
+        email_ok, email, email_err = validate_real_email(form.email.data)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return render_template('teacher_apply.html', form=form)
 
         if User.query.filter_by(email=email).first() or TeacherRequest.query.filter_by(email=email, status='pending').first():
             flash(_('An account or pending application with this email already exists.'), 'danger')
@@ -76,6 +81,11 @@ def teacher_apply():
 
         if User.query.filter_by(username=name_en).first() or TeacherRequest.query.filter_by(name_en=name_en, status='pending').first():
             flash(_('An account or pending application with this English name already exists.'), 'danger')
+            return render_template('teacher_apply.html', form=form)
+
+        otp_ok, otp_err = verify_email_otp(email, request.form.get('email_otp'), 'teacher_apply')
+        if not otp_ok:
+            flash(otp_err, 'danger')
             return render_template('teacher_apply.html', form=form)
 
         pw_hash = bcrypt.generate_password_hash(form.password.data).decode('utf-8')

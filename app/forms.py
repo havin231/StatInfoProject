@@ -97,6 +97,7 @@ class TeacherProfileForm(FlaskForm):
     """
     username = StringField(_l('Full Name'), validators=[DataRequired(), Length(min=1, max=100)])
     username_kurdish = StringField(_l('Full Name (Kurdish)'), validators=[Optional(), Length(max=100)])
+    email = StringField(_l('Email Address'), validators=[Optional(), Email(), Length(max=120)])
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
@@ -307,9 +308,10 @@ class ToolForm(FlaskForm):
 class CommentForm(FlaskForm):
     """
     Public form for posting a comment on a lecture page.
-    Requires name, birth date, and comment; personality info is optional.
+    Requires name, email, birth date, and comment; personality info is optional.
     """
     author_name = StringField(_l('Your Name'), validators=[DataRequired(), Length(min=1, max=100)])
+    author_email = StringField(_l('Your Email'), validators=[DataRequired(), Email(), Length(max=120)])
     author_birth_date = DateField(_l('Your Birth Date'), format='%Y-%m-%d', validators=[DataRequired(), validate_birth_date])
     personality_info = TextAreaField(_l('About You / Personality (Optional)'), validators=[Optional(), Length(max=500)])
     comment_text = TextAreaField(_l('Your Comment'), validators=[DataRequired(), Length(min=1, max=2000)])
@@ -330,7 +332,7 @@ class TeacherRequestForm(FlaskForm):
     """
     name_en = StringField(_l('Full Name (English)'), validators=[DataRequired(), Length(min=2, max=100)])
     name_ku = StringField(_l('Full Name (Kurdish)'), validators=[DataRequired(), Length(min=2, max=100)])
-    email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
+    email = StringField(_l('Email Address'), validators=[Optional(), Email(), Length(max=120)])
     password = PasswordField(_l('Password'), validators=[DataRequired(), Length(min=6)])
     confirm_password = PasswordField(
         _l('Confirm Password'),
@@ -370,3 +372,39 @@ class PrivateExamCreateForm(FlaskForm):
     title = StringField(_l('Hidden Exam Title (English)'), validators=[DataRequired(), Length(min=1, max=200)])
     title_kurdish = StringField(_l('Hidden Exam Title (Kurdish)'), validators=[Optional(), Length(max=200)])
     submit = SubmitField(_l('Create Exam & Generate Link'))
+
+
+class EmailSettingsForm(FlaskForm):
+    """Admin form to configure the outbound sender email and delivery provider."""
+    provider = SelectField(
+        _l('Email Delivery Provider'),
+        choices=[
+            ('brevo_api', _l('Brevo HTTP API (Recommended — Free & Works on PythonAnywhere Free)')),
+            ('sendgrid_api', _l('SendGrid HTTP API (Works on PythonAnywhere Free)')),
+            ('smtp', _l('SMTP Server (Gmail App Password / Custom SMTP)')),
+            ('console', _l('Console / Simulation Only (Development / Testing)')),
+        ],
+        validators=[DataRequired()]
+    )
+    sender_email = StringField(_l('Sender Email Address ("From")'), validators=[DataRequired(), Email(), Length(max=120)])
+    sender_name = StringField(_l('Sender Display Name'), validators=[DataRequired(), Length(max=100)])
+    api_key = PasswordField(_l('API Key (Brevo / SendGrid — leave blank to keep existing)'), validators=[Optional(), Length(max=255)])
+    smtp_host = StringField(_l('SMTP Host'), validators=[Optional(), Length(max=150)])
+    smtp_port = IntegerField(_l('SMTP Port'), default=587, validators=[Optional()])
+    smtp_username = StringField(_l('SMTP Username'), validators=[Optional(), Length(max=120)])
+    smtp_password = PasswordField(_l('SMTP Password / App Password (leave blank to keep existing)'), validators=[Optional(), Length(max=255)])
+    smtp_use_tls = BooleanField(_l('Use STARTTLS (Port 587)'), default=True)
+    smtp_use_ssl = BooleanField(_l('Use SSL/TLS (Port 465)'), default=False)
+    check_mx_records = BooleanField(_l('Verify Real Email Domain (DNS MX Check)'), default=True)
+    require_email_verification = BooleanField(_l('Require 6-Digit Email Confirmation Code (OTP)'), default=True)
+    submit = SubmitField(_l('Save Email Settings'))
+
+
+class EmailTemplateForm(FlaskForm):
+    """Admin form for editing an automated bilingual email template."""
+    subject_en = StringField(_l('Subject (English)'), validators=[DataRequired(), Length(max=200)])
+    subject_ku = StringField(_l('Subject (Kurdish)'), validators=[Optional(), Length(max=200)])
+    body_en = TextAreaField(_l('Body (English)'), validators=[DataRequired(), Length(max=5000)])
+    body_ku = TextAreaField(_l('Body (Kurdish)'), validators=[Optional(), Length(max=5000)])
+    is_enabled = BooleanField(_l('Enable This Automated Email'), default=True)
+    submit = SubmitField(_l('Save Template'))

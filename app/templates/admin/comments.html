@@ -77,6 +77,12 @@
                     </div>
                     {% endif %}
                     <strong class="text-body-emphasis">{{ c.author_name }}</strong>
+                    {% if c.guest_account %}
+                    <span class="badge bg-info-subtle text-info-emphasis border font-monospace ms-1">{{ c.guest_account.guest_code }}</span>
+                    {% endif %}
+                    {% if c.author_email %}
+                    <small class="text-muted ms-1"><i class="fas fa-envelope me-1"></i>{{ c.author_email }}</small>
+                    {% endif %}
                     {% if c.author_birth_date %}
                     <span class="badge bg-body-tertiary text-body border ms-1">
                         {{ _('Born') }}: {{ c.author_birth_date.strftime('%Y-%m-%d') }}

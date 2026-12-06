@@ -9,9 +9,16 @@ import pandas as pd
 from app import db
 from app.models import (
     SystemCommand, AdminNotification, PageComment, Subject, Page,
-    TeacherRequest, User
+    TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog
 )
-from app.forms import BulkImportForm, CommandForm, CommentReplyForm
+from app.forms import (
+    BulkImportForm, CommandForm, CommentReplyForm,
+    EmailSettingsForm, EmailTemplateForm
+)
+from app.email_service import (
+    get_email_settings, ensure_default_email_templates,
+    validate_real_email, send_email, send_templated_email
+)
 
 admin = Blueprint('admin', __name__)
 
@@ -324,6 +331,7 @@ def approve_teacher_request(req_id):
         username=req.name_en,
         username_kurdish=req.name_ku,
         email=req.email,
+        email_verified=True,
         password_hash=req.password_hash,
         gender=req.gender,
         birth_date=req.birth_date,
@@ -338,6 +346,17 @@ def approve_teacher_request(req_id):
     try:
         db.session.add(new_teacher)
         db.session.commit()
+        note_line = f"\nNote from Admin: {req.admin_note}" if req.admin_note else ''
+        send_templated_email(
+            'teacher_request_approved',
+            new_teacher.email,
+            context={
+                'name': new_teacher.username,
+                'email': new_teacher.email,
+                'login_url': url_for('auth.login', _external=True),
+                'admin_note': note_line,
+            }
+        )
         flash(_('Teacher account approved and created for %(name)s.', name=req.name_en), 'success')
     except Exception as e:
         db.session.rollback()
@@ -359,6 +378,16 @@ def reject_teacher_request(req_id):
     req.admin_note = (request.form.get('admin_note') or '').strip() or None
     try:
         db.session.commit()
+        note_line = f"\nReason / Note: {req.admin_note}" if req.admin_note else ''
+        send_templated_email(
+            'teacher_request_rejected',
+            req.email,
+            context={
+                'name': req.name_en,
+                'email': req.email,
+                'admin_note': note_line,
+            }
+        )
         flash(_('Application rejected.'), 'warning')
     except Exception as e:
         db.session.rollback()
@@ -381,3 +410,159 @@ def delete_teacher_request(req_id):
         db.session.rollback()
         flash(_('Error deleting record: %(error)s', error=str(e)), 'danger')
     return redirect(url_for('admin.admin_teacher_requests'))
+
+
+# ==============================================================================
+# AUTOMATED EMAILS & SENDER SETTINGS CENTER (v0.9.3)
+# ==============================================================================
+
+@admin.route('/admin/emails')
+@login_required
+def admin_emails():
+    """Dedicated Admin hub for changing sender email, delivery provider, templates, and logs."""
+    if not current_user.is_admin:
+        abort(403)
+
+    settings = get_email_settings()
+    templates_list = ensure_default_email_templates()
+    logs = EmailLog.query.order_by(EmailLog.created_at.desc(), EmailLog.id.desc()).limit(50).all()
+
+    settings_form = EmailSettingsForm(obj=settings)
+    active_tab = request.args.get('tab', 'settings').strip().lower()
+    if active_tab not in ('settings', 'templates', 'logs'):
+        active_tab = 'settings'
+
+    return render_template(
+        'admin/emails.html',
+        settings=settings,
+        settings_form=settings_form,
+        templates=templates_list,
+        logs=logs,
+        active_tab=active_tab,
+        template_form=EmailTemplateForm()
+    )
+
+
+@admin.route('/admin/emails/settings', methods=['POST'])
+@login_required
+def update_email_settings():
+    """Save Admin sender email, mail provider (Brevo API / SendGrid / SMTP / Console), and verification rules."""
+    if not current_user.is_admin:
+        abort(403)
+
+    settings = get_email_settings()
+    form = EmailSettingsForm()
+    if form.validate_on_submit():
+        email_ok, clean_sender, email_err = validate_real_email(form.sender_email.data, check_mx=False)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return redirect(url_for('admin.admin_emails', tab='settings'))
+
+        settings.provider = form.provider.data
+        settings.sender_email = clean_sender
+        settings.sender_name = (form.sender_name.data or '').strip()[:100] or 'StatInfoPRO'
+        settings.smtp_host = (form.smtp_host.data or '').strip()[:150] or None
+        settings.smtp_port = int(form.smtp_port.data or 587)
+        settings.smtp_username = (form.smtp_username.data or '').strip()[:120] or None
+        settings.smtp_use_tls = bool(form.smtp_use_tls.data)
+        settings.smtp_use_ssl = bool(form.smtp_use_ssl.data)
+        settings.check_mx_records = bool(form.check_mx_records.data)
+        settings.require_email_verification = bool(form.require_email_verification.data)
+
+        if (form.api_key.data or '').strip():
+            settings.api_key = form.api_key.data.strip()[:255]
+        if (form.smtp_password.data or '').strip():
+            settings.smtp_password = form.smtp_password.data.strip()[:255]
+
+        try:
+            db.session.commit()
+            flash(_('Email sender and delivery settings saved successfully.'), 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(_('Error saving email settings: %(error)s', error=str(e)), 'danger')
+    else:
+        for errs in form.errors.values():
+            for err in errs:
+                flash(str(err), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='settings'))
+
+
+@admin.route('/admin/emails/template/<template_key>', methods=['POST'])
+@login_required
+def update_email_template(template_key):
+    """Save an individual automated email template (English & Kurdish)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    ensure_default_email_templates()
+    tpl = EmailTemplate.query.filter_by(template_key=template_key).first_or_404()
+
+    subject_en = (request.form.get('subject_en') or '').strip()
+    subject_ku = (request.form.get('subject_ku') or '').strip()
+    body_en = (request.form.get('body_en') or '').strip()
+    body_ku = (request.form.get('body_ku') or '').strip()
+    is_enabled = bool(request.form.get('is_enabled'))
+
+    if not subject_en or not body_en:
+        flash(_('English subject and body are required for an email template.'), 'danger')
+        return redirect(url_for('admin.admin_emails', tab='templates'))
+
+    try:
+        tpl.subject_en = subject_en[:200]
+        tpl.subject_ku = subject_ku[:200] or None
+        tpl.body_en = body_en[:5000]
+        tpl.body_ku = body_ku[:5000] or None
+        tpl.is_enabled = is_enabled
+        db.session.commit()
+        flash(_('Email template updated successfully.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating template: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='templates'))
+
+
+@admin.route('/admin/emails/test', methods=['POST'])
+@login_required
+def send_test_email():
+    """Send a test email using the active Admin EmailSettings."""
+    if not current_user.is_admin:
+        abort(403)
+
+    email_ok, recipient, email_err = validate_real_email(request.form.get('test_recipient_email'), check_mx=False)
+    if not email_ok:
+        flash(email_err, 'danger')
+        return redirect(url_for('admin.admin_emails', tab='settings'))
+
+    settings = get_email_settings()
+    ok, err = send_email(
+        recipient,
+        f"{settings.sender_name or 'StatInfoPRO'} — Test Email",
+        f"This is a test email sent from {settings.sender_email} via provider '{settings.provider}'.",
+        template_key='test_email'
+    )
+    if ok:
+        flash(_('Test email dispatched to %(email)s (provider: %(provider)s).', email=recipient, provider=settings.provider), 'success')
+    else:
+        flash(_('Test email failed: %(error)s', error=err or 'Unknown error'), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='logs'))
+
+
+@admin.route('/admin/emails/logs/clear', methods=['POST'])
+@login_required
+def clear_email_logs():
+    """Clear stored outbound EmailLog entries."""
+    if not current_user.is_admin:
+        abort(403)
+
+    try:
+        deleted = db.session.query(EmailLog).delete()
+        db.session.commit()
+        flash(_('Cleared %(count)s email log entry(s).', count=deleted), 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error clearing logs: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='logs'))

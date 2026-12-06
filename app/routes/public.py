@@ -8,12 +8,17 @@ from app import db, bcrypt, limiter
 from app.models import (
     User, Subject, ExamResult, SiteInfo, Page, Question,
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
-    Student, PrivateExam, CommentGuest, ExamGuest, FaqItem, calculate_age
+    Student, PrivateExam, GuestAccount, CommentGuest, ExamGuest, FaqItem,
+    TeacherRequest, calculate_age
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
     can_edit_subject, can_student_access_subject, get_reply_display_name,
-    get_comment_author_profile_url, generate_comment_guest_code, generate_exam_guest_code
+    get_comment_author_profile_url, generate_unified_guest_code,
+    find_guest_by_email, resolve_guest_by_code
+)
+from app.email_service import (
+    validate_real_email, create_and_send_otp, verify_email_otp, send_templated_email
 )
 
 public = Blueprint('public', __name__)
@@ -64,9 +69,13 @@ def setup():
 
     # 3. Validation and User Creation
     if form.validate_on_submit():
+        email_ok, clean_email, email_err = validate_real_email(form.email.data, check_mx=False)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return render_template('setup.html', form=form)
 
         # Verify email uniqueness
-        check_email = User.query.filter_by(email=form.email.data).first()
+        check_email = User.query.filter_by(email=clean_email).first()
         if check_email:
             flash(_('Error: This email is already registered in our systems.'), 'danger')
             return render_template('setup.html', form=form)
@@ -76,8 +85,9 @@ def setup():
 
         # Create user object
         master_admin = User(
-            username=form.username.data,
-            email=form.email.data,
+            username=form.username.data.strip(),
+            email=clean_email,
+            email_verified=True,
             password_hash=hashed_password,
             is_admin=True
         )
@@ -456,13 +466,16 @@ def add_page_comment(slug, page_id):
             flash(_('Error posting comment: %(error)s', error=str(e)), 'danger')
         return redirect(dest_url)
 
-    # 2. Guest Comment (Details + Optional Code OR Existing 8-char Comment Guest Code)
+    # 2. Guest Comment (Details + Email OTP + Auto-Emailed 8-Char Code OR Existing 8-Char Code)
     guest_mode = (request.form.get('guest_mode') or 'details').strip().lower()
     raw_comment_code = (request.form.get('comment_guest_code') or '').strip().upper()
 
+    guest_account_id = None
     comment_guest_id = None
+    new_guest_obj = None
     generated_code = None
     author_name = None
+    author_email = None
     birth_date = None
     computed_age = None
     personality_info = None
@@ -473,15 +486,22 @@ def add_page_comment(slug, page_id):
         if not comment_text:
             flash(_('Comment text cannot be empty.'), 'danger')
             return redirect(dest_url)
-        cg = CommentGuest.query.filter_by(guest_code=raw_comment_code).first() if raw_comment_code else None
-        if not cg:
-            flash(_('Invalid Comment Guest Code. Please check your 8-character code.'), 'danger')
+        kind, g_obj = resolve_guest_by_code(raw_comment_code)
+        if kind not in ('unified', 'comment_legacy') or not g_obj:
+            flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
             return redirect(dest_url)
-        comment_guest_id = cg.id
-        author_name = cg.author_name
-        birth_date = cg.author_birth_date
+        if kind == 'unified':
+            guest_account_id = g_obj.id
+            author_name = g_obj.display_name()
+            author_email = g_obj.email
+            birth_date = g_obj.birth_date
+        else:
+            comment_guest_id = g_obj.id
+            author_name = g_obj.author_name
+            author_email = g_obj.email
+            birth_date = g_obj.author_birth_date
         computed_age = calculate_age(birth_date)
-        personality_info = cg.personality_info
+        personality_info = g_obj.personality_info
     else:
         form = CommentForm()
         if not form.validate_on_submit():
@@ -490,31 +510,52 @@ def add_page_comment(slug, page_id):
                     flash(f"{err}", 'danger')
             return redirect(dest_url)
 
+        email_ok, clean_email, email_err = validate_real_email(form.author_email.data)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return redirect(dest_url)
+
+        if find_guest_by_email(clean_email):
+            flash(
+                _('This email has been used before. Please use your 8-character Guest Code instead, or click "Resend My Code".'),
+                'warning'
+            )
+            return redirect(dest_url)
+
+        otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'guest')
+        if not otp_ok:
+            flash(otp_err, 'danger')
+            return redirect(dest_url)
+
         author_name = form.author_name.data.strip()
+        author_email = clean_email
         birth_date = form.author_birth_date.data
         computed_age = calculate_age(birth_date)
         personality_info = form.personality_info.data.strip() if form.personality_info.data else None
         comment_text = form.comment_text.data.strip()
 
-        if request.form.get('generate_comment_code') == '1':
-            new_cg = CommentGuest(
-                guest_code=generate_comment_guest_code(8),
-                author_name=author_name,
-                author_birth_date=birth_date,
-                personality_info=personality_info
-            )
-            db.session.add(new_cg)
-            db.session.flush()
-            comment_guest_id = new_cg.id
-            generated_code = new_cg.guest_code
+        generated_code = generate_unified_guest_code(8)
+        new_guest_obj = GuestAccount(
+            guest_code=generated_code,
+            email=clean_email,
+            email_verified=True,
+            name=author_name,
+            birth_date=birth_date,
+            personality_info=personality_info,
+        )
+        db.session.add(new_guest_obj)
+        db.session.flush()
+        guest_account_id = new_guest_obj.id
 
     new_comment = PageComment(
         page_id=target_lecture.id,
         parent_id=None,
+        guest_account_id=guest_account_id,
         comment_guest_id=comment_guest_id,
         is_teacher_reply=False,
         is_read_by_admin=False,
         author_name=author_name,
+        author_email=author_email,
         author_birth_date=birth_date,
         author_age=computed_age,
         personality_info=personality_info,
@@ -523,7 +564,7 @@ def add_page_comment(slug, page_id):
 
     detail_lines = [
         f"Subject: {target_subject.name} | Lesson: {target_lecture.title}",
-        f"By: {author_name} (Born: {birth_date.strftime('%Y-%m-%d')}, Age: {computed_age})"
+        f"By: {author_name}" + (f" ({author_email})" if author_email else "") + f" (Born: {birth_date.strftime('%Y-%m-%d')}, Age: {computed_age})"
     ]
     if personality_info:
         detail_lines.append(f"About: {personality_info}")
@@ -550,9 +591,14 @@ def add_page_comment(slug, page_id):
             ))
 
         db.session.commit()
-        if generated_code:
+        if generated_code and new_guest_obj:
+            send_templated_email(
+                'guest_unified_code',
+                author_email,
+                context={'name': author_name, 'code': generated_code, 'email': author_email}
+            )
             session['new_comment_guest_code'] = generated_code
-            flash(_('Your comment has been posted! Your 8-character code is: %(code)s', code=generated_code), 'success')
+            flash(_('Your comment has been posted! Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_code, email=author_email), 'success')
         else:
             flash(_('Your comment has been posted!'), 'success')
     except Exception as e:
@@ -784,16 +830,17 @@ def submit_exam(slug):
         is_restricted = bool(target_subject.exam_student_only)
         expected_questions = Question.query.filter_by(subject_id=target_subject.id).all()
 
-    # Taker Identification: Student Code vs. Guest Exam Code vs. Guest Details
+    # Taker Identification: Student Code vs. Unified Guest Code vs. Guest Details
     taker_mode = (request.form.get('taker_mode') or 'guest').strip().lower()
     raw_code = (request.form.get('student_code') or '').strip().upper()
     raw_guest_code = (request.form.get('exam_guest_code') or '').strip().upper()
 
     student_record_id = None
+    guest_account_id = None
     exam_guest_id = None
     generated_guest_code = None
-    create_exam_guest = False
     taker_name = None
+    taker_email = None
     parsed_dob = None
     taker_gender = None
 
@@ -807,21 +854,34 @@ def submit_exam(slug):
             return redirect(retry_url)
         student_record_id = student.id
     elif taker_mode == 'guest_code' or raw_guest_code:
-        eg = ExamGuest.query.filter_by(guest_code=raw_guest_code).first() if raw_guest_code else None
-        if not eg:
-            flash(_('Invalid Guest Exam Code. Please check your 8-character code.'), 'danger')
+        kind, g_obj = resolve_guest_by_code(raw_guest_code)
+        if kind not in ('unified', 'exam_legacy') or not g_obj:
+            flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
             return redirect(retry_url)
-        exam_guest_id = eg.id
-        taker_name = eg.taker_name
-        parsed_dob = eg.taker_birth_date
-        taker_gender = eg.taker_gender
+        if kind == 'unified':
+            guest_account_id = g_obj.id
+            taker_name = g_obj.name
+            taker_email = g_obj.email
+            parsed_dob = g_obj.birth_date
+            taker_gender = g_obj.gender or 'unspecified'
+        else:
+            exam_guest_id = g_obj.id
+            taker_name = g_obj.taker_name
+            taker_email = g_obj.email
+            parsed_dob = g_obj.taker_birth_date
+            taker_gender = g_obj.taker_gender
     else:
-        taker_name = (request.form.get('taker_name') or '').strip() or None
+        email_ok, clean_email, email_err = validate_real_email(request.form.get('taker_email'))
+        if not email_ok:
+            flash(email_err, 'danger')
+            return redirect(retry_url)
+
+        taker_name = (request.form.get('taker_name') or '').strip()[:100] or None
         dob_str = (request.form.get('taker_birth_date') or '').strip()
         taker_gender = (request.form.get('taker_gender') or '').strip().lower()
 
         if not dob_str or taker_gender not in ('male', 'female'):
-            flash(_('Please provide your birth date and gender before submitting.'), 'danger')
+            flash(_('Please provide your email, birth date, and gender before submitting.'), 'danger')
             return redirect(retry_url)
 
         try:
@@ -836,7 +896,31 @@ def submit_exam(slug):
             flash(_('Please enter a valid birth date (age must be between 5 and 120).'), 'danger')
             return redirect(retry_url)
 
-        create_exam_guest = (request.form.get('generate_exam_guest_code') == '1')
+        if find_guest_by_email(clean_email):
+            flash(
+                _('This email has been used before. Please use your 8-character Guest Code instead, or click "Resend My Code".'),
+                'warning'
+            )
+            return redirect(retry_url)
+
+        otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'guest')
+        if not otp_ok:
+            flash(otp_err, 'danger')
+            return redirect(retry_url)
+
+        taker_email = clean_email
+        generated_guest_code = generate_unified_guest_code(8)
+        new_guest = GuestAccount(
+            guest_code=generated_guest_code,
+            email=clean_email,
+            email_verified=True,
+            name=taker_name,
+            birth_date=parsed_dob,
+            gender=taker_gender
+        )
+        db.session.add(new_guest)
+        db.session.flush()
+        guest_account_id = new_guest.id
 
     # Accurate grading against the COMPLETE expected question set
     correct_choices_count, total_exam_questions, final_percentage = _grade_questions_submission(
@@ -844,18 +928,6 @@ def submit_exam(slug):
     )
 
     try:
-        if create_exam_guest:
-            new_eg = ExamGuest(
-                guest_code=generate_exam_guest_code(8),
-                taker_name=taker_name,
-                taker_birth_date=parsed_dob,
-                taker_gender=taker_gender
-            )
-            db.session.add(new_eg)
-            db.session.flush()
-            exam_guest_id = new_eg.id
-            generated_guest_code = new_eg.guest_code
-
         db.session.add(ExamResult(
             score=final_percentage,
             correct_count=correct_choices_count,
@@ -863,8 +935,10 @@ def submit_exam(slug):
             subject_id=target_subject.id,
             page_id=page_id,
             student_record_id=student_record_id,
+            guest_account_id=guest_account_id,
             exam_guest_id=exam_guest_id,
             taker_name=taker_name,
+            taker_email=taker_email,
             taker_birth_date=parsed_dob,
             taker_gender=taker_gender
         ))
@@ -879,9 +953,14 @@ def submit_exam(slug):
           correct=correct_choices_count, total=total_exam_questions, grade=final_percentage),
         'success'
     )
-    if generated_guest_code:
+    if generated_guest_code and taker_email:
+        send_templated_email(
+            'guest_unified_code',
+            taker_email,
+            context={'name': taker_name or _('Guest'), 'code': generated_guest_code, 'email': taker_email}
+        )
         session['new_exam_guest_code'] = generated_guest_code
-        flash(_('Your new 8-character Guest Exam Code is: %(code)s', code=generated_guest_code), 'info')
+        flash(_('Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_guest_code, email=taker_email), 'info')
     if page_id:
         return redirect(url_for('public.view_page', slug=target_subject.slug, page_id=page_id))
     return redirect(url_for('public.subject_detail', slug=target_subject.slug))
@@ -899,13 +978,13 @@ def _safe_local_redirect(candidate, fallback_endpoint='public.index'):
 @limiter.limit("10/minute")
 def submit_feedback():
     """
-    GLOBAL FOOTER FEEDBACK SUBMISSION (v0.9.2)
+    GLOBAL FOOTER FEEDBACK SUBMISSION (v0.9.3)
 
     Accepts feedback from any page footer and delivers it to AdminNotifications
     with notification_type='user_feedback':
     - Logged-in Staff (Teacher/Admin): posts directly with zero extra prompts.
-    - Guest: uses comment-style details (name, birth date, optional bio, optional new 8-char code)
-      OR reuses an existing 8-char CommentGuest code.
+    - Guest: requires verified real email + details (auto-emailed unified 8-char code)
+      OR an existing 8-char Guest Code. Duplicate guest emails without code are rejected.
     """
     next_url = _safe_local_redirect(request.form.get('next_url'))
     source_page = (request.form.get('source_page') or next_url or '/').strip()[:200]
@@ -919,6 +998,8 @@ def submit_feedback():
         return redirect(next_url)
 
     generated_code = None
+    guest_email_for_mail = None
+    guest_name_for_mail = None
 
     if current_user.is_authenticated:
         actor_type = 'admin' if current_user.is_admin else 'teacher'
@@ -935,25 +1016,37 @@ def submit_feedback():
         raw_code = (request.form.get('comment_guest_code') or '').strip().upper()
         personality_info = None
         guest_code_used = None
+        author_email = None
         actor_id = None
 
         if guest_mode == 'code' or raw_code:
-            cg = CommentGuest.query.filter_by(guest_code=raw_code).first() if raw_code else None
-            if not cg:
+            kind, g_obj = resolve_guest_by_code(raw_code)
+            if kind not in ('unified', 'comment_legacy') or not g_obj:
                 flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
                 return redirect(next_url)
-            author_name = cg.author_name
-            birth_date = cg.author_birth_date
+            if kind == 'unified':
+                author_name = g_obj.display_name()
+                birth_date = g_obj.birth_date
+                author_email = g_obj.email
+            else:
+                author_name = g_obj.author_name
+                birth_date = g_obj.author_birth_date
+                author_email = g_obj.email
             computed_age = calculate_age(birth_date)
-            personality_info = cg.personality_info
-            actor_id = cg.id
-            guest_code_used = cg.guest_code
+            personality_info = g_obj.personality_info
+            actor_id = g_obj.id
+            guest_code_used = g_obj.guest_code
         else:
             author_name = (request.form.get('author_name') or '').strip()
             if not author_name:
                 flash(_('Your name is required.'), 'danger')
                 return redirect(next_url)
             author_name = author_name[:100]
+
+            email_ok, clean_email, email_err = validate_real_email(request.form.get('author_email'))
+            if not email_ok:
+                flash(email_err, 'danger')
+                return redirect(next_url)
 
             raw_dob = (request.form.get('author_birth_date') or '').strip()
             if not raw_dob:
@@ -974,26 +1067,43 @@ def submit_feedback():
                 flash(_('Please enter a valid birth date (age must be between 5 and 120).'), 'danger')
                 return redirect(next_url)
 
-            personality_info = (request.form.get('personality_info') or '').strip()[:500] or None
-
-            if request.form.get('generate_comment_code') == '1':
-                new_cg = CommentGuest(
-                    guest_code=generate_comment_guest_code(8),
-                    author_name=author_name,
-                    author_birth_date=birth_date,
-                    personality_info=personality_info
+            if find_guest_by_email(clean_email):
+                flash(
+                    _('This email has been used before. Please use your 8-character Guest Code instead, or click "Resend My Code".'),
+                    'warning'
                 )
-                db.session.add(new_cg)
-                db.session.flush()
-                actor_id = new_cg.id
-                generated_code = new_cg.guest_code
-                guest_code_used = new_cg.guest_code
+                return redirect(next_url)
+
+            otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'guest')
+            if not otp_ok:
+                flash(otp_err, 'danger')
+                return redirect(next_url)
+
+            personality_info = (request.form.get('personality_info') or '').strip()[:500] or None
+            author_email = clean_email
+            generated_code = generate_unified_guest_code(8)
+            new_guest = GuestAccount(
+                guest_code=generated_code,
+                email=clean_email,
+                email_verified=True,
+                name=author_name,
+                birth_date=birth_date,
+                personality_info=personality_info,
+            )
+            db.session.add(new_guest)
+            db.session.flush()
+            actor_id = new_guest.id
+            guest_code_used = generated_code
+            guest_email_for_mail = clean_email
+            guest_name_for_mail = author_name
 
         actor_type = 'visitor'
         actor_name = author_name
         detail_lines = [
             f"From: {author_name} (Born: {birth_date.strftime('%Y-%m-%d')}, Age: {computed_age})"
         ]
+        if author_email:
+            detail_lines.append(f"Email: {author_email}")
         if guest_code_used:
             detail_lines.append(f"Guest Code: {guest_code_used}")
         if personality_info:
@@ -1013,8 +1123,13 @@ def submit_feedback():
     try:
         db.session.add(notif)
         db.session.commit()
-        if generated_code:
-            flash(_('Thank you for your feedback! Your 8-character code is: %(code)s', code=generated_code), 'success')
+        if generated_code and guest_email_for_mail:
+            send_templated_email(
+                'guest_unified_code',
+                guest_email_for_mail,
+                context={'name': guest_name_for_mail, 'code': generated_code, 'email': guest_email_for_mail}
+            )
+            flash(_('Thank you for your feedback! Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_code, email=guest_email_for_mail), 'success')
         else:
             flash(_('Thank you! Your feedback has been sent to the administrators.'), 'success')
     except Exception as e:
@@ -1022,4 +1137,95 @@ def submit_feedback():
         flash(_('Error sending feedback: %(error)s', error=str(e)), 'danger')
 
     return redirect(next_url)
+
+
+@public.route('/api/email/send-otp', methods=['POST'])
+@limiter.limit("8/minute")
+def send_email_otp_api():
+    """
+    Validate a real email address, prevent duplicate uncoded Guest registrations,
+    and send a 6-digit verification code to confirm real inbox ownership.
+    """
+    data = request.get_json(silent=True) or request.form
+    raw_email = (data.get('email') or '').strip()
+    purpose = (data.get('purpose') or 'guest').strip().lower()
+    if purpose not in ('guest', 'teacher_apply', 'staff_email'):
+        return jsonify(status='error', message=_('Invalid verification purpose.')), 400
+
+    email_ok, clean_email, email_err = validate_real_email(raw_email)
+    if not email_ok:
+        return jsonify(status='error', message=email_err), 400
+
+    if purpose == 'guest':
+        if find_guest_by_email(clean_email):
+            return jsonify(
+                status='already_used',
+                message=_('This email has been used before. Please use your 8-character Guest Code instead, or resend it to your email.')
+            ), 409
+    elif purpose == 'teacher_apply':
+        if User.query.filter_by(email=clean_email).first() or TeacherRequest.query.filter_by(email=clean_email, status='pending').first():
+            return jsonify(
+                status='error',
+                message=_('An account or pending application with this email already exists.')
+            ), 409
+    elif purpose == 'staff_email':
+        if not current_user.is_authenticated:
+            return jsonify(status='error', message=_('Authentication required.')), 403
+        existing_user = User.query.filter_by(email=clean_email).first()
+        if existing_user and existing_user.id != current_user.id:
+            return jsonify(
+                status='error',
+                message=_('Another staff account is already using this email.')
+            ), 409
+
+    ok, err = create_and_send_otp(clean_email, purpose)
+    if not ok:
+        return jsonify(
+            status='error',
+            message=_('Could not send verification email: %(error)s', error=err or 'Delivery error')
+        ), 500
+
+    return jsonify(
+        status='sent',
+        message=_('A 6-digit verification code has been sent to %(email)s.', email=clean_email)
+    ), 200
+
+
+@public.route('/api/guest/resend-code', methods=['POST'])
+@limiter.limit("5/minute")
+def resend_guest_code_api():
+    """Resend an existing 8-character Guest Code to a previously verified guest email."""
+    data = request.get_json(silent=True) or request.form
+    raw_email = (data.get('email') or '').strip()
+
+    email_ok, clean_email, email_err = validate_real_email(raw_email, check_mx=False)
+    if not email_ok:
+        return jsonify(status='error', message=email_err), 400
+
+    guest_obj = find_guest_by_email(clean_email)
+    if not guest_obj:
+        return jsonify(status='error', message=_('No Guest Code was found for this email address.')), 404
+
+    if isinstance(guest_obj, GuestAccount):
+        name = guest_obj.display_name()
+    elif isinstance(guest_obj, CommentGuest):
+        name = guest_obj.author_name
+    else:
+        name = guest_obj.taker_name or _('Guest')
+
+    ok, err = send_templated_email(
+        'guest_code_resend',
+        clean_email,
+        context={'name': name, 'code': guest_obj.guest_code, 'email': clean_email}
+    )
+    if not ok:
+        return jsonify(
+            status='error',
+            message=_('Could not resend Guest Code: %(error)s', error=err or 'Delivery error')
+        ), 500
+
+    return jsonify(
+        status='sent',
+        message=_('Your 8-character Guest Code has been resent to %(email)s.', email=clean_email)
+    ), 200
 

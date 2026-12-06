@@ -16,15 +16,19 @@ from app.models import (
 )
 
 
-def test_comment_creates_admin_and_teacher_notifications(client, db, admin_user, teacher_user, sample_subject, sample_page):
+def test_comment_creates_admin_and_teacher_notifications(app, client, db, admin_user, teacher_user, sample_subject, sample_page):
     """Posting a lecture comment notifies both Admins and all assigned Teachers with full details."""
+    from tests.conftest import verify_otp_for_email
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
     db.session.commit()
 
+    otp = verify_otp_for_email(app, client, 'soran@example.com', purpose='guest')
     resp = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
         data={
             'author_name': 'Soran',
+            'author_email': 'soran@example.com',
+            'email_otp': otp,
             'author_birth_date': '2003-08-20',
             'personality_info': 'Loves statistics',
             'comment_text': 'Could you explain step 2 again?',
@@ -142,6 +146,7 @@ def test_comment_rejects_future_birth_date(client, db, sample_subject, sample_pa
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
         data={
             'author_name': 'TimeTraveler',
+            'author_email': 'future@example.com',
             'author_birth_date': '2099-01-01',
             'comment_text': 'From the future',
         },

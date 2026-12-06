@@ -38,8 +38,26 @@
 
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ _('Email Address') }} <span class="text-danger">*</span></label>
-                        {{ form.email(class="form-control", placeholder="name@university.edu") }}
+                        <div class="input-group">
+                            {{ form.email(id="applyEmail", class="form-control", placeholder="name@university.edu") }}
+                            {% if email_verification_required %}
+                            <button type="button" class="btn btn-outline-primary btn-sm"
+                                onclick="window.sendEmailOtp('applyEmail', 'teacher_apply', 'applyOtpStatus', this)">
+                                <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div id="applyOtpStatus" class="d-none"></div>
                     </div>
+
+                    {% if email_verification_required %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">{{ _('Email Verification Code (6 Digits)') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="email_otp" id="applyEmailOtp"
+                            class="form-control font-monospace" maxlength="6" pattern="[0-9]{6}"
+                            placeholder="{{ _('Enter the 6-digit code sent to your email') }}" required>
+                    </div>
+                    {% endif %}
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">

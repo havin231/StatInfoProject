@@ -27,8 +27,16 @@
                     </div>
 
                     <div class="mb-3">
-                        {{ form.email.label(class="form-label small fw-bold text-muted") }}
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            {{ form.email.label(class="form-label small fw-bold text-muted mb-0") }}
+                            {% if teacher.email_verified %}
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{{ _('Verified') }}</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">{{ _('Unverified Email') }}</span>
+                            {% endif %}
+                        </div>
                         {{ form.email(class="form-control") }}
+                        <div class="form-text small text-muted">{{ _('Changing this email marks the account unverified until confirmed via 6-digit OTP on the staff dashboard.') }}</div>
                     </div>
 
                     <div class="row g-3 mb-3">

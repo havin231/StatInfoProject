@@ -7,22 +7,13 @@
 <div class="row justify-content-center">
     <div class="col-lg-10">
 
-        {% if new_comment_guest_code %}
+        {% if new_comment_guest_code or new_exam_guest_code %}
+        {% set display_guest_code = new_comment_guest_code or new_exam_guest_code %}
         <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3" role="alert">
             <i class="fas fa-key me-2"></i>
-            <strong>{{ _('Your 8-Character Comment Guest Code:') }}</strong>
-            <span class="badge bg-dark text-warning font-monospace fs-6 mx-2">{{ new_comment_guest_code }}</span>
-            <span class="small">{{ _('Save this code to post future comments without re-entering your details.') }}</span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        {% endif %}
-
-        {% if new_exam_guest_code %}
-        <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3" role="alert">
-            <i class="fas fa-key me-2"></i>
-            <strong>{{ _('Your 8-Character Guest Exam Code:') }}</strong>
-            <span class="badge bg-dark text-warning font-monospace fs-6 mx-2">{{ new_exam_guest_code }}</span>
-            <span class="small">{{ _('Save this code so you do not need to re-enter your details on future public exams/quizzes.') }}</span>
+            <strong>{{ _('Your 8-Character Guest Code:') }}</strong>
+            <span class="badge bg-dark text-warning font-monospace fs-6 mx-2">{{ display_guest_code }}</span>
+            <span class="small">{{ _('Save this code (also emailed to you) to reuse across Comments, Feedback, and Public Exams.') }}</span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
         {% endif %}
@@ -370,6 +361,31 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-body-emphasis">
+                                {{ _('Your Email') }} <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                {{ comment_form.author_email(id="cgAuthorEmail", class="form-control", type="email", placeholder="name@example.com", required=True) }}
+                                {% if email_verification_required %}
+                                <button type="button" class="btn btn-outline-primary btn-sm"
+                                    onclick="window.sendEmailOtp('cgAuthorEmail', 'guest', 'cgOtpStatus', this)">
+                                    <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
+                                </button>
+                                {% endif %}
+                            </div>
+                            <div id="cgOtpStatus" class="d-none"></div>
+                        </div>
+                        {% if email_verification_required %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-body-emphasis">
+                                {{ _('Email Verification Code (6 Digits)') }} <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" name="email_otp" id="cgEmailOtp"
+                                class="form-control font-monospace" maxlength="6" pattern="[0-9]{6}"
+                                placeholder="{{ _('Enter the 6-digit code sent to your email') }}" required>
+                        </div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-body-emphasis">
                                 {{ _('Your Birth Date') }} <span class="text-danger">*</span>
                             </label>
                             {{ comment_form.author_birth_date(id="cgAuthorDob", class="form-control", type="date", required=True) }}
@@ -381,21 +397,30 @@
                             </label>
                             {{ comment_form.personality_info(id="cgPersonality", class="form-control", rows="2", placeholder=_('Optional: share your interests, hobbies, or personality...')) }}
                         </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="generate_comment_code" id="generateCommentCode" value="1">
-                            <label class="form-check-label small text-muted" for="generateCommentCode">
-                                {{ _('Generate an 8-character code so I do not need to enter my details next time') }}
-                            </label>
+                        <div class="small text-muted">
+                            <i class="fas fa-key me-1 text-primary"></i>
+                            {{ _('An 8-character Guest Code will be emailed to you automatically so you can reuse it across Comments, Feedback, and Public Exams.') }}
                         </div>
                     </div>
 
                     <div id="commentGuestCodeBox" class="d-none">
                         <label class="form-label small fw-bold text-body-emphasis">
-                            {{ _('Comment Guest Code') }} <span class="text-danger">*</span>
+                            {{ _('Your 8-Char Guest Code') }} <span class="text-danger">*</span>
                         </label>
                         <input type="text" name="comment_guest_code" id="cgCodeInput"
-                            class="form-control font-monospace text-uppercase"
-                            placeholder="{{ _('Enter your 8-character comment code') }}">
+                            class="form-control font-monospace text-uppercase mb-3"
+                            placeholder="{{ _('Enter your 8-character guest code') }}">
+                        <div class="p-2 rounded border bg-body-tertiary">
+                            <div class="small text-muted mb-1">{{ _('Forgot your 8-char code? Resend it to your email:') }}</div>
+                            <div class="input-group input-group-sm">
+                                <input type="email" id="cgResendEmail" class="form-control" placeholder="name@example.com">
+                                <button type="button" class="btn btn-outline-secondary"
+                                    onclick="window.resendGuestCode('cgResendEmail', 'cgResendStatus', this)">
+                                    <i class="fas fa-envelope me-1"></i>{{ _('Resend Code') }}
+                                </button>
+                            </div>
+                            <div id="cgResendStatus" class="d-none"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -439,6 +464,8 @@
         const detailsBox = document.getElementById('commentGuestDetailsBox');
         const codeBox = document.getElementById('commentGuestCodeBox');
         const nameEl = document.getElementById('cgAuthorName');
+        const emailEl = document.getElementById('cgAuthorEmail');
+        const otpEl = document.getElementById('cgEmailOtp');
         const dobEl = document.getElementById('cgAuthorDob');
         const codeEl = document.getElementById('cgCodeInput');
         if (!detailsBox || !codeBox) return;
@@ -447,12 +474,16 @@
             detailsBox.classList.add('d-none');
             codeBox.classList.remove('d-none');
             if (nameEl) nameEl.required = false;
+            if (emailEl) emailEl.required = false;
+            if (otpEl) otpEl.required = false;
             if (dobEl) dobEl.required = false;
             if (codeEl) codeEl.required = true;
         } else {
             detailsBox.classList.remove('d-none');
             codeBox.classList.add('d-none');
             if (nameEl) nameEl.required = true;
+            if (emailEl) emailEl.required = true;
+            if (otpEl) otpEl.required = true;
             if (dobEl) dobEl.required = true;
             if (codeEl) codeEl.required = false;
         }

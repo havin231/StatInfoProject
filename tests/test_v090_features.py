@@ -20,6 +20,7 @@ from app.models import (
     SiteInfo, SystemCommand, Tool, TeacherRequest,
     AdminNotification, TeacherNotification
 )
+from tests.conftest import verify_otp_for_email
 
 
 def _create_teacher(db, username, email, password='teacher2pw'):
@@ -38,7 +39,7 @@ def _create_teacher(db, username, email, password='teacher2pw'):
     return u
 
 
-def test_live_stats_and_teacher_admin_filters(client, db, admin_user, teacher_user, sample_subject, sample_page, sample_questions):
+def test_live_stats_and_teacher_admin_filters(app, client, db, admin_user, teacher_user, sample_subject, sample_page, sample_questions):
     """Exam/quiz submissions update public, teacher-scoped, and admin detailed statistics + CSV export."""
     t2 = _create_teacher(db, 'DrAzad', 'azad@test.com')
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
@@ -66,18 +67,24 @@ def test_live_stats_and_teacher_admin_filters(client, db, admin_user, teacher_us
     db.session.commit()
 
     # Submit final exam + lecture quiz
+    otp1 = verify_otp_for_email(app, client, 'hewa@example.com', purpose='guest')
     client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         'taker_mode': 'guest',
         'taker_name': 'Hewa',
+        'taker_email': 'hewa@example.com',
+        'email_otp': otp1,
         'taker_birth_date': '2004-02-01',
         'taker_gender': 'male',
         f'q_{sample_questions[0].id}': 'A',
         f'q_{sample_questions[1].id}': 'A',
         f'q_{sample_questions[2].id}': 'B',
     })
+    otp2 = verify_otp_for_email(app, client, 'quizguest@example.com', purpose='guest')
     client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         'page_id': str(sample_page.id),
         'taker_mode': 'guest',
+        'taker_email': 'quizguest@example.com',
+        'email_otp': otp2,
         'taker_birth_date': '2005-03-04',
         'taker_gender': 'female',
         f'q_{quiz_q.id}': 'A',
@@ -314,12 +321,14 @@ def test_students_sharing_and_hidden_exams_quizzes(client, db, admin_user, teach
     assert b'Exam unlocked for Zana Ali' in allow_t2_after.data
 
 
-def test_public_teacher_apply_and_admin_approval(client, db, admin_user):
-    """Applicant submits /teacher/apply, Admin approves in /admin/teacher-requests, teacher can log in."""
+def test_public_teacher_apply_and_admin_approval(app, client, db, admin_user):
+    """Applicant submits /teacher/apply with OTP verification, Admin approves, teacher logs in."""
+    otp = verify_otp_for_email(app, client, 'narin@test.com', purpose='teacher_apply')
     apply_resp = client.post('/teacher/apply', data={
         'name_en': 'Narin Azad',
         'name_ku': 'نارین ئازاد',
         'email': 'narin@test.com',
+        'email_otp': otp,
         'password': 'narinpass123',
         'confirm_password': 'narinpass123',
         'gender': 'female',
@@ -393,7 +402,7 @@ def test_teacher_to_admin_messaging_and_permanent_notifications(client, db, admi
     assert db.session.get(AdminNotification, old_notif.id) is None
 
 
-def test_collapsible_comments_and_teacher_replies(client, db, admin_user, teacher_user, sample_subject, sample_page):
+def test_collapsible_comments_and_teacher_replies(app, client, db, admin_user, teacher_user, sample_subject, sample_page):
     """Lecture comments collapse by default with metadata modal; teacher replies honor show_name or show 'From Teacher'."""
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
     db.session.commit()
@@ -404,8 +413,11 @@ def test_collapsible_comments_and_teacher_replies(client, db, admin_user, teache
     assert b'id="commentDetailsModal"' in page_resp.data
 
     # Visitor leaves a comment
+    otp = verify_otp_for_email(app, client, 'kawa@example.com', purpose='guest')
     client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
         'author_name': 'Kawa',
+        'author_email': 'kawa@example.com',
+        'email_otp': otp,
         'author_birth_date': '2004-07-01',
         'comment_text': 'Can you share the formula sheet?',
     })
@@ -520,7 +532,11 @@ def test_full_system_backup_wipe_and_restore_zero_loss(client, db, admin_user, t
         assert '17_private_exams.csv' in names
         assert '21_exam_guests.csv' in names
         assert '22_faqs.csv' in names
-        assert len(names) == 22
+        assert '23_guest_accounts.csv' in names
+        assert '24_email_settings.csv' in names
+        assert '25_email_templates.csv' in names
+        assert '26_email_logs.csv' in names
+        assert len(names) == 26
 
     # 2. Wipe clean & re-initialize temp admin to reach restore endpoint
     wipe_resp = client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

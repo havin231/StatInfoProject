@@ -33,6 +33,7 @@ class User(db.Model, UserMixin):
 
     # Permission Flag: If True, user can manage other users and global settings
     is_admin = db.Column(db.Boolean, default=False)
+    email_verified = db.Column(db.Boolean, default=True)
 
     # NEW: Display name on subject pages (with teacher's consent)
     show_name_on_subject = db.Column(db.Boolean, default=False)
@@ -231,10 +232,12 @@ class ExamResult(db.Model):
     page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=True)  # NULL = Final Exam, set = Lecture Quiz
     private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id'), nullable=True)
     student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
     exam_guest_id = db.Column(db.Integer, db.ForeignKey('exam_guest.id'), nullable=True, index=True)
 
     # Guest taker info (when not using a Student Code)
     taker_name = db.Column(db.String(100), nullable=True)
+    taker_email = db.Column(db.String(120), nullable=True)
     taker_birth_date = db.Column(db.Date, nullable=True)
     taker_gender = db.Column(db.String(20), nullable=True)
 
@@ -242,12 +245,15 @@ class ExamResult(db.Model):
     page = db.relationship('Page', foreign_keys=[page_id])
     private_exam = db.relationship('PrivateExam', foreign_keys=[private_exam_id], backref='results')
     student_record = db.relationship('Student', foreign_keys=[student_record_id], backref='exam_results')
+    guest_account = db.relationship('GuestAccount', foreign_keys=[guest_account_id], backref='exam_results')
     exam_guest = db.relationship('ExamGuest', foreign_keys=[exam_guest_id], backref='exam_results')
 
     @property
     def taker_age(self):
         if self.student_record:
             return self.student_record.age
+        if self.guest_account:
+            return self.guest_account.age
         if self.exam_guest:
             return self.exam_guest.age
         return calculate_age(self.taker_birth_date)
@@ -256,6 +262,8 @@ class ExamResult(db.Model):
     def resolved_gender(self):
         if self.student_record:
             return self.student_record.gender
+        if self.guest_account and self.guest_account.gender:
+            return self.guest_account.gender
         if self.exam_guest:
             return self.exam_guest.taker_gender
         return self.taker_gender
@@ -416,11 +424,13 @@ class PageComment(db.Model):
     page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=False, index=True)
     parent_id = db.Column(db.Integer, db.ForeignKey('page_comment.id'), nullable=True, index=True)
     author_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
     comment_guest_id = db.Column(db.Integer, db.ForeignKey('comment_guest.id'), nullable=True)
     is_teacher_reply = db.Column(db.Boolean, default=False)
     is_read_by_admin = db.Column(db.Boolean, default=False, index=True)
 
     author_name = db.Column(db.String(100), nullable=False)
+    author_email = db.Column(db.String(120), nullable=True)
     author_birth_date = db.Column(db.Date, nullable=True)
     author_age = db.Column(db.Integer, nullable=True)
     personality_info = db.Column(db.Text, nullable=True)
@@ -435,6 +445,7 @@ class PageComment(db.Model):
         order_by='PageComment.created_at.asc()'
     )
     author_user = db.relationship('User', foreign_keys=[author_user_id])
+    guest_account = db.relationship('GuestAccount', foreign_keys=[guest_account_id], backref='comments')
     comment_guest = db.relationship('CommentGuest', foreign_keys=[comment_guest_id], backref='comments')
 
     @property
@@ -680,6 +691,7 @@ class CommentGuest(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     guest_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), nullable=True, index=True)
     author_name = db.Column(db.String(100), nullable=False)
     author_birth_date = db.Column(db.Date, nullable=False)
     personality_info = db.Column(db.Text, nullable=True)
@@ -698,6 +710,7 @@ class ExamGuest(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     guest_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), nullable=True, index=True)
     taker_name = db.Column(db.String(100), nullable=True)
     taker_birth_date = db.Column(db.Date, nullable=False)
     taker_gender = db.Column(db.String(20), nullable=False)
@@ -740,3 +753,125 @@ class FaqItem(db.Model):
 
     def __repr__(self):
         return f"FaqItem({self.id}: {(self.question or '')[:30]})"
+
+
+# ==========================================
+# 20. UNIFIED GUEST ACCOUNT & EMAIL SYSTEM (v0.9.3)
+# ==========================================
+class GuestAccount(db.Model):
+    """
+    Unified verified Guest identity across Comments, Footer Feedback, and Public Exams/Quizzes.
+    Automatically assigns one 8-character guest_code per verified email address.
+    Strictly separate from Student records (never unlocks hidden Student-Code exams).
+    """
+    __tablename__ = 'guest_account'
+
+    id = db.Column(db.Integer, primary_key=True)
+    guest_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    email_verified = db.Column(db.Boolean, default=True)
+    name = db.Column(db.String(100), nullable=True)
+    birth_date = db.Column(db.Date, nullable=False)
+    gender = db.Column(db.String(20), nullable=True)
+    personality_info = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    @property
+    def age(self):
+        return calculate_age(self.birth_date)
+
+    def display_name(self):
+        return (self.name or '').strip() or (self.email.split('@')[0] if self.email else 'Guest')
+
+    def __repr__(self):
+        return f"GuestAccount('{self.email}', Code: {self.guest_code})"
+
+
+class EmailSettings(db.Model):
+    """
+    Global Admin-configurable email sender & provider configuration.
+    Supports Brevo HTTP API (PythonAnywhere Free/Paid), SendGrid HTTP API, SMTP, and Console mode.
+    """
+    __tablename__ = 'email_settings'
+
+    id = db.Column(db.Integer, primary_key=True)
+    provider = db.Column(db.String(30), nullable=False, default='console')
+    sender_email = db.Column(db.String(120), nullable=False, default='noreply@statinfopro.local')
+    sender_name = db.Column(db.String(100), nullable=False, default='StatInfoPRO')
+    api_key = db.Column(db.String(255), nullable=True)
+    smtp_host = db.Column(db.String(150), nullable=True, default='smtp.gmail.com')
+    smtp_port = db.Column(db.Integer, nullable=False, default=587)
+    smtp_username = db.Column(db.String(120), nullable=True)
+    smtp_password = db.Column(db.String(255), nullable=True)
+    smtp_use_tls = db.Column(db.Boolean, default=True)
+    smtp_use_ssl = db.Column(db.Boolean, default=False)
+    check_mx_records = db.Column(db.Boolean, default=True)
+    require_email_verification = db.Column(db.Boolean, default=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f"EmailSettings(Provider: {self.provider}, Sender: {self.sender_email})"
+
+
+class EmailTemplate(db.Model):
+    """
+    Editable bilingual automated email templates managed by Admins in /admin/emails.
+    """
+    __tablename__ = 'email_template'
+
+    id = db.Column(db.Integer, primary_key=True)
+    template_key = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    name_en = db.Column(db.String(120), nullable=False)
+    name_ku = db.Column(db.String(120), nullable=True)
+    description_en = db.Column(db.Text, nullable=True)
+    description_ku = db.Column(db.Text, nullable=True)
+    subject_en = db.Column(db.String(200), nullable=False)
+    subject_ku = db.Column(db.String(200), nullable=True)
+    body_en = db.Column(db.Text, nullable=False)
+    body_ku = db.Column(db.Text, nullable=True)
+    placeholders_hint = db.Column(db.String(300), nullable=True)
+    is_enabled = db.Column(db.Boolean, default=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f"EmailTemplate('{self.template_key}', Enabled: {self.is_enabled})"
+
+
+class EmailVerification(db.Model):
+    """
+    Hashed 6-digit OTP verification tokens confirming real email ownership.
+    """
+    __tablename__ = 'email_verification'
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(120), nullable=False, index=True)
+    purpose = db.Column(db.String(40), nullable=False, index=True)
+    code_hash = db.Column(db.String(128), nullable=False)
+    is_used = db.Column(db.Boolean, default=False)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"EmailVerification('{self.email}', Purpose: {self.purpose}, Used: {self.is_used})"
+
+
+class EmailLog(db.Model):
+    """
+    Audit log of outbound automated emails and test messages.
+    """
+    __tablename__ = 'email_log'
+
+    id = db.Column(db.Integer, primary_key=True)
+    recipient_email = db.Column(db.String(120), nullable=False, index=True)
+    sender_email = db.Column(db.String(120), nullable=True)
+    template_key = db.Column(db.String(50), nullable=True)
+    subject = db.Column(db.String(250), nullable=False)
+    body_preview = db.Column(db.Text, nullable=True)
+    provider = db.Column(db.String(30), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default='sent')
+    error_message = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"EmailLog('{self.recipient_email}', Status: {self.status})"

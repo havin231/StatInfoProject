@@ -124,13 +124,18 @@ def test_individual_teacher_name_visibility(client, db, admin_user, teacher_user
     assert b'Taught by' not in subj_page_none.data
 
 
-def test_lecture_comment_system(client, db, admin_user, sample_subject, sample_page):
-    """Visitors can comment with name, birth date, optional personality, and comment; staff can delete."""
+def test_lecture_comment_system(app, client, db, admin_user, sample_subject, sample_page):
+    """Visitors can comment with verified email, name, birth date, optional personality, and comment; staff can delete."""
+    from tests.conftest import verify_otp_for_email
+
     # Valid comment WITH optional personality info
+    otp1 = verify_otp_for_email(app, client, 'ari@example.com', purpose='guest')
     resp = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
         data={
             'author_name': 'Ari',
+            'author_email': 'ari@example.com',
+            'email_otp': otp1,
             'author_birth_date': '2004-05-15',
             'personality_info': 'Curious math enthusiast',
             'comment_text': 'Great explanation of algebra!',
@@ -144,10 +149,13 @@ def test_lecture_comment_system(client, db, admin_user, sample_subject, sample_p
     assert b'Great explanation of algebra!' in resp.data
 
     # Valid comment WITHOUT optional personality info
+    otp2 = verify_otp_for_email(app, client, 'dara@example.com', purpose='guest')
     resp2 = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
         data={
             'author_name': 'Dara',
+            'author_email': 'dara@example.com',
+            'email_otp': otp2,
             'author_birth_date': '2006-03-10',
             'personality_info': '',
             'comment_text': 'Very clear lecture.',
@@ -161,10 +169,13 @@ def test_lecture_comment_system(client, db, admin_user, sample_subject, sample_p
     # Missing required birth date -> rejected
     before_count = PageComment.query.filter_by(page_id=sample_page.id).count()
     assert before_count == 2
+    otp3 = verify_otp_for_email(app, client, 'nodob@example.com', purpose='guest')
     client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
         data={
             'author_name': 'NoBirthDate',
+            'author_email': 'nodob@example.com',
+            'email_otp': otp3,
             'author_birth_date': '',
             'comment_text': 'Should fail',
         },

@@ -10,11 +10,28 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.1 (2026-11-24)
+- **Current Version:** 0.9.2 (2026-12-06)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.2)
+- **Tools (`/toolbase`) Fixes & Inline Editing**:
+  - Fixed silent single-tool add failure by removing the broken `'submit' in request.form` guard, fixing the `_` loop variable that shadowed `flask_babel.gettext`, adding explicit `form_action` (`add_tool` vs `import_tools`), and flashing WTForms errors visibly.
+  - Added `_normalize_tool_url()` (auto-prepends `https://`, blocks `javascript:`/`data:`/`vbscript:`), inline bilingual Edit Tool (`POST /toolbase/edit/<id>`), UTF-8-SIG CSV import with optional Kurdish columns, and dark-mode-safe `btn-outline-primary` link styling.
+- **2-Tab About Us & Help Page (`/about`) + Unified Admin Content & Help Manager (`/admin/edit/about`)**:
+  - Fixed the silent TinyMCE save lockup by replacing `DataRequired()` on hidden textareas with `Optional()`, adding `novalidate` to `<form>`, and calling `tinymce.triggerSave()` on submit.
+  - Redesigned `/about` into 2 tabs: **Tab 1 ("About Us")** and **Tab 2 ("Help")** containing 2 expandable boxes:
+    1. **How to Use This Website**: role-based bilingual TinyMCE content (`SiteInfo` keys `'help_guest'`, `'help_teacher'`, `'help_admin'` — Guests see only Guest, Teachers see only Teacher, Admins see all 3 guides together).
+    2. **Frequently Asked Questions**: shared expandable box housing a bilingual FAQ accordion (`FaqItem` model).
+  - Upgraded `/admin/edit/about` into a unified 5-section manager (`about`, `help_guest`, `help_teacher`, `help_admin`, `faq`) with a 2-box (Question / Answer) bilingual FAQ creator and inline edit/delete routes (`/admin/faq/add`, `/admin/faq/<id>/edit`, `/admin/faq/<id>/delete`).
+- **Global Footer Feedback Box -> Admin Notifications**:
+  - Added `#site-feedback-footer` and external `#footerFeedbackModal` in `base.html` across all pages, routing `POST /feedback` into `AdminNotification(notification_type='user_feedback')` with distinct styling on `admin_dashboard.html` and `/admin/notifications`.
+  - Guests enter comment-style details (with optional 8-char `CommentGuest` code generation) OR reuse their existing 8-char `CommentGuest` code; logged-in staff submit feedback directly with zero extra questions.
+- **Self-Healing Auto-Migrations, 22-CSV Backup, Translations & Tests**:
+  - Added 9 idempotent legacy `ALTER TABLE` migrations (`user.username_kurdish`, `subject` EN/KU, `resource.title_kurdish`, `system_command` EN/KU, `tool` EN/KU, `site_info.content_kurdish`) in `app/__init__.py`.
+  - Added `22_faqs.csv` to `export_full_backup()`, `_wipe_all_non_user_tables()`, and `restore_system()`, updated 76 Kurdish translations (0 remaining) + compiled `messages.mo`, and added `tests/test_v092_features.py` (51/51 tests passing).
 
 ## RECENT CHANGES (v0.9.1)
 - **Admin Full Teacher Dashboard Inspector & Unread-Only Notification Boxes**:
@@ -253,7 +270,7 @@ StatInfoProject_PlayGround (Project Root)
 Database Engine: MySQL (Production) / SQLite (Dev).
 Constraint: InnoDB Engine (Enforces Foreign Keys).
 
-Models & Fields (21 SQLAlchemy Models)
+Models & Fields (22 SQLAlchemy Models)
 
 - User: id, username (String 100), username_kurdish (String 100, nullable), email, password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
 - TeacherRequest (`teacher_request`): id, name_en, name_ku, email, password_hash, gender, birth_date, bio (nullable), reason, status ('pending' | 'approved' | 'rejected'), reviewed_by_id (FK user.id), reviewed_at, admin_note, created_at.
@@ -271,9 +288,10 @@ Models & Fields (21 SQLAlchemy Models)
 - ExamGuest (`exam_guest`): id, guest_code (String 16, unique), taker_name, taker_birth_date (Date), taker_gender, created_at.
 - ExamResult: id, score (0-100), correct_count (nullable), total_questions (nullable), date_submitted, subject_id (FK subject.id), page_id (Nullable FK page.id), private_exam_id (Nullable FK private_exam.id), student_record_id (Nullable FK student_record.id), exam_guest_id (Nullable FK exam_guest.id), taker_name (nullable), taker_birth_date (nullable), taker_gender (nullable).
 - PageComment (`page_comment`): id, page_id (FK page.id), parent_id (Self-FK page_comment.id, nullable), author_user_id (FK user.id, nullable), comment_guest_id (FK comment_guest.id, nullable), is_teacher_reply (Bool), is_read_by_admin (Bool), author_name, author_birth_date (Date), author_age (Integer, nullable legacy), personality_info (TEXT, nullable), comment_text (TEXT), created_at.
-- AdminNotification: id, notification_type ('question_added' | 'question_edited' | 'page_added' | 'page_edited' | 'teacher_message' | 'teacher_request' | 'comment_added'), title, message, actor_type, actor_id, actor_name, related_subject_id, related_page_id, related_question_id, is_checked, checked_at, delete_scheduled_at, is_deleted, created_at (small box displays unread only; `/admin/notifications` persists until deleted).
+- AdminNotification: id, notification_type ('question_added' | 'question_edited' | 'page_added' | 'page_edited' | 'teacher_message' | 'teacher_request' | 'comment_added' | 'user_feedback'), title, message, actor_type, actor_id, actor_name, related_subject_id, related_page_id, related_question_id, is_checked, checked_at, delete_scheduled_at, is_deleted, created_at (small box displays unread only; `/admin/notifications` persists until deleted).
 - TeacherNotification: id, teacher_id (FK user.id), sender_id (FK user.id, nullable), notification_type ('comment' | 'admin_message'), title, message, related_subject_id, related_page_id, is_read, created_at (small box displays unread only; `/teacher/notifications` persists until deleted).
-- SiteInfo: id, key, title, title_kurdish (VARCHAR 200, nullable), content, content_kurdish (HTML, nullable), last_updated.
+- SiteInfo: id, key ('about' | 'help_guest' | 'help_teacher' | 'help_admin'), title, title_kurdish (VARCHAR 200, nullable), content, content_kurdish (HTML, nullable), last_updated.
+- FaqItem (`faq_item`): id, question, question_kurdish (nullable), answer, answer_kurdish (nullable), sort_order (Integer, default=0), created_at.
 - SystemCommand: id, title, title_kurdish (VARCHAR 100, nullable), command_text, description, description_kurdish (TEXT, nullable). Bulk Import Supported via `/admin/system/commands/import`.
 - Tool: id, title, title_kurdish (VARCHAR 100, nullable), link, description, description_kurdish (TEXT, nullable), created_at.
 
@@ -333,17 +351,17 @@ If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Fina
 
 If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Final Exam).
 
-F. Full System Restore Strategy (Zero-Loss 21-CSV Backup)
+F. Full System Restore Strategy (Zero-Loss 22-CSV Backup)
 
 Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI: `restore_center.html`).
 
 Logic:
 1. Wipe: `_wipe_all_non_user_tables()` deletes rows in strict InnoDB bottom-up FK order, then `1_users.csv` upserts/syncs users safely.
 2. Rehydrate: Streams UTF-8-SIG CSVs from the backup ZIP, normalizing line endings cleanly (`\r\n`/`\r` -> `\n` without touching `rn` substrings).
-3. Strict Dependency Order (21 CSVs):
-   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv`.
+3. Strict Dependency Order (22 CSVs):
+   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv`.
 
-Backup Compatibility: Backwards compatible with v0.6–v0.9.0 backup ZIPs while preserving 100% of v0.9.1 fields and foreign keys.
+Backup Compatibility: Backwards compatible with v0.6–v0.9.1 backup ZIPs while preserving 100% of v0.9.2 fields and foreign keys.
 
 G. The Translation Toggle Fix (v2.x)
 

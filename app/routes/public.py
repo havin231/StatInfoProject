@@ -8,7 +8,7 @@ from app import db, bcrypt, limiter
 from app.models import (
     User, Subject, ExamResult, SiteInfo, Page, Question,
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
-    Student, PrivateExam, CommentGuest, ExamGuest, calculate_age
+    Student, PrivateExam, CommentGuest, ExamGuest, FaqItem, calculate_age
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
@@ -137,12 +137,47 @@ def index():
 @public.route('/about')
 def about():
     """
-    ABOUT US PAGE
+    ABOUT US & HELP PAGE (2 Tabs)
 
-    Content is dynamically fetched from the SiteInfo model.
+    Tab 1 ('about'): Public 'About Us' rich text from SiteInfo(key='about').
+    Tab 2 ('help'): Two expandable sections:
+        1. 'How to Use This Website' (role-based SiteInfo guides: guest / teacher / admin sees all 3).
+        2. 'Frequently Asked Questions' (shared bilingual FaqItem accordion).
     """
-    site_content = SiteInfo.query.filter_by(key='about').first()
-    return render_template('about.html', info=site_content)
+    guide_keys = ['about', 'help_guest', 'help_teacher', 'help_admin']
+    info_map = {
+        row.key: row
+        for row in SiteInfo.query.filter(SiteInfo.key.in_(guide_keys)).all()
+    }
+    faqs = FaqItem.query.order_by(FaqItem.sort_order.asc(), FaqItem.id.asc()).all()
+    active_tab = 'help' if request.args.get('tab') == 'help' else 'about'
+
+    if current_user.is_authenticated and current_user.is_admin:
+        user_role = 'admin'
+        visible_guides = [
+            ('admin', info_map.get('help_admin')),
+            ('teacher', info_map.get('help_teacher')),
+            ('guest', info_map.get('help_guest')),
+        ]
+    elif current_user.is_authenticated:
+        user_role = 'teacher'
+        visible_guides = [
+            ('teacher', info_map.get('help_teacher')),
+        ]
+    else:
+        user_role = 'guest'
+        visible_guides = [
+            ('guest', info_map.get('help_guest')),
+        ]
+
+    return render_template(
+        'about.html',
+        info=info_map.get('about'),
+        visible_guides=visible_guides,
+        user_role=user_role,
+        faqs=faqs,
+        active_tab=active_tab
+    )
 
 
 @public.route('/public/stats')
@@ -850,4 +885,141 @@ def submit_exam(slug):
     if page_id:
         return redirect(url_for('public.view_page', slug=target_subject.slug, page_id=page_id))
     return redirect(url_for('public.subject_detail', slug=target_subject.slug))
+
+
+def _safe_local_redirect(candidate, fallback_endpoint='public.index'):
+    """Allow only safe relative local redirects (preventing open-redirect injection)."""
+    target = (candidate or '').strip()
+    if target.startswith('/') and not target.startswith('//') and '\r' not in target and '\n' not in target:
+        return target
+    return url_for(fallback_endpoint)
+
+
+@public.route('/feedback', methods=['POST'])
+@limiter.limit("10/minute")
+def submit_feedback():
+    """
+    GLOBAL FOOTER FEEDBACK SUBMISSION (v0.9.2)
+
+    Accepts feedback from any page footer and delivers it to AdminNotifications
+    with notification_type='user_feedback':
+    - Logged-in Staff (Teacher/Admin): posts directly with zero extra prompts.
+    - Guest: uses comment-style details (name, birth date, optional bio, optional new 8-char code)
+      OR reuses an existing 8-char CommentGuest code.
+    """
+    next_url = _safe_local_redirect(request.form.get('next_url'))
+    source_page = (request.form.get('source_page') or next_url or '/').strip()[:200]
+
+    feedback_text = (request.form.get('feedback_text') or '').strip()
+    if not feedback_text:
+        flash(_('Feedback message cannot be empty.'), 'danger')
+        return redirect(next_url)
+    if len(feedback_text) > 2000:
+        flash(_('Feedback message must be 2000 characters or fewer.'), 'danger')
+        return redirect(next_url)
+
+    generated_code = None
+
+    if current_user.is_authenticated:
+        actor_type = 'admin' if current_user.is_admin else 'teacher'
+        actor_id = current_user.id
+        actor_name = current_user.username
+        role_label = 'Admin' if current_user.is_admin else 'Teacher'
+        detail_lines = [
+            f"From: {actor_name} ({role_label})",
+            f"Page: {source_page}",
+            f"Feedback: {feedback_text}",
+        ]
+    else:
+        guest_mode = (request.form.get('guest_mode') or 'details').strip().lower()
+        raw_code = (request.form.get('comment_guest_code') or '').strip().upper()
+        personality_info = None
+        guest_code_used = None
+        actor_id = None
+
+        if guest_mode == 'code' or raw_code:
+            cg = CommentGuest.query.filter_by(guest_code=raw_code).first() if raw_code else None
+            if not cg:
+                flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
+                return redirect(next_url)
+            author_name = cg.author_name
+            birth_date = cg.author_birth_date
+            computed_age = calculate_age(birth_date)
+            personality_info = cg.personality_info
+            actor_id = cg.id
+            guest_code_used = cg.guest_code
+        else:
+            author_name = (request.form.get('author_name') or '').strip()
+            if not author_name:
+                flash(_('Your name is required.'), 'danger')
+                return redirect(next_url)
+            author_name = author_name[:100]
+
+            raw_dob = (request.form.get('author_birth_date') or '').strip()
+            if not raw_dob:
+                flash(_('Your birth date is required.'), 'danger')
+                return redirect(next_url)
+            try:
+                birth_date = datetime.strptime(raw_dob, '%Y-%m-%d').date()
+            except ValueError:
+                flash(_('Please enter a valid birth date (YYYY-MM-DD).'), 'danger')
+                return redirect(next_url)
+
+            today = date.today()
+            computed_age = calculate_age(birth_date)
+            if birth_date > today:
+                flash(_('Birth date cannot be in the future.'), 'danger')
+                return redirect(next_url)
+            if computed_age is None or computed_age < 5 or computed_age > 120:
+                flash(_('Please enter a valid birth date (age must be between 5 and 120).'), 'danger')
+                return redirect(next_url)
+
+            personality_info = (request.form.get('personality_info') or '').strip()[:500] or None
+
+            if request.form.get('generate_comment_code') == '1':
+                new_cg = CommentGuest(
+                    guest_code=generate_comment_guest_code(8),
+                    author_name=author_name,
+                    author_birth_date=birth_date,
+                    personality_info=personality_info
+                )
+                db.session.add(new_cg)
+                db.session.flush()
+                actor_id = new_cg.id
+                generated_code = new_cg.guest_code
+                guest_code_used = new_cg.guest_code
+
+        actor_type = 'visitor'
+        actor_name = author_name
+        detail_lines = [
+            f"From: {author_name} (Born: {birth_date.strftime('%Y-%m-%d')}, Age: {computed_age})"
+        ]
+        if guest_code_used:
+            detail_lines.append(f"Guest Code: {guest_code_used}")
+        if personality_info:
+            detail_lines.append(f"About: {personality_info}")
+        detail_lines.append(f"Page: {source_page}")
+        detail_lines.append(f"Feedback: {feedback_text}")
+
+    notif = AdminNotification(
+        notification_type='user_feedback',
+        title=f"Feedback from {actor_name}"[:200],
+        message="\n".join(detail_lines),
+        actor_type=actor_type,
+        actor_id=actor_id,
+        actor_name=actor_name[:100]
+    )
+
+    try:
+        db.session.add(notif)
+        db.session.commit()
+        if generated_code:
+            flash(_('Thank you for your feedback! Your 8-character code is: %(code)s', code=generated_code), 'success')
+        else:
+            flash(_('Thank you! Your feedback has been sent to the administrators.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error sending feedback: %(error)s', error=str(e)), 'danger')
+
+    return redirect(next_url)
 

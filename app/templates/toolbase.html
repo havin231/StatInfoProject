@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Tool Base{% endblock %}
+{% block title %}{{ _('Tool Base') }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -32,8 +32,20 @@
                 {{ _('Add New Tool') }}
             </div>
             <div class="card-body">
-                <form method="POST">
+                {% if form.errors %}
+                <div class="alert alert-danger small mb-3">
+                    <i class="fas fa-exclamation-triangle me-2"></i><strong>{{ _('Please fix the errors below:') }}</strong>
+                    <ul class="mb-0 mt-1">
+                        {% for field, errors in form.errors.items() %}
+                        <li>{{ ', '.join(errors) }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('tools.toolbase') }}">
                     {{ form.hidden_tag() }}
+                    <input type="hidden" name="form_action" value="add_tool">
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ _('Tool Name') }}</label>
                         {{ form.title(class="form-control", placeholder="e.g. Google Drive") }}
@@ -55,7 +67,7 @@
                         {{ form.description_kurdish(class="form-control", rows="3", placeholder="وەسفی کورت...") }}
                     </div>
                     <div class="d-grid">
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" name="submit" class="btn btn-primary">
                             <i class="fas fa-plus me-2"></i>{{ _('Add to Library') }}
                         </button>
                     </div>
@@ -72,21 +84,32 @@
                 style="cursor: pointer;">
                 <i class="fas fa-file-csv me-2"></i>{{ _('Bulk Import Tools') }}
             </div>
-            <div class="collapse" id="bulkImportCancel">
+            <div class="collapse {{ 'show' if import_form.errors else '' }}" id="bulkImportCancel">
                 <div class="card-body">
+                    {% if import_form.errors %}
+                    <div class="alert alert-danger small mb-3">
+                        <ul class="mb-0">
+                            {% for field, errors in import_form.errors.items() %}
+                            <li>{{ ', '.join(errors) }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
                     <div class="alert alert-info py-2 small">
                         <i class="fas fa-info-circle me-1"></i> {{ _('Upload a CSV or Excel file with columns:') }}
-                        <strong>{{ _('Name, Link, Description') }}</strong>.
+                        <strong>{{ _('Name, Link, Description') }}</strong>
+                        <span class="d-block mt-1 text-muted">{{ _('Optional Kurdish columns: Name_Kurdish, Description_Kurdish') }}</span>
                     </div>
-                    <form method="POST" enctype="multipart/form-data">
+                    <form method="POST" action="{{ url_for('tools.toolbase') }}" enctype="multipart/form-data">
                         {{ import_form.hidden_tag() }}
+                        <input type="hidden" name="form_action" value="import_tools">
                         <div class="row g-2 align-items-end">
                             <div class="col-md-9">
                                 {{ import_form.file(class="form-control") }}
                             </div>
                             <div class="col-md-3">
                                 <div class="d-grid">
-                                    <button type="submit" class="btn btn-success">
+                                    <button type="submit" name="import_submit" class="btn btn-success">
                                         <i class="fas fa-upload me-2"></i>{{ _('Import') }}
                                     </button>
                                 </div>
@@ -106,7 +129,7 @@
                 {% if is_admin and tools %}
                 <form action="{{ url_for('tools.delete_all_tools') }}" method="POST"
                     onsubmit="return confirm('{{ _('WARNING: Are you sure you want to delete ALL tools? This cannot be undone.') }}');">
-                    {{ form.hidden_tag() }}
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none p-0"
                         style="font-size: 0.75rem;">
                         <i class="fas fa-trash-alt me-1"></i>{{ _('Delete All') }}
@@ -115,44 +138,95 @@
                 {% endif %}
             </div>
             <div class="list-group list-group-flush pt-2">
+                {% set lang = get_locale().language %}
                 {% for tool in tools %}
-                <div class="list-group-item p-3 d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                        <div class="me-3 text-secondary">
-                            <a href="{{ tool.link }}" target="_blank" class="btn btn-light rounded-circle"
-                                title="Go to Link">
-                                <i class="fas fa-external-link-alt"></i>
-                            </a>
-                        </div>
-                        <div style="min-width: 0;">
-                            <h6 class="fw-bold mb-0 text-highlight text-break">
-                                <a href="{{ tool.link }}" target="_blank" class="text-decoration-none text-reset">
-                                    {{ tool.title_kurdish if get_locale().language == 'ku' and tool.title_kurdish else tool.title }}
+                <div class="list-group-item p-3">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center flex-grow-1" style="min-width: 0;">
+                            <div class="me-3">
+                                <a href="{{ tool.link }}" target="_blank" rel="noopener noreferrer"
+                                    class="btn btn-outline-primary rounded-circle"
+                                    title="{{ _('Open Tool') }}">
+                                    <i class="fas fa-external-link-alt"></i>
                                 </a>
-                            </h6>
-                            {% if tool.description or tool.description_kurdish %}
-                            <div class="text-muted small mt-1 text-break">{{ tool.description_kurdish if get_locale().language == 'ku' and tool.description_kurdish else tool.description }}</div>
-                            {% endif %}
-                            <small class="text-muted d-block mt-1 font-monospace text-break"
-                                style="font-size: 0.75rem;">
-                                {{ tool.link }}
-                            </small>
+                            </div>
+                            <div style="min-width: 0;">
+                                <h6 class="fw-bold mb-0 text-highlight text-break">
+                                    <a href="{{ tool.link }}" target="_blank" rel="noopener noreferrer"
+                                        class="text-decoration-none text-reset">
+                                        {{ tool.title_kurdish if lang == 'ku' and tool.title_kurdish else tool.title }}
+                                    </a>
+                                </h6>
+                                {% if tool.description or tool.description_kurdish %}
+                                <div class="text-muted small mt-1 text-break">{{ tool.description_kurdish if lang == 'ku' and tool.description_kurdish else tool.description }}</div>
+                                {% endif %}
+                                <small class="text-muted d-block mt-1 font-monospace text-break"
+                                    style="font-size: 0.75rem;">
+                                    {{ tool.link }}
+                                </small>
+                            </div>
                         </div>
-                    </div>
-                    <div>
-                        <div>
-                            {% if is_admin %}
+
+                        {% if is_admin %}
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0"
+                                data-bs-toggle="collapse" data-bs-target="#editTool{{ tool.id }}"
+                                aria-expanded="false" title="{{ _('Edit Tool') }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
                             <form action="{{ url_for('tools.delete_tool', tool_id=tool.id) }}" method="POST"
                                 onsubmit="return confirm('{{ _('Delete this tool?') }}');">
-                                {{ form.hidden_tag() }} <!-- reusing form token for csrf -->
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger border-0"
-                                    title="Delete Tool">
+                                    title="{{ _('Delete Tool') }}">
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </form>
-                            {% endif %}
                         </div>
+                        {% endif %}
                     </div>
+
+                    {% if is_admin %}
+                    <div class="collapse mt-3 pt-3 border-top" id="editTool{{ tool.id }}">
+                        <form action="{{ url_for('tools.edit_tool', tool_id=tool.id) }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Tool Name') }}</label>
+                                    <input type="text" name="title" class="form-control form-control-sm"
+                                        value="{{ tool.title }}" required maxlength="100">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Tool Name (Kurdish)') }}</label>
+                                    <input type="text" name="title_kurdish" class="form-control form-control-sm"
+                                        value="{{ tool.title_kurdish or '' }}" maxlength="100" dir="rtl">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small fw-bold">{{ _('URL / Link') }}</label>
+                                    <input type="text" name="link" class="form-control form-control-sm"
+                                        value="{{ tool.link }}" required maxlength="500">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Description (Optional)') }}</label>
+                                    <textarea name="description" class="form-control form-control-sm" rows="2">{{ tool.description or '' }}</textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Description (Kurdish)') }}</label>
+                                    <textarea name="description_kurdish" class="form-control form-control-sm" rows="2" dir="rtl">{{ tool.description_kurdish or '' }}</textarea>
+                                </div>
+                                <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        data-bs-toggle="collapse" data-bs-target="#editTool{{ tool.id }}">
+                                        {{ _('Cancel') }}
+                                    </button>
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-save me-1"></i>{{ _('Save Changes') }}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    {% endif %}
                 </div>
                 {% else %}
                 <div class="list-group-item p-4 text-center text-muted">

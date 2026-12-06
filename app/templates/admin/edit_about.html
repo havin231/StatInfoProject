@@ -1,33 +1,103 @@
 {% extends "base.html" %}
 
-{% block title %}Edit Site Info{% endblock %}
+{% block title %}{{ _('Site Content & Help Manager') }}{% endblock %}
 
 {% block content %}
+{% if section != 'faq' %}
 <!-- Rich Text Editor Library (TinyMCE) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js"></script>
+{% endif %}
 
 <div class="row justify-content-center">
     <div class="col-lg-10">
 
         <!-- HEADER -->
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1 class="h3 mb-0">{{ _('Site Content Manager') }}</h1>
-            <a href="/about" target="_blank" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-external-link-alt me-2"></i>{{ _('View Live Page') }}
-            </a>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <h1 class="h3 mb-0 fw-bold">{{ _('Site Content & Help Manager') }}</h1>
+                <small class="text-muted">{{ _('Manage About Us, Role-Based Help Guides, and FAQs') }}</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('public.about') }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-external-link-alt me-1"></i>{{ _('View About Us') }}
+                </a>
+                <a href="{{ url_for('public.about', tab='help') }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-life-ring me-1"></i>{{ _('View Help Tab') }}
+                </a>
+                <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Dashboard') }}
+                </a>
+            </div>
         </div>
 
-        <div class="card shadow-sm border-0">
+        <!-- SECTION NAVIGATION TABS -->
+        <ul class="nav nav-pills flex-wrap gap-2 mb-4">
+            <li class="nav-item">
+                <a class="nav-link {{ 'active' if section == 'about' else '' }}"
+                    href="{{ url_for('analytics.edit_about', section='about') }}">
+                    <i class="fas fa-info-circle me-1"></i>{{ _('About Us') }}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ 'active' if section == 'help_guest' else '' }}"
+                    href="{{ url_for('analytics.edit_about', section='help_guest') }}">
+                    <i class="fas fa-user me-1"></i>{{ _('How to Use: Guest') }}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ 'active' if section == 'help_teacher' else '' }}"
+                    href="{{ url_for('analytics.edit_about', section='help_teacher') }}">
+                    <i class="fas fa-chalkboard-teacher me-1"></i>{{ _('How to Use: Teacher') }}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ 'active' if section == 'help_admin' else '' }}"
+                    href="{{ url_for('analytics.edit_about', section='help_admin') }}">
+                    <i class="fas fa-user-shield me-1"></i>{{ _('How to Use: Admin') }}
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ 'active' if section == 'faq' else '' }}"
+                    href="{{ url_for('analytics.edit_about', section='faq') }}">
+                    <i class="fas fa-question-circle me-1"></i>{{ _('FAQs') }}
+                    <span class="badge bg-secondary ms-1">{{ faqs|length }}</span>
+                </a>
+            </li>
+        </ul>
+
+        {% if section != 'faq' %}
+        <!-- SCENARIO A: ABOUT US & ROLE-BASED HOW-TO-USE TINYMCE EDITORS -->
+        <div class="card shadow-sm border-0 card-accent">
             <div class="card-body p-4">
 
-                <!-- Helper Tip -->
-                <div class="alert alert-info small">
-                    <i class="fas fa-code me-2"></i><strong>{{ _('Pro Tip:') }}</strong> {{ _('Click the "Source" button
-                    in the toolbar to write raw HTML/CSS.') }}
+                <!-- Contextual Audience Info -->
+                <div class="alert alert-info small mb-4">
+                    <i class="fas fa-eye me-2"></i>
+                    {% if section == 'about' %}
+                        {{ _('Shown in the "About Us" tab to everyone.') }}
+                    {% elif section == 'help_guest' %}
+                        {{ _('Shown in the Help tab ("How to Use This Website") to visitors who are not logged in (and to Admins).') }}
+                    {% elif section == 'help_teacher' %}
+                        {{ _('Shown in the Help tab ("How to Use This Website") to logged-in Teachers (and to Admins).') }}
+                    {% elif section == 'help_admin' %}
+                        {{ _('Shown in the Help tab ("How to Use This Website") only to logged-in Admins (together with the Teacher and Guest guides).') }}
+                    {% endif %}
                 </div>
 
-                <form method="POST" action="">
+                {% if form.errors %}
+                <div class="alert alert-danger small mb-4">
+                    <i class="fas fa-exclamation-triangle me-2"></i><strong>{{ _('Validation Error:') }}</strong>
+                    <ul class="mb-0 mt-1">
+                        {% for field, errors in form.errors.items() %}
+                        <li>{{ field | capitalize }}: {{ ', '.join(errors) }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('analytics.edit_about', section=section) }}" id="siteInfoForm" novalidate>
                     {{ form.hidden_tag() }}
+                    <input type="hidden" name="section" value="{{ section }}">
 
                     <!-- Title Field -->
                     <div class="mb-3">
@@ -38,19 +108,19 @@
                     <!-- Title Field (Kurdish) -->
                     <div class="mb-3">
                         {{ form.title_kurdish.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.title_kurdish(class="form-control form-control-lg") }}
+                        {{ form.title_kurdish(class="form-control form-control-lg", dir="rtl") }}
                     </div>
 
                     <!-- Content Editor (English) -->
                     <div class="mb-4">
                         {{ form.content.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.content(class="form-control", rows="10") }}
+                        {{ form.content(id="content", class="form-control", rows="12") }}
                     </div>
 
                     <!-- Content Editor (Kurdish) -->
                     <div class="mb-4">
                         {{ form.content_kurdish.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.content_kurdish(class="form-control", rows="10") }}
+                        {{ form.content_kurdish(id="content_kurdish", class="form-control", rows="12") }}
                         <div class="form-text small text-muted">
                             <i class="fas fa-info-circle me-1"></i>{{ _('Leave empty if Kurdish translation is not available.') }}
                         </div>
@@ -59,27 +129,172 @@
                     <!-- Action Buttons -->
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                         <a href="/teacher/dashboard" class="btn btn-outline-secondary">{{ _('Cancel') }}</a>
-                        {{ form.submit(class="btn btn-primary px-4") }}
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="fas fa-save me-2"></i>{{ _('Save Changes') }}
+                        </button>
                     </div>
                 </form>
             </div>
         </div>
 
+        {% else %}
+        <!-- SCENARIO B: FREQUENTLY ASKED QUESTIONS (2-BOX CREATOR + LIST) -->
+        <div class="card shadow-sm border-0 card-accent mb-4">
+            <div class="card-header bg-transparent fw-bold pt-3 pb-0 border-bottom-0 text-uppercase small text-muted">
+                <i class="fas fa-plus-circle me-2 text-highlight"></i>{{ _('Add New FAQ') }}
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('analytics.add_faq') }}">
+                    {{ faq_form.hidden_tag() }}
+                    <div class="row g-3">
+                        <!-- BOX 1: QUESTION -->
+                        <div class="col-md-6">
+                            <div class="p-3 rounded border bg-body-tertiary h-100">
+                                <h6 class="fw-bold text-primary mb-3">
+                                    <i class="fas fa-question-circle me-2"></i>{{ _('Question Box') }}
+                                </h6>
+                                <div class="mb-3">
+                                    {{ faq_form.question.label(class="form-label small fw-bold") }}
+                                    {{ faq_form.question(class="form-control", rows="3", placeholder="e.g. How do I take a lecture quiz?") }}
+                                </div>
+                                <div class="mb-0">
+                                    {{ faq_form.question_kurdish.label(class="form-label small fw-bold") }}
+                                    {{ faq_form.question_kurdish(class="form-control", rows="3", dir="rtl", placeholder="بۆ نموونە: چۆن تاقیکردنەوەی وانەیەک ئەنجام بدەم؟") }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BOX 2: ANSWER -->
+                        <div class="col-md-6">
+                            <div class="p-3 rounded border bg-body-tertiary h-100">
+                                <h6 class="fw-bold text-success mb-3">
+                                    <i class="fas fa-comment-dots me-2"></i>{{ _('Answer Box') }}
+                                </h6>
+                                <div class="mb-3">
+                                    {{ faq_form.answer.label(class="form-label small fw-bold") }}
+                                    {{ faq_form.answer(class="form-control", rows="3", placeholder="Write the answer...") }}
+                                </div>
+                                <div class="mb-0">
+                                    {{ faq_form.answer_kurdish.label(class="form-label small fw-bold") }}
+                                    {{ faq_form.answer_kurdish(class="form-control", rows="3", dir="rtl", placeholder="وەڵامەکە بنووسە...") }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 align-items-end mt-2">
+                        <div class="col-sm-4 col-md-3">
+                            {{ faq_form.sort_order.label(class="form-label small fw-bold") }}
+                            {{ faq_form.sort_order(class="form-control form-control-sm", type="number") }}
+                        </div>
+                        <div class="col-sm-8 col-md-9 d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="fas fa-plus me-2"></i>{{ _('Add FAQ') }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- EXISTING FAQS LIST -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-transparent border-bottom-0 fw-bold pt-3 pb-0 text-uppercase small text-muted">
+                {{ _('Existing FAQs') }} ({{ faqs|length }})
+            </div>
+            <div class="list-group list-group-flush pt-2">
+                {% for faq in faqs %}
+                <div class="list-group-item p-3">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div class="flex-grow-1" style="min-width: 0;">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">#{{ faq.sort_order }}</span>
+                                <h6 class="fw-bold mb-0 text-break">{{ faq.question }}</h6>
+                            </div>
+                            {% if faq.question_kurdish %}
+                            <div class="text-info small fw-semibold mb-1" dir="rtl">{{ faq.question_kurdish }}</div>
+                            {% endif %}
+                            <p class="text-muted small mb-1 text-break" style="white-space: pre-line;">{{ faq.answer }}</p>
+                            {% if faq.answer_kurdish %}
+                            <p class="text-muted small mb-0 text-break" dir="rtl" style="white-space: pre-line;">{{ faq.answer_kurdish }}</p>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex gap-1 flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0"
+                                data-bs-toggle="collapse" data-bs-target="#editFaq{{ faq.id }}"
+                                aria-expanded="false" title="{{ _('Edit FAQ') }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <form action="{{ url_for('analytics.delete_faq', faq_id=faq.id) }}" method="POST"
+                                onsubmit="return confirm('{{ _('Delete this FAQ?') }}');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger border-0" title="{{ _('Delete FAQ') }}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="collapse mt-3 pt-3 border-top" id="editFaq{{ faq.id }}">
+                        <form action="{{ url_for('analytics.edit_faq', faq_id=faq.id) }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Question (English)') }}</label>
+                                    <textarea name="question" class="form-control form-control-sm" rows="2">{{ faq.question }}</textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Question (Kurdish)') }}</label>
+                                    <textarea name="question_kurdish" class="form-control form-control-sm" rows="2" dir="rtl">{{ faq.question_kurdish or '' }}</textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Answer (English)') }}</label>
+                                    <textarea name="answer" class="form-control form-control-sm" rows="3">{{ faq.answer }}</textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">{{ _('Answer (Kurdish)') }}</label>
+                                    <textarea name="answer_kurdish" class="form-control form-control-sm" rows="3" dir="rtl">{{ faq.answer_kurdish or '' }}</textarea>
+                                </div>
+                                <div class="col-sm-4 col-md-3">
+                                    <label class="form-label small fw-bold">{{ _('Display Order') }}</label>
+                                    <input type="number" name="sort_order" class="form-control form-control-sm" value="{{ faq.sort_order }}">
+                                </div>
+                                <div class="col-sm-8 col-md-9 d-flex justify-content-end align-items-end gap-2">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        data-bs-toggle="collapse" data-bs-target="#editFaq{{ faq.id }}">
+                                        {{ _('Cancel') }}
+                                    </button>
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-save me-1"></i>{{ _('Save Changes') }}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% else %}
+                <div class="list-group-item p-4 text-center text-muted">
+                    {{ _('No FAQs added yet. Use the form above to add your first question and answer.') }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
     </div>
 </div>
 
+{% if section != 'faq' %}
 <script>
     // --- TINYMCE INITIALIZATION ---
     document.addEventListener("DOMContentLoaded", function () {
-        // English content editor
-        tinymce.init({
-            selector: '#content',
-            height: 400,
-            directionality: 'ltr',
-            plugins: 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount',
-            toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl',
+        const tinyPlugins = 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount';
+        const baseConfig = {
+            height: 450,
+            plugins: tinyPlugins,
             browser_spellcheck: true,
-            contextmenu: 'link image table',
+            contextmenu: 'link image table media',
             menubar: 'file edit view insert format tools table help',
             toolbar_mode: 'sliding',
             image_advtab: true,
@@ -87,31 +302,76 @@
             promotion: false,
             valid_elements: '*[*]',
             extended_valid_elements: 'script[src|async|defer|type|charset]',
+            content_style: 'body { max-width: 21cm; min-height: 29.7cm; margin: 1cm auto; padding: 2cm; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #f0f2f5; } .video-container { position: relative; width: 100%; max-width: 100%; height: 0; background: #000; border-radius: 8px; margin: 1rem 0; overflow: hidden; } .video-container::before { content: ""; display: block; padding-bottom: 56.25%; width: 100%; height: 0; } .video-container iframe, .video-container video, .video-container embed { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px; }',
             paste_preprocess: function (plugin, args) {
-                args.content = args.content.replace(/<o:p>.*?<\/o:p>/g, '');
+                let content = args.content || '';
+                content = content.replace(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:embed\/|v\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/g, function (match, id) {
+                    const videoId = id.split(/[&?]/)[0];
+                    return '<div class="video-container"><iframe src="https://www.youtube.com/embed/' + videoId + '" frameborder="0" allowfullscreen></iframe></div>';
+                });
+                content = content.replace(/(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(?:.*#)?(\d+)/g, '<div class="video-container"><iframe src="https://player.vimeo.com/video/$1" frameborder="0" allowfullscreen></iframe></div>');
+                args.content = content.replace(/<o:p>.*?<\/o:p>/g, '');
+            },
+            setup: function (editor) {
+                editor.ui.registry.addButton('videoembed', {
+                    text: 'Video',
+                    tooltip: 'Embed Video',
+                    icon: 'media',
+                    onAction: function () {
+                        const videoUrl = prompt('Enter video URL (YouTube, Vimeo, etc.):');
+                        if (!videoUrl) return;
+                        let embedCode = '';
+                        const youtubeMatch = videoUrl.match(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:embed\/|v\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/);
+                        if (youtubeMatch) {
+                            const videoId = youtubeMatch[1].split(/[&?]/)[0];
+                            embedCode = '<div class="video-container"><iframe src="https://www.youtube.com/embed/' + videoId + '" frameborder="0" allowfullscreen></iframe></div>';
+                        } else if (videoUrl.includes('vimeo.com')) {
+                            const vimeoMatch = videoUrl.match(/(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(?:.*#)?(\d+)/);
+                            if (vimeoMatch) {
+                                embedCode = '<div class="video-container"><iframe src="https://player.vimeo.com/video/' + vimeoMatch[1] + '" frameborder="0" allowfullscreen></iframe></div>';
+                            }
+                        } else {
+                            embedCode = '<div class="video-container">' + videoUrl + '</div>';
+                        }
+                        editor.insertContent(embedCode);
+                    }
+                });
+                editor.ui.registry.addButton('responsivevideo', {
+                    text: 'Responsive Video',
+                    tooltip: 'Add Mobile-Friendly Video',
+                    icon: 'media',
+                    onAction: function () {
+                        editor.insertContent('<div class="video-container"><iframe src="" frameborder="0" allowfullscreen></iframe></div><p>Replace src with your video URL</p>');
+                    }
+                });
             }
-        });
+        };
 
-        // Kurdish content editor (RTL)
-        tinymce.init({
-            selector: '#content_kurdish',
-            height: 400,
-            directionality: 'rtl',
-            plugins: 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount',
-            toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignright aligncenter alignleft alignjustify | bullist numlist outdent indent | table image link | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl',
-            browser_spellcheck: true,
-            contextmenu: 'link image table',
-            menubar: 'file edit view insert format tools table help',
-            toolbar_mode: 'sliding',
-            image_advtab: true,
-            paste_data_images: true,
-            promotion: false,
-            valid_elements: '*[*]',
-            extended_valid_elements: 'script[src|async|defer|type|charset]',
-            paste_preprocess: function (plugin, args) {
-                args.content = args.content.replace(/<o:p>.*?<\/o:p>/g, '');
-            }
-        });
+        if (document.getElementById('content')) {
+            tinymce.init(Object.assign({}, baseConfig, {
+                selector: '#content',
+                directionality: 'ltr',
+                toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link media videoembed responsivevideo | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl'
+            }));
+        }
+
+        if (document.getElementById('content_kurdish')) {
+            tinymce.init(Object.assign({}, baseConfig, {
+                selector: '#content_kurdish',
+                directionality: 'rtl',
+                toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignright aligncenter alignleft alignjustify | bullist numlist outdent indent | table image link media videoembed responsivevideo | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl'
+            }));
+        }
+
+        const siteForm = document.getElementById('siteInfoForm');
+        if (siteForm) {
+            siteForm.addEventListener('submit', function () {
+                if (window.tinymce) {
+                    tinymce.triggerSave();
+                }
+            });
+        }
     });
 </script>
+{% endif %}
 {% endblock %}

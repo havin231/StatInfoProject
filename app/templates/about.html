@@ -1,65 +1,241 @@
 {% extends "base.html" %}
+{% set lang = get_locale().language %}
 
-{% block title %}{{ (info.title_kurdish if get_locale().language == 'ku' and info.title_kurdish else info.title) if info else _('About Us') }}{% endblock %}
+{% block title %}{{ (info.display_title(lang) if (info and info.display_title(lang)) else _('About Us')) }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-lg-9">
 
         <!-- HEADER SECTION -->
-        <div class="text-center mb-5">
+        <div class="text-center mb-4">
             <h1 class="display-5 fw-bold text-highlight">
-                {{ (info.title_kurdish if get_locale().language == 'ku' and info.title_kurdish else info.title) if info else _('About Us') }}
+                {{ (info.display_title(lang) if (info and info.display_title(lang)) else _('About Us')) }}
             </h1>
-        </div>
-
-            <!-- MAIN CONTENT CARD -->
-        <div class="card shadow-lg border-0 card-accent">
-            <div class="card-body p-4 p-md-5">
-                {% if info %}
-                <!-- 
-                        RICH TEXT CONTENT
-                        The 'safe' filter is required here because the content 
-                        comes from CKEditor and contains raw HTML tags.
-                    -->
-                <div class="rich-text-content">
-                    {% if get_locale().language == 'ku' and info.content_kurdish %}
-                        {{ info.content_kurdish | safe }}
-                    {% else %}
-                        {{ info.content | safe }}
-                    {% endif %}
-                </div>
-                {% else %}
-                <!-- FALLBACK STATE (If no content created yet) -->
-                <div class="text-center py-5 text-muted">
-                    <div class="display-1 mb-3"><i class="fas fa-school"></i></div>
-                    <h3>{{ _('Information Coming Soon') }}</h3>
-                    <p>{{ _('The administration is currently updating this page.') }}</p>
-                    <a href="/" class="btn btn-outline-primary mt-3">{{ _('Return Home') }}</a>
-                </div>
-                {% endif %}
+            {% if current_user.is_authenticated and current_user.is_admin %}
+            <div class="mt-2">
+                <a href="{{ url_for('analytics.edit_about') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-edit me-2"></i>{{ _('Edit About Us & Help') }}
+                </a>
             </div>
+            {% endif %}
         </div>
 
-        <!-- ADMIN EDIT SHORTCUT -->
-        <!-- Only visible to the Headmaster -->
-        {% if current_user.is_authenticated and current_user.is_admin %}
-        <div class="text-center mt-4">
-            <a href="/admin/edit/about" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-edit me-2"></i>{{ _('Edit This Page (Admin Only)') }}
-            </a>
+        <!-- 2 MAIN TABS: ABOUT US / HELP -->
+        <ul class="nav nav-pills justify-content-center gap-2 mb-4" id="aboutHelpTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link px-4 fw-bold {{ 'active' if active_tab == 'about' else '' }}"
+                    id="about-tab" data-bs-toggle="pill" data-bs-target="#about-pane"
+                    type="button" role="tab" aria-controls="about-pane"
+                    aria-selected="{{ 'true' if active_tab == 'about' else 'false' }}">
+                    <i class="fas fa-info-circle me-2"></i>{{ _('About Us') }}
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link px-4 fw-bold {{ 'active' if active_tab == 'help' else '' }}"
+                    id="help-tab" data-bs-toggle="pill" data-bs-target="#help-pane"
+                    type="button" role="tab" aria-controls="help-pane"
+                    aria-selected="{{ 'true' if active_tab == 'help' else 'false' }}">
+                    <i class="fas fa-life-ring me-2"></i>{{ _('Help') }}
+                </button>
+            </li>
+        </ul>
+
+        <!-- TAB CONTENT -->
+        <div class="tab-content" id="aboutHelpTabContent">
+
+            <!-- TAB 1: ABOUT US -->
+            <div class="tab-pane fade {{ 'show active' if active_tab == 'about' else '' }}"
+                id="about-pane" role="tabpanel" aria-labelledby="about-tab" tabindex="0">
+                <div class="card shadow-lg border-0 card-accent">
+                    <div class="card-body p-4 p-md-5">
+                        {% set about_html = info.display_content(lang) if info else '' %}
+                        {% if about_html %}
+                        <div class="rich-text-content">
+                            {{ about_html | safe }}
+                        </div>
+                        {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <div class="display-1 mb-3"><i class="fas fa-school"></i></div>
+                            <h3>{{ _('Information Coming Soon') }}</h3>
+                            <p>{{ _('The administration is currently updating this page.') }}</p>
+                            <a href="/" class="btn btn-outline-primary mt-3">{{ _('Return Home') }}</a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: HELP (2 EXPANDABLE BOXES) -->
+            <div class="tab-pane fade {{ 'show active' if active_tab == 'help' else '' }}"
+                id="help-pane" role="tabpanel" aria-labelledby="help-tab" tabindex="0">
+
+                <div class="d-flex flex-column gap-3">
+
+                    <!-- EXPANDABLE BOX 1: HOW TO USE THIS WEBSITE (ROLE-BASED) -->
+                    <div class="card shadow-sm border-0 card-accent">
+                        <button class="btn w-100 text-start p-4 d-flex justify-content-between align-items-center bg-transparent border-0"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#howToUseCollapse"
+                            aria-expanded="false" aria-controls="howToUseCollapse">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                    style="width: 44px; height: 44px;">
+                                    <i class="fas fa-book-open fa-lg"></i>
+                                </span>
+                                <div>
+                                    <h2 class="h5 fw-bold mb-0">{{ _('How to Use This Website') }}</h2>
+                                    <small class="text-muted">
+                                        {% if user_role == 'admin' %}
+                                            {{ _('Administrator, Teacher, and Visitor guides') }}
+                                        {% elif user_role == 'teacher' %}
+                                            {{ _('Teacher guide for managing classes and exams') }}
+                                        {% else %}
+                                            {{ _('Visitor guide for browsing lectures and taking quizzes') }}
+                                        {% endif %}
+                                    </small>
+                                </div>
+                            </div>
+                            <i class="fas fa-chevron-down text-muted expand-chevron flex-shrink-0 ms-2"></i>
+                        </button>
+
+                        <div class="collapse" id="howToUseCollapse">
+                            <div class="card-body border-top p-4">
+                                <div class="d-flex flex-column gap-3">
+                                    {% for role_key, guide_info in visible_guides %}
+                                        {% if role_key == 'admin' %}
+                                            {% set role_label = _('Admin Guide') %}
+                                            {% set role_badge_class = 'bg-danger' %}
+                                        {% elif role_key == 'teacher' %}
+                                            {% set role_label = _('Teacher Guide') %}
+                                            {% set role_badge_class = 'bg-primary' %}
+                                        {% else %}
+                                            {% set role_label = _('Visitor / Guest Guide') %}
+                                            {% set role_badge_class = 'bg-secondary' %}
+                                        {% endif %}
+                                        {% set guide_html = guide_info.display_content(lang) if guide_info else '' %}
+                                        {% set guide_title = guide_info.display_title(lang) if (guide_info and guide_info.display_title(lang)) else '' %}
+
+                                        <div class="{{ 'p-3 p-md-4 rounded border bg-body-tertiary' if user_role == 'admin' else '' }}">
+                                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                                <span class="badge {{ role_badge_class }}">{{ role_label }}</span>
+                                                {% if guide_title %}
+                                                <h3 class="h6 fw-bold mb-0">{{ guide_title }}</h3>
+                                                {% endif %}
+                                            </div>
+                                            {% if guide_html %}
+                                            <div class="rich-text-content">
+                                                {{ guide_html | safe }}
+                                            </div>
+                                            {% else %}
+                                            <p class="text-muted small mb-0">{{ _('Guide content is coming soon.') }}</p>
+                                            {% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- EXPANDABLE BOX 2: FREQUENTLY ASKED QUESTIONS (ACCORDION) -->
+                    <div class="card shadow-sm border-0 card-accent">
+                        <button class="btn w-100 text-start p-4 d-flex justify-content-between align-items-center bg-transparent border-0"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#faqSectionCollapse"
+                            aria-expanded="false" aria-controls="faqSectionCollapse">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="rounded-circle bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                    style="width: 44px; height: 44px;">
+                                    <i class="fas fa-question-circle fa-lg"></i>
+                                </span>
+                                <div>
+                                    <h2 class="h5 fw-bold mb-0">{{ _('Frequently Asked Questions') }}</h2>
+                                    <small class="text-muted">{{ _('Common questions and answers about the platform') }}</small>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                                {% if faqs %}
+                                <span class="badge bg-primary-subtle text-primary-emphasis">{{ faqs|length }}</span>
+                                {% endif %}
+                                <i class="fas fa-chevron-down text-muted expand-chevron"></i>
+                            </div>
+                        </button>
+
+                        <div class="collapse" id="faqSectionCollapse">
+                            <div class="card-body border-top p-4">
+                                {% if faqs %}
+                                <div class="accordion" id="faqAccordion">
+                                    {% for faq in faqs %}
+                                    <div class="accordion-item">
+                                        <h3 class="accordion-header" id="faqHeading{{ faq.id }}">
+                                            <button class="accordion-button collapsed fw-semibold" type="button"
+                                                data-bs-toggle="collapse" data-bs-target="#faqAnswer{{ faq.id }}"
+                                                aria-expanded="false" aria-controls="faqAnswer{{ faq.id }}">
+                                                {{ faq.display_question(lang) }}
+                                            </button>
+                                        </h3>
+                                        <div id="faqAnswer{{ faq.id }}" class="accordion-collapse collapse"
+                                            aria-labelledby="faqHeading{{ faq.id }}" data-bs-parent="#faqAccordion">
+                                            <div class="accordion-body text-break" style="white-space: pre-line;">{{ faq.display_answer(lang) }}</div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% else %}
+                                <p class="text-muted text-center mb-0 py-3">
+                                    {{ _('No frequently asked questions have been added yet.') }}
+                                </p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
         </div>
-        {% endif %}
 
     </div>
 </div>
 
-<!-- 
-    RICH TEXT STYLING OVERRIDES
-    These styles ensure that HTML content (images, headers, lists) 
-    pasted into the editor looks good within the theme.
--->
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const tabButtons = document.querySelectorAll('#aboutHelpTabs button[data-bs-toggle="pill"]');
+        tabButtons.forEach(function (btn) {
+            btn.addEventListener('shown.bs.tab', function (event) {
+                const target = event.target.getAttribute('data-bs-target');
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', target === '#help-pane' ? 'help' : 'about');
+                window.history.replaceState({}, '', url.toString());
+            });
+        });
+    });
+</script>
+
+<!-- RICH TEXT & EXPANDABLE HELP STYLING -->
 <style>
+    .expand-chevron {
+        transition: transform 0.25s ease;
+    }
+
+    button[aria-expanded="true"] .expand-chevron {
+        transform: rotate(180deg);
+    }
+
+    #faqAccordion .accordion-item {
+        background-color: transparent;
+        border-color: var(--border-color);
+    }
+
+    #faqAccordion .accordion-button {
+        background-color: transparent;
+        color: var(--text-main);
+    }
+
+    #faqAccordion .accordion-button:not(.collapsed) {
+        background-color: rgba(var(--bs-primary-rgb, 13, 110, 253), 0.08);
+        color: var(--text-main);
+        box-shadow: none;
+    }
+
     .rich-text-content img {
         max-width: 100%;
         height: auto;
@@ -70,7 +246,7 @@
 
     .rich-text-content h2,
     .rich-text-content h3 {
-        margin-top: 2rem;
+        margin-top: 1.5rem;
         margin-bottom: 1rem;
         color: var(--text-main);
         border-bottom: 2px solid var(--border-color);
@@ -91,6 +267,28 @@
         background: rgba(0, 0, 0, 0.02);
         padding: 1rem;
         border-radius: 0 8px 8px 0;
+    }
+
+    .rich-text-content .video-container {
+        position: relative;
+        width: 100%;
+        padding-bottom: 56.25%;
+        height: 0;
+        overflow: hidden;
+        border-radius: 8px;
+        margin: 1rem 0;
+        background: #000;
+    }
+
+    .rich-text-content .video-container iframe,
+    .rich-text-content .video-container video,
+    .rich-text-content .video-container embed {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
     }
 </style>
 {% endblock %}

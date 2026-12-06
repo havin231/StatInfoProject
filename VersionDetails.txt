@@ -554,3 +554,28 @@ Whenever a change or new feature is added, append a new version block following 
   - Updated 76 new Sorani Kurdish translations (0 remaining) and compiled `messages.mo`.
   - Added `tests/test_v091_features.py` and updated `tests/test_v090_features.py`; all 46 tests pass (100% pass rate).
   - Created local `version_0.9.1` snapshot under `~/Documents/statinfopro/`.
+
+---
+
+## Version 0.9.2
+**Date:** 2026-12-06
+**Summary:** Fixed Tools (`/toolbase`) and About Us (`/admin/edit/about`) silent submission bugs, redesigned `/about` into 2 tabs (**About Us** and **Help** with expandable role-based **How to Use This Website** and **Frequently Asked Questions** accordion), unified Admin Site Content & Help Manager, added a global footer feedback box across all pages routed to Admin notifications with `CommentGuest` code reuse, added idempotent legacy DB auto-migrations, and upgraded full backups to 22 CSVs.
+
+### Changes & Improvements:
+- **Tool Base Fixes & Bilingual Inline Editing (`app/routes/toolbase.py`, `app/templates/toolbase.html`)**:
+  - Removed broken `'submit' in request.form` condition, eliminated the `_` loop variable shadowing `flask_babel.gettext`, added `form_action` (`add_tool` vs `import_tools`), and surfaced form validation errors visibly.
+  - Added `_normalize_tool_url()` (auto-prepends `https://`, blocks unsafe schemes), inline bilingual Edit Tool (`POST /toolbase/edit/<id>`), UTF-8-SIG CSV import with Kurdish columns (`Name_Kurdish`, `Description_Kurdish`), and dark-mode-safe `btn-outline-primary` link buttons.
+- **2-Tab About Us & Help Page + Unified Admin Manager (`app/routes/public.py`, `app/templates/about.html`, `app/routes/analytics.py`, `app/templates/admin/edit_about.html`)**:
+  - Fixed TinyMCE silent save lockup on `/admin/edit/about` by changing `InfoPageForm.content` to `Optional()`, adding `novalidate`, and calling `tinymce.triggerSave()` on form submission.
+  - Redesigned `/about` into 2 tabs: **About Us** (`SiteInfo` key `'about'`) and **Help** (2 expandable boxes: **How to Use This Website** + **Frequently Asked Questions**).
+  - Role-based Help visibility: Guests see only `'help_guest'`, Teachers see only `'help_teacher'`, and Admins see all 3 guides (`'help_admin'`, `'help_teacher'`, `'help_guest'`) together.
+  - Added shared `FaqItem` model, bilingual `FaqForm` (Question Box + Answer Box), `/admin/faq/add`, `/admin/faq/<id>/edit`, and `/admin/faq/<id>/delete`, plus expandable FAQ accordion on `/about`.
+- **Global Footer Feedback Box (`app/templates/base.html`, `app/routes/public.py`, `app/templates/admin_dashboard.html`, `app/templates/admin/notifications.html`)**:
+  - Added `#site-feedback-footer` across all pages and external `#footerFeedbackModal` for guests, delivering `user_feedback` notifications straight to Admin notifications.
+  - Guests can enter details with optional 8-char `CommentGuest` code generation or reuse any existing 8-char `CommentGuest` code; logged-in Teachers and Admins submit feedback directly without extra prompts.
+- **Self-Healing DB Auto-Migrations, 22-CSV Backup, Translations & Verification**:
+  - Added 9 idempotent legacy column `ALTER TABLE` statements in `app/__init__.py` (`user.username_kurdish`, `subject` EN/KU, `resource.title_kurdish`, `system_command` EN/KU, `tool` EN/KU, `site_info.content_kurdish`).
+  - Expanded full backup/wipe/restore to 22 CSVs (`22_faqs.csv` + `user_feedback` in `15_admin_notifications.csv`).
+  - Updated all 76 Kurdish translations (0 remaining) and compiled `messages.mo`.
+  - Updated `tests/test_v090_features.py` & `tests/test_v091_features.py`, and added `tests/test_v092_features.py`; all 51 tests pass (100% pass rate).
+  - Created local `version_0.9.2` snapshot under `~/Documents/statinfopro/`.

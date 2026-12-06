@@ -156,6 +156,15 @@ def create_app(config_class=Config):
             "ALTER TABLE page_comment ADD COLUMN comment_guest_id INTEGER",
             "ALTER TABLE exam_result ADD COLUMN private_exam_id INTEGER",
             "ALTER TABLE exam_result ADD COLUMN exam_guest_id INTEGER",
+            "ALTER TABLE user ADD COLUMN username_kurdish VARCHAR(100)",
+            "ALTER TABLE subject ADD COLUMN name_kurdish VARCHAR(100)",
+            "ALTER TABLE subject ADD COLUMN description_kurdish TEXT",
+            "ALTER TABLE resource ADD COLUMN title_kurdish VARCHAR(100)",
+            "ALTER TABLE system_command ADD COLUMN title_kurdish VARCHAR(100)",
+            "ALTER TABLE system_command ADD COLUMN description_kurdish TEXT",
+            "ALTER TABLE tool ADD COLUMN title_kurdish VARCHAR(100)",
+            "ALTER TABLE tool ADD COLUMN description_kurdish TEXT",
+            "ALTER TABLE site_info ADD COLUMN content_kurdish TEXT",
         ]:
             try:
                 with db.engine.connect() as conn:

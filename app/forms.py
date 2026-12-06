@@ -1,7 +1,7 @@
 from datetime import date
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
-from wtforms import StringField, PasswordField, SubmitField, BooleanField, TextAreaField, SelectField, DateField
+from wtforms import StringField, PasswordField, SubmitField, BooleanField, TextAreaField, SelectField, DateField, IntegerField
 from wtforms.validators import DataRequired, Email, Length, Optional, EqualTo, ValidationError
 from flask_babel import lazy_gettext as _l
 
@@ -127,13 +127,39 @@ class AdminMessageForm(FlaskForm):
 
 class InfoPageForm(FlaskForm):
     """
-    Form for editing static pages like 'About Us'.
+    Form for editing static CMS pages such as 'About Us' and role-based Help guides.
+    Uses Optional() on rich-text fields so TinyMCE hidden textareas never trigger
+    silent HTML5 validation lockups or block saving partial/cleared guides.
     """
-    title = StringField(_l('Page Title'), default="About Us", validators=[DataRequired()])
-    title_kurdish = StringField(_l('Page Title (Kurdish)'), validators=[Optional()])
-    content = TextAreaField(_l('Page Content (English)'), validators=[DataRequired()])
+    title = StringField(_l('Page Title (English)'), default="About Us", validators=[DataRequired(), Length(max=200)])
+    title_kurdish = StringField(_l('Page Title (Kurdish)'), validators=[Optional(), Length(max=200)])
+    content = TextAreaField(_l('Page Content (English)'), validators=[Optional()])
     content_kurdish = TextAreaField(_l('Page Content (Kurdish)'), validators=[Optional()])
     submit = SubmitField(_l('Save Page'))
+
+
+class FaqForm(FlaskForm):
+    """
+    Form for creating or editing a bilingual Frequently Asked Question (2 boxes: Question & Answer).
+    """
+    question = TextAreaField(_l('Question (English)'), validators=[Optional(), Length(max=2000)])
+    question_kurdish = TextAreaField(_l('Question (Kurdish)'), validators=[Optional(), Length(max=2000)])
+    answer = TextAreaField(_l('Answer (English)'), validators=[Optional(), Length(max=5000)])
+    answer_kurdish = TextAreaField(_l('Answer (Kurdish)'), validators=[Optional(), Length(max=5000)])
+    sort_order = IntegerField(_l('Display Order'), default=0, validators=[Optional()])
+    submit = SubmitField(_l('Save FAQ'))
+
+    def validate(self, extra_validators=None):
+        ok = super().validate(extra_validators=extra_validators)
+        q_ok = bool((self.question.data or '').strip() or (self.question_kurdish.data or '').strip())
+        a_ok = bool((self.answer.data or '').strip() or (self.answer_kurdish.data or '').strip())
+        if not q_ok:
+            self.question.errors.append(_l('Please enter the question in English or Kurdish.'))
+            ok = False
+        if not a_ok:
+            self.answer.errors.append(_l('Please enter the answer in English or Kurdish.'))
+            ok = False
+        return ok
 
 # ==========================================
 # 4. ACADEMIC CONTENT

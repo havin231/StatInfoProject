@@ -204,11 +204,132 @@
     <!-- ==========================================
          MAIN CONTENT BLOCK
          ========================================== -->
-    <main class="container py-4 flex-grow-1 mb-5 mb-lg-0">
+    <main class="container py-4 flex-grow-1">
         {% block content %}{% endblock %}
     </main>
 
-    <!-- NO FOOTER (As requested for cleaner UI) -->
+    <!-- ==========================================
+         GLOBAL FOOTER FEEDBACK BOX (All Pages)
+         ========================================== -->
+    <footer id="site-feedback-footer" class="border-top py-4 mt-4 d-print-none mb-5 pb-5 mb-lg-0 pb-lg-4">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-8">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <i class="fas fa-comment-dots text-primary me-2"></i>
+                            <strong class="text-body-emphasis">{{ _('Send Feedback') }}</strong>
+                        </div>
+                        <small class="text-muted">{{ _('Share suggestions, report issues, or send feedback to the site administrators.') }}</small>
+                    </div>
+
+                    {% if current_user.is_authenticated %}
+                    <form method="POST" action="{{ url_for('public.submit_feedback') }}" class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next_url" value="{{ (request.full_path or request.path or '/').rstrip('?') or '/' }}">
+                        <input type="hidden" name="source_page" value="{{ request.path or '/' }}">
+                        <textarea name="feedback_text" id="footerFeedbackText" rows="2" dir="auto"
+                            class="form-control form-control-sm" required maxlength="2000"
+                            placeholder="{{ _('Write your feedback (English or Kurdish)...') }}"></textarea>
+                        <button type="submit" class="btn btn-primary btn-sm px-3 flex-shrink-0">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Feedback') }}
+                        </button>
+                    </form>
+                    {% else %}
+                    <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
+                        <textarea id="footerFeedbackText" rows="2" dir="auto"
+                            class="form-control form-control-sm" required maxlength="2000"
+                            placeholder="{{ _('Write your feedback (English or Kurdish)...') }}"></textarea>
+                        <button type="button" class="btn btn-primary btn-sm px-3 flex-shrink-0" onclick="openFooterFeedbackModal()">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Feedback') }}
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    {% if not current_user.is_authenticated %}
+    <!-- EXTERNAL GUEST DETAILS / CODE MODAL FOR FOOTER FEEDBACK -->
+    <div class="modal fade" id="footerFeedbackModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="POST" action="{{ url_for('public.submit_feedback') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next_url" value="{{ (request.full_path or request.path or '/').rstrip('?') or '/' }}">
+                    <input type="hidden" name="source_page" value="{{ request.path or '/' }}">
+                    <input type="hidden" name="feedback_text" id="ffHiddenText">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">
+                            <i class="fas fa-comment-dots me-2 text-primary"></i>{{ _('Complete Your Feedback Details') }}
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="btn-group w-100 mb-3" role="group">
+                            <input type="radio" class="btn-check" name="guest_mode" id="ffModeDetails" value="details" checked onchange="switchFooterFeedbackMode('details')">
+                            <label class="btn btn-outline-primary btn-sm" for="ffModeDetails">
+                                <i class="fas fa-user me-1"></i>{{ _('Enter My Details') }}
+                            </label>
+                            <input type="radio" class="btn-check" name="guest_mode" id="ffModeCode" value="code" onchange="switchFooterFeedbackMode('code')">
+                            <label class="btn btn-outline-primary btn-sm" for="ffModeCode">
+                                <i class="fas fa-key me-1"></i>{{ _('Use My 8-Char Code') }}
+                            </label>
+                        </div>
+
+                        <div id="ffDetailsBox">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">
+                                    {{ _('Your Name') }} <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" name="author_name" id="ffAuthorName" dir="auto"
+                                    class="form-control" maxlength="100" placeholder="{{ _('Enter your name') }}" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">
+                                    {{ _('Your Birth Date') }} <span class="text-danger">*</span>
+                                </label>
+                                <input type="date" name="author_birth_date" id="ffAuthorDob" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">
+                                    {{ _('About You / Personality') }}
+                                    <span class="text-muted fw-normal">({{ _('Optional') }})</span>
+                                </label>
+                                <textarea name="personality_info" id="ffPersonality" rows="2" dir="auto"
+                                    class="form-control" maxlength="500"
+                                    placeholder="{{ _('Optional: share your interests, hobbies, or personality...') }}"></textarea>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="generate_comment_code" id="ffGenerateCode" value="1">
+                                <label class="form-check-label small text-muted" for="ffGenerateCode">
+                                    {{ _('Generate an 8-character code so I do not need to enter my details next time') }}
+                                </label>
+                            </div>
+                        </div>
+
+                        <div id="ffCodeBox" class="d-none">
+                            <label class="form-label small fw-bold text-body-emphasis">
+                                {{ _('Comment / Feedback Guest Code') }} <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" name="comment_guest_code" id="ffCodeInput"
+                                class="form-control font-monospace text-uppercase"
+                                placeholder="{{ _('Enter your 8-character code') }}">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+                        <button type="submit" class="btn btn-primary px-4">
+                            <i class="fas fa-check me-2"></i>{{ _('Submit Feedback') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <!-- ==========================================
          SCRIPTS
@@ -270,6 +391,51 @@
         // Initialize icons and logo on load
         updateIcons();
         updateLogo();
+
+        // Global footer feedback modal helpers
+        function openFooterFeedbackModal() {
+            const textEl = document.getElementById('footerFeedbackText');
+            if (!textEl || !textEl.value.trim()) {
+                if (textEl) textEl.reportValidity();
+                return;
+            }
+            const hiddenEl = document.getElementById('ffHiddenText');
+            if (hiddenEl) hiddenEl.value = textEl.value;
+            const modalEl = document.getElementById('footerFeedbackModal');
+            if (!modalEl) return;
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        }
+
+        function switchFooterFeedbackMode(mode) {
+            const detailsBox = document.getElementById('ffDetailsBox');
+            const codeBox = document.getElementById('ffCodeBox');
+            const nameEl = document.getElementById('ffAuthorName');
+            const dobEl = document.getElementById('ffAuthorDob');
+            const codeEl = document.getElementById('ffCodeInput');
+            if (!detailsBox || !codeBox) return;
+
+            if (mode === 'code') {
+                detailsBox.classList.add('d-none');
+                codeBox.classList.remove('d-none');
+                if (nameEl) nameEl.required = false;
+                if (dobEl) dobEl.required = false;
+                if (codeEl) codeEl.required = true;
+            } else {
+                detailsBox.classList.remove('d-none');
+                codeBox.classList.add('d-none');
+                if (nameEl) nameEl.required = true;
+                if (dobEl) dobEl.required = true;
+                if (codeEl) codeEl.required = false;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const ffModal = document.getElementById('footerFeedbackModal');
+            if (ffModal && ffModal.parentElement !== document.body) {
+                document.body.appendChild(ffModal);
+            }
+        });
 
         // Preserve vertical scroll position when switching language
         (function () {
@@ -338,23 +504,23 @@
     -->
     <nav class="navbar fixed-bottom border-top d-lg-none d-flex justify-content-around py-3 shadow-lg"
         style="padding-bottom: env(safe-area-inset-bottom); background-color: var(--bg-card) !important; backdrop-filter: blur(var(--backdrop-blur));">
+        {% set ep = request.endpoint or '' %}
         <!-- Home -->
         <a href="/" class="text-reset text-decoration-none text-center flex-grow-1">
             <i
-                class="fa-solid fa-house fa-2x {{ 'text-highlight' if request.endpoint == 'public.index' else 'text-muted' }}"></i>
+                class="fa-solid fa-house fa-2x {{ 'text-highlight' if ep == 'public.index' else 'text-muted' }}"></i>
         </a>
 
         <!-- Stats -->
         <a href="/public/stats" class="text-reset text-decoration-none text-center flex-grow-1">
             <i
-                class="fa-solid fa-chart-simple fa-2x {{ 'text-highlight' if 'stats' in request.endpoint else 'text-muted' }}"></i>
+                class="fa-solid fa-chart-simple fa-2x {{ 'text-highlight' if 'stats' in ep else 'text-muted' }}"></i>
         </a>
 
-        <!-- Tools (Mobile) - Visible if logged in -->
         <!-- Tools (Mobile) - Public -->
         <a href="/toolbase" class="text-reset text-decoration-none text-center flex-grow-1">
             <i
-                class="fa-solid fa-toolbox fa-2x {{ 'text-highlight' if 'toolbase' in request.endpoint else 'text-muted' }}"></i>
+                class="fa-solid fa-toolbox fa-2x {{ 'text-highlight' if 'toolbase' in ep else 'text-muted' }}"></i>
         </a>
 
         <!-- Profile / Login -->
@@ -362,7 +528,7 @@
         <!-- Logged in as Teacher -->
         <a href="/teacher/dashboard" class="text-reset text-decoration-none text-center flex-grow-1">
             <i
-                class="fa-solid fa-user-tie fa-2x {{ 'text-highlight' if 'teacher' in request.endpoint else 'text-muted' }}"></i>
+                class="fa-solid fa-user-tie fa-2x {{ 'text-highlight' if 'teacher' in ep else 'text-muted' }}"></i>
         </a>
         {% else %}
         <!-- Guest -> Login -->

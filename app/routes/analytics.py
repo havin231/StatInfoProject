@@ -13,9 +13,9 @@ from app.models import (
     SiteInfo, Resource, SystemCommand, Tool,
     SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     Student, StudentTeacher, TeacherRequest,
-    PrivateExam, PrivateQuestion, PrivateExamQuestion, CommentGuest, ExamGuest
+    PrivateExam, PrivateQuestion, PrivateExamQuestion, CommentGuest, ExamGuest, FaqItem
 )
-from app.forms import InfoPageForm, RestoreBackupForm, WipeCleanForm
+from app.forms import InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm
 
 analytics = Blueprint('analytics', __name__)
 
@@ -613,6 +613,16 @@ def export_full_backup():
              for eg in ExamGuest.query.order_by(ExamGuest.id.asc()).all()]
         )
 
+        # 22. FaqItem
+        write_csv(
+            '22_faqs.csv',
+            ['ID', 'Question', 'Question_KU', 'Answer', 'Answer_KU', 'Sort_Order', 'Created_At'],
+            [[fq.id, fq.question, fq.question_kurdish or '', fq.answer,
+              fq.answer_kurdish or '', fq.sort_order or 0,
+              fq.created_at.isoformat(sep=' ') if fq.created_at else '']
+             for fq in FaqItem.query.order_by(FaqItem.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.now().strftime("%Y_%m_%d_%H%M")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -644,6 +654,7 @@ def _wipe_all_non_user_tables():
     db.session.query(SubjectTeacher).delete()
     db.session.query(Subject).delete()
     db.session.query(TeacherRequest).delete()
+    db.session.query(FaqItem).delete()
     db.session.query(SiteInfo).delete()
     db.session.query(SystemCommand).delete()
     db.session.query(Tool).delete()
@@ -1073,6 +1084,20 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
 
+                # N. FaqItems (v0.9.2)
+                for row in stream_csv('22_faqs.csv'):
+                    faq_kwargs = {
+                        'question': clean_newlines(row['Question']),
+                        'question_kurdish': clean_newlines(row.get('Question_KU', '')) or None,
+                        'answer': clean_newlines(row['Answer']),
+                        'answer_kurdish': clean_newlines(row.get('Answer_KU', '')) or None,
+                        'sort_order': int(row['Sort_Order']) if row.get('Sort_Order') else 0,
+                        'created_at': _parse_dt(row.get('Created_At', ''), default_now=True)
+                    }
+                    if row.get('ID'):
+                        faq_kwargs['id'] = int(row['ID'])
+                    db.session.add(FaqItem(**faq_kwargs))
+
                 db.session.commit()
                 flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
                 return redirect(url_for('teacher.teacher_dashboard'))
@@ -1112,28 +1137,160 @@ def wipe_clean():
     return redirect(url_for('analytics.restore_system'))
 
 
+SITE_INFO_SECTIONS = {
+    'about': ('About Us', 'دەربارەی ئێمە'),
+    'help_guest': ('How to Use (Visitor / Guest)', 'چۆنیەتی بەکارهێنان (میوان)'),
+    'help_teacher': ('How to Use (Teacher)', 'چۆنیەتی بەکارهێنان (مامۆستا)'),
+    'help_admin': ('How to Use (Admin)', 'چۆنیەتی بەکارهێنان (بەڕێوەبەر)'),
+}
+
+
 @analytics.route('/admin/edit/about', methods=['GET', 'POST'])
 @login_required
 def edit_about():
-    """CMS Administration for 'About Us'."""
+    """Unified CMS & Help Manager for About Us, role-based How-to-Use guides, and FAQs."""
     if not current_user.is_admin:
         abort(403)
 
-    info_record = SiteInfo.query.filter_by(key='about').first()
-    if not info_record:
-        info_record = SiteInfo(key='about', title='About Us', content='')
+    section = (request.form.get('section') or request.args.get('section') or 'about').strip()
+    if section not in SITE_INFO_SECTIONS and section != 'faq':
+        section = 'about'
 
-    edit_form = InfoPageForm(obj=info_record)
+    faqs = FaqItem.query.order_by(FaqItem.sort_order.asc(), FaqItem.id.asc()).all()
+    faq_form = FaqForm()
 
-    if edit_form.validate_on_submit():
-        if not info_record.id:
-            db.session.add(info_record)
-        info_record.title = edit_form.title.data
-        info_record.title_kurdish = edit_form.title_kurdish.data
-        info_record.content = edit_form.content.data
-        info_record.content_kurdish = edit_form.content_kurdish.data
+    if section in SITE_INFO_SECTIONS:
+        default_en, default_ku = SITE_INFO_SECTIONS[section]
+        info_record = SiteInfo.query.filter_by(key=section).first()
+        if not info_record:
+            info_record = SiteInfo(
+                key=section,
+                title=default_en,
+                title_kurdish=default_ku,
+                content='',
+                content_kurdish=''
+            )
+        edit_form = InfoPageForm(obj=info_record)
+
+        if request.method == 'POST':
+            if edit_form.validate_on_submit():
+                if not info_record.id:
+                    db.session.add(info_record)
+                info_record.title = (edit_form.title.data or '').strip() or default_en
+                info_record.title_kurdish = (edit_form.title_kurdish.data or '').strip() or None
+                info_record.content = edit_form.content.data or ''
+                info_record.content_kurdish = edit_form.content_kurdish.data or ''
+                try:
+                    db.session.commit()
+                    flash(_('Content updated successfully.'), 'success')
+                    return redirect(url_for('analytics.edit_about', section=section))
+                except Exception as e:
+                    db.session.rollback()
+                    flash(_('Error saving content: %(error)s', error=str(e)), 'danger')
+            else:
+                for errs in edit_form.errors.values():
+                    for err in errs:
+                        flash(str(err), 'danger')
+    else:
+        edit_form = InfoPageForm()
+
+    return render_template(
+        'admin/edit_about.html',
+        section=section,
+        form=edit_form,
+        faq_form=faq_form,
+        faqs=faqs
+    )
+
+
+@analytics.route('/admin/faq/add', methods=['POST'])
+@login_required
+def add_faq():
+    """Add a new bilingual FAQ entry (Admin Only)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    faq_form = FaqForm()
+    if faq_form.validate_on_submit():
+        q_en = (faq_form.question.data or '').strip()
+        q_ku = (faq_form.question_kurdish.data or '').strip()
+        a_en = (faq_form.answer.data or '').strip()
+        a_ku = (faq_form.answer_kurdish.data or '').strip()
+        new_faq = FaqItem(
+            question=q_en or q_ku,
+            question_kurdish=q_ku or None,
+            answer=a_en or a_ku,
+            answer_kurdish=a_ku or None,
+            sort_order=faq_form.sort_order.data if faq_form.sort_order.data is not None else 0
+        )
+        try:
+            db.session.add(new_faq)
+            db.session.commit()
+            flash(_('FAQ added successfully.'), 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(_('Error adding FAQ: %(error)s', error=str(e)), 'danger')
+    else:
+        messages = [str(err) for errs in faq_form.errors.values() for err in errs]
+        if messages:
+            flash(' '.join(messages), 'danger')
+
+    return redirect(url_for('analytics.edit_about', section='faq'))
+
+
+@analytics.route('/admin/faq/<int:faq_id>/edit', methods=['POST'])
+@login_required
+def edit_faq(faq_id):
+    """Update an existing bilingual FAQ entry (Admin Only)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    faq = FaqItem.query.get_or_404(faq_id)
+    q_en = (request.form.get('question') or '').strip()
+    q_ku = (request.form.get('question_kurdish') or '').strip()
+    a_en = (request.form.get('answer') or '').strip()
+    a_ku = (request.form.get('answer_kurdish') or '').strip()
+    try:
+        sort_order = int(request.form.get('sort_order') or 0)
+    except ValueError:
+        sort_order = 0
+
+    if not (q_en or q_ku):
+        flash(_('Please enter the question in English or Kurdish.'), 'danger')
+        return redirect(url_for('analytics.edit_about', section='faq'))
+    if not (a_en or a_ku):
+        flash(_('Please enter the answer in English or Kurdish.'), 'danger')
+        return redirect(url_for('analytics.edit_about', section='faq'))
+
+    try:
+        faq.question = q_en or q_ku
+        faq.question_kurdish = q_ku or None
+        faq.answer = a_en or a_ku
+        faq.answer_kurdish = a_ku or None
+        faq.sort_order = sort_order
         db.session.commit()
-        flash(_('Public Information Page Updated.'), 'success')
-        return redirect(url_for('teacher.teacher_dashboard'))
+        flash(_('FAQ updated successfully.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating FAQ: %(error)s', error=str(e)), 'danger')
 
-    return render_template('admin/edit_about.html', form=edit_form)
+    return redirect(url_for('analytics.edit_about', section='faq'))
+
+
+@analytics.route('/admin/faq/<int:faq_id>/delete', methods=['POST'])
+@login_required
+def delete_faq(faq_id):
+    """Delete an FAQ entry (Admin Only)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    faq = FaqItem.query.get_or_404(faq_id)
+    try:
+        db.session.delete(faq)
+        db.session.commit()
+        flash(_('FAQ deleted.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error deleting FAQ: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('analytics.edit_about', section='faq'))

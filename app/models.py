@@ -269,7 +269,7 @@ class ExamResult(db.Model):
 class SiteInfo(db.Model):
     """
     Stores static site content managed by the Admin.
-    Example key: 'about' for the About Us page.
+    Supported keys: 'about', 'help_guest', 'help_teacher', 'help_admin'.
     """
     id = db.Column(db.Integer, primary_key=True)
     key = db.Column(db.String(50), unique=True, nullable=False) # Unique identifier
@@ -278,6 +278,16 @@ class SiteInfo(db.Model):
     content = db.Column(db.Text, nullable=True) # HTML content
     content_kurdish = db.Column(db.Text, nullable=True)  # Kurdish translation
     last_updated = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def display_title(self, lang='en'):
+        return self.title_kurdish if (lang == 'ku' and self.title_kurdish) else self.title
+
+    def display_content(self, lang='en'):
+        en_val = (self.content or '').strip()
+        ku_val = (self.content_kurdish or '').strip()
+        if lang == 'ku':
+            return ku_val or en_val
+        return en_val or ku_val
 
 # ==========================================
 # 10. SYSTEM COMMANDS (Documentation)
@@ -330,7 +340,7 @@ class AdminNotification(db.Model):
         'question_added', 'question_edited',
         'page_added', 'page_edited',
         'teacher_message', 'teacher_request',
-        'comment_added'
+        'comment_added', 'user_feedback'
     ]
 
     id = db.Column(db.Integer, primary_key=True)
@@ -699,3 +709,34 @@ class ExamGuest(db.Model):
 
     def __repr__(self):
         return f"ExamGuest('{self.taker_name or 'Guest'}', Code: {self.guest_code})"
+
+
+# ==========================================
+# 19. FAQ MODEL (v0.9.2)
+# ==========================================
+class FaqItem(db.Model):
+    """
+    Shared bilingual Frequently Asked Questions displayed in the Help tab of /about.
+    """
+    __tablename__ = 'faq_item'
+
+    id = db.Column(db.Integer, primary_key=True)
+    question = db.Column(db.Text, nullable=False)
+    question_kurdish = db.Column(db.Text, nullable=True)
+    answer = db.Column(db.Text, nullable=False)
+    answer_kurdish = db.Column(db.Text, nullable=True)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def display_question(self, lang='en'):
+        en_q = (self.question or '').strip()
+        ku_q = (self.question_kurdish or '').strip()
+        return (ku_q or en_q) if lang == 'ku' else (en_q or ku_q)
+
+    def display_answer(self, lang='en'):
+        en_a = (self.answer or '').strip()
+        ku_a = (self.answer_kurdish or '').strip()
+        return (ku_a or en_a) if lang == 'ku' else (en_a or ku_a)
+
+    def __repr__(self):
+        return f"FaqItem({self.id}: {(self.question or '')[:30]})"

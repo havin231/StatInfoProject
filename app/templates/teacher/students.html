@@ -201,6 +201,15 @@
                             {% endif %}
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
+                                    {% if current_user.is_admin %}
+                                    <a href="{{ url_for('portal.admin_view_student', student_id=s.id) }}" class="btn btn-outline-primary" title="{{ _('Inspect Portal') }}">
+                                        <i class="fas fa-id-badge"></i>
+                                    </a>
+                                    {% endif %}
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse"
+                                        data-bs-target="#msgStu{{ s.id }}" title="{{ _('Message Student') }}">
+                                        <i class="fas fa-envelope"></i>
+                                    </button>
                                     <a href="{{ url_for('teacher.edit_student', student_id=s.id) }}" class="btn btn-outline-secondary" title="{{ _('Edit') }}">
                                         <i class="fas fa-edit"></i>
                                     </a>
@@ -213,6 +222,16 @@
                                         onsubmit="return confirm('{{ _('Remove this student?') }}');">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn btn-outline-danger" title="{{ _('Delete') }}"><i class="fas fa-trash"></i></button>
+                                    </form>
+                                </div>
+                                <div class="collapse mt-2 text-start" id="msgStu{{ s.id }}">
+                                    <form method="POST" action="{{ url_for('portal.staff_send_portal_message') }}" class="p-2 border rounded bg-body-tertiary">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="recipient_type" value="student">
+                                        <input type="hidden" name="recipient_id" value="{{ s.id }}">
+                                        <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="{{ _('Subject') }}" required>
+                                        <textarea name="message" rows="2" class="form-control form-control-sm mb-1" placeholder="{{ _('Message student...') }}" required></textarea>
+                                        <button type="submit" class="btn btn-primary btn-sm w-100 py-0">{{ _('Send') }}</button>
                                     </form>
                                 </div>
                             </td>

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Guest Accounts Directory') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1"><i class="fas fa-users me-2 text-primary"></i>{{ _('Guest Accounts Directory') }}</h1>
+        <p class="text-muted small mb-0">{{ _('Inspect verified Guest dashboards, codes, and send direct messages.') }}</p>
+    </div>
+    <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Admin HQ') }}
+    </a>
+</div>
+
+<form method="GET" action="{{ url_for('portal.admin_guests') }}" class="input-group mb-4" style="max-width: 480px;">
+    <input type="text" name="q" class="form-control" value="{{ search_query }}"
+        placeholder="{{ _('Search by name, email, or 8-char code...') }}">
+    <button class="btn btn-outline-primary" type="submit"><i class="fas fa-search"></i></button>
+    {% if search_query %}
+    <a href="{{ url_for('portal.admin_guests') }}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+    {% endif %}
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0 table-hover">
+            <thead class="bg-body-secondary">
+                <tr>
+                    <th>{{ _('Guest') }}</th>
+                    <th>{{ _('Codes') }}</th>
+                    <th>{{ _('Activity') }}</th>
+                    <th>{{ _('Language / Alerts') }}</th>
+                    <th class="text-end">{{ _('Actions') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in guests %}
+                {% set st = stats_by_guest.get(g.id, {}) %}
+                <tr>
+                    <td>
+                        <div class="fw-bold text-body-emphasis">{{ g.display_name() }}</div>
+                        <div class="small text-muted">{{ g.email }}</div>
+                        <div class="small text-muted">{{ _('Age') }}: {{ g.age or '-' }} | {{ _(g.gender|capitalize) if g.gender else '-' }}</div>
+                    </td>
+                    <td>
+                        <div><span class="badge bg-primary-subtle text-primary-emphasis border font-monospace">{{ g.guest_code }}</span></div>
+                        <div class="small text-muted font-monospace mt-1">{{ _('OTP:') }} {{ g.portal_code or '-' }}</div>
+                    </td>
+                    <td class="small">
+                        <span class="badge bg-success-subtle text-success-emphasis border me-1">{{ st.exams or 0 }} {{ _('Exams') }}</span>
+                        <span class="badge bg-info-subtle text-info-emphasis border me-1">{{ st.comments or 0 }} {{ _('Comments') }}</span>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis border">{{ st.feedbacks or 0 }} {{ _('Feedback') }}</span>
+                    </td>
+                    <td class="small">
+                        <span class="badge bg-body-tertiary text-body border">{{ (g.preferred_lang or 'en')|upper }}</span>
+                        {% if g.email_notifications_enabled %}
+                        <span class="badge bg-success-subtle text-success-emphasis border">{{ _('Emails ON') }}</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis border">{{ _('Muted') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <a href="{{ url_for('portal.admin_view_guest', guest_id=g.id) }}" class="btn btn-outline-primary">
+                                <i class="fas fa-id-badge me-1"></i>{{ _('Inspect Portal') }}
+                            </a>
+                            <button type="button" class="btn btn-outline-info" data-bs-toggle="collapse" data-bs-target="#msgGuest{{ g.id }}">
+                                <i class="fas fa-envelope me-1"></i>{{ _('Message') }}
+                            </button>
+                        </div>
+                        <div class="collapse mt-2 text-start" id="msgGuest{{ g.id }}">
+                            <form method="POST" action="{{ url_for('portal.staff_send_portal_message') }}" class="p-2 border rounded bg-body-tertiary">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="recipient_type" value="guest">
+                                <input type="hidden" name="recipient_id" value="{{ g.id }}">
+                                <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="{{ _('Subject') }}" required>
+                                <textarea name="message" rows="2" class="form-control form-control-sm mb-1" placeholder="{{ _('Write message...') }}" required></textarea>
+                                <button type="submit" class="btn btn-primary btn-sm w-100 py-0">{{ _('Send') }}</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center py-5 text-muted">{{ _('No verified guest accounts found.') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

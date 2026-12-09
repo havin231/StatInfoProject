@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Guest & Student Account Portal') }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 70vh;">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-lg border-0 card-accent">
+            <div class="card-body p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <div class="h1 text-primary mb-2"><i class="fas fa-user-shield"></i></div>
+                    <h2 class="h4 fw-bold">{{ _('Guest & Student Portal') }}</h2>
+                    <p class="text-muted small mb-0">{{ _('View your personal exam statistics, comments, feedback replies, and messages.') }}</p>
+                </div>
+
+                <!-- Navigation Tabs: Sign In / Sign Up -->
+                <ul class="nav nav-pills nav-fill mb-4 p-1 bg-body-tertiary rounded border" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ 'active' if active_tab != 'signup' else '' }}" id="tabSignInBtn"
+                            data-bs-toggle="pill" data-bs-target="#paneSignIn" type="button" role="tab">
+                            <i class="fas fa-sign-in-alt me-1"></i>{{ _('Sign In') }}
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ 'active' if active_tab == 'signup' else '' }}" id="tabSignUpBtn"
+                            data-bs-toggle="pill" data-bs-target="#paneSignUp" type="button" role="tab">
+                            <i class="fas fa-user-plus me-1"></i>{{ _('Guest Sign Up') }}
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <!-- TAB 1: SIGN IN -->
+                    <div class="tab-pane fade {{ 'show active' if active_tab != 'signup' else '' }}" id="paneSignIn" role="tabpanel">
+                        <form method="POST" action="{{ url_for('portal.portal_access') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis" for="portalIdentInput">
+                                    {{ _('Email Address or Username') }} <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" name="identifier" id="portalIdentInput" dir="auto"
+                                    class="form-control" required
+                                    placeholder="{{ _('Enter your registered email or full name') }}">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis" for="portalOtpInput">
+                                    {{ _('6-Digit Personal Portal OTP') }} <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" name="portal_code" id="portalOtpInput"
+                                    class="form-control font-monospace text-center fs-5"
+                                    maxlength="6" inputmode="numeric" required
+                                    placeholder="000000">
+                                <div class="form-text small">
+                                    {{ _('If your email or name matches an account but your 6-digit OTP is wrong, we will email your current 6-digit OTP to you.') }}
+                                </div>
+                            </div>
+
+                            <div class="d-grid mb-3">
+                                <button type="submit" class="btn btn-primary btn-lg fw-bold">
+                                    <i class="fas fa-unlock-alt me-2"></i>{{ _('Open Personal Dashboard') }}
+                                </button>
+                            </div>
+                        </form>
+
+                        <div class="p-3 rounded bg-body-tertiary border small">
+                            <div class="fw-bold text-body-emphasis mb-1">
+                                <i class="fas fa-key me-1 text-primary"></i>{{ _('Forgot your codes?') }}
+                            </div>
+                            <p class="text-muted mb-2">{{ _('You can recover your 8-character code via email or switch to the Sign Up tab to create a new Guest account.') }}</p>
+                            <div class="input-group input-group-sm">
+                                <input type="email" id="portalResendEmail" class="form-control" placeholder="name@example.com">
+                                <button type="button" class="btn btn-outline-secondary"
+                                    onclick="window.resendGuestCode('portalResendEmail', 'portalResendStatus', this)">
+                                    <i class="fas fa-envelope me-1"></i>{{ _('Resend 8-Char Code') }}
+                                </button>
+                            </div>
+                            <div id="portalResendStatus" class="d-none"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: GUEST SIGN UP -->
+                    <div class="tab-pane fade {{ 'show active' if active_tab == 'signup' else '' }}" id="paneSignUp" role="tabpanel">
+                        <form method="POST" action="{{ url_for('portal.portal_signup') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">{{ _('Your Name') }} <span class="text-danger">*</span></label>
+                                <input type="text" name="name" dir="auto" class="form-control" maxlength="100"
+                                    required placeholder="{{ _('Enter your name') }}">
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">{{ _('Your Email') }} <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="email" name="email" id="portalSignupEmail" class="form-control" maxlength="120"
+                                        required placeholder="name@example.com">
+                                    {% if email_verification_required %}
+                                    <button type="button" class="btn btn-outline-primary btn-sm"
+                                        onclick="window.sendEmailOtp('portalSignupEmail', 'guest', 'portalSignupOtpStatus', this)">
+                                        <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
+                                    </button>
+                                    {% endif %}
+                                </div>
+                                <div id="portalSignupOtpStatus" class="d-none"></div>
+                            </div>
+
+                            {% if email_verification_required %}
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">{{ _('Email Verification Code (6 Digits)') }} <span class="text-danger">*</span></label>
+                                <input type="text" name="email_otp" class="form-control font-monospace" maxlength="6" pattern="[0-9]{6}"
+                                    required placeholder="{{ _('Enter the 6-digit code sent to your email') }}">
+                            </div>
+                            {% endif %}
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold text-body-emphasis">{{ _('Your Birth Date') }} <span class="text-danger">*</span></label>
+                                    <input type="date" name="birth_date" class="form-control" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold text-body-emphasis">{{ _('Gender') }} <span class="text-danger">*</span></label>
+                                    <select name="gender" class="form-select" required>
+                                        <option value="">{{ _('Select...') }}</option>
+                                        <option value="male">{{ _('Male') }}</option>
+                                        <option value="female">{{ _('Female') }}</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-body-emphasis">
+                                    {{ _('About You / Personality') }}
+                                    <span class="text-muted fw-normal">({{ _('Optional') }})</span>
+                                </label>
+                                <textarea name="personality_info" rows="2" dir="auto" class="form-control" maxlength="500"
+                                    placeholder="{{ _('Optional: share your interests, hobbies, or personality...') }}"></textarea>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success btn-lg fw-bold">
+                                    <i class="fas fa-check-circle me-2"></i>{{ _('Create Guest Account') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-footer bg-transparent text-center py-3 border-top">
+                <a href="{{ url_for('auth.login') }}" class="small text-decoration-none me-3">
+                    <i class="fas fa-chalkboard-user me-1"></i>{{ _('Staff Login') }}
+                </a>
+                <a href="/" class="small text-muted text-decoration-none">← {{ _('Return Home') }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

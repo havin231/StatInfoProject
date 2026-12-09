@@ -10,11 +10,26 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.4 (2026-12-10)
+- **Current Version:** 0.9.5 (2026-12-10)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.5)
+- **Guest & Student Instant Portal Access, Anti-Hijack Security & Cross-Device Gate (`app/routes/portal.py`, `app/templates/portal/`)**:
+  - Added `/portal/access` (linked from `/login` via **Guest & Student Account Portal** plus Guest Sign Up tab at `POST /portal/signup`): asks for Email OR Username alongside the 6-digit Portal OTP in one form with a strict 4-case security policy:
+    1. Valid identifier + matching 6-digit OTP -> creates a 1-hour device-bound `PortalAccessToken`, binds `portal_device_id` cookie + 7-day permanent Flask session, and redirects directly to `/my-account` (no login email sent).
+    2. Valid identifier + wrong 6-digit OTP -> sends `portal_otp_reminder` to the owner's email and denies access.
+    3. Unrecognized identifier + real account's 6-digit OTP -> immediately rotates the real owner's `portal_code`, emails `portal_otp_hijack_warning`, logs `portal_hijack_attempt`, and returns the same generic error as invalid attempts (anti-enumeration).
+    4. Both invalid -> logs `portal_login_failed` and returns generic invalid error.
+  - Opening the 1-hour `/portal/link/<token>` from a different browser/device prompts for the user's 8-character Guest/Student code (`portal/device_gate.html`, `/portal/link/<token>/verify`).
+- **Personal Guest & Student Dashboard (`/my-account`, `app/templates/portal/dashboard.html`)**:
+  - Strictly isolated per-user dashboard displaying hidden-by-default 6-digit OTP with **Show / Hide** eye toggle, 8-char code, exam/quiz stats + Chart.js (merging linked Guest history for Students), personal lecture comments + replies, feedback + Admin replies, personal notifications inbox (`PortalNotification`), and self-edit settings (Name, Birth Date, Gender, Preferred Language, Email Notification Toggle).
+  - Single **Ask Teacher or Request Change** form (`POST /my-account/message`) lets Guests/Students pick a Teacher and simultaneously notifies both the chosen Teacher (`TeacherNotification`) and Administrators (`AdminNotification` + email mirror).
+- **Feedback Replies, Comment Notifications, Admin Inspectors & 31-CSV Backup**:
+  - Added `UserFeedback` persistence to `POST /feedback` (`app/routes/public.py`), `/admin/feedback` + strictly Admin-only `POST /admin/feedback/<id>/reply` (`403` for Teachers), `/admin/guests`, `/admin/view_guest/<id>`, `/admin/view_student/<id>`, and `/staff/portal/message` (Admin or authorized Teacher).
+  - Hooked `reply_page_comment()` (`app/routes/content.py`) to dispatch `PortalNotification` (`comment_reply`) + email (honoring anonymity & mute toggles), expanded to **34 SQLAlchemy Models** and **31-CSV** backup/restore (`30_user_feedback.csv`, `31_portal_notifications.csv`), translated 130 Sorani Kurdish strings (`0` missing, `.mo` compiled), and added `tests/test_v095_features.py` (**67/67 tests passing**).
 
 ## RECENT CHANGES (v0.9.4)
 - **Multi-Sender Failover Email Pool & Quota Protection (`app/email_service.py`, `app/models.py`, `app/routes/admin.py`)**:
@@ -251,6 +266,7 @@ StatInfoProject_PlayGround (Project Root)
     │   ├── auth.py           # Authentication (login/logout)
     │   ├── content.py        # Content management (subjects, pages, questions)
     │   ├── helpers.py        # Utility functions
+    │   ├── portal.py         # Guest/Student Portal, Anti-Hijack OTP, Personal Dashboard & Feedback Replies
     │   ├── public.py         # Public routes (homepage, about, stats, courses, exams)
     │   ├── teacher.py        # Teacher dashboard and tools
     │   └── toolbase.py       # External tools management
@@ -283,6 +299,10 @@ StatInfoProject_PlayGround (Project Root)
         ├── unsubscribe.html  # Signed 1-Click Notification Email Mute
         ├── errors/
         │   └── 500.html      # Global 500 Error & User Crash Feedback Page
+        ├── portal/
+        │   ├── access.html       # Guest/Student Sign In & Guest Sign Up Portal
+        │   ├── dashboard.html    # Isolated Personal Dashboard & Admin Inspector View
+        │   └── device_gate.html  # Cross-Device 8-Char Code Confirmation Gate
         ├── admin/
         │   ├── commands.html         # System Documentation Hub
         │   ├── comments.html         # Lecture Comments Moderation & Reply Hub
@@ -290,9 +310,11 @@ StatInfoProject_PlayGround (Project Root)
         │   ├── edit_teacher.html     # Edit Staff Account
         │   ├── emails.html           # Automated Emails Center (Pool, Settings, Auto-Backup, Templates, Logs)
         │   ├── errors.html           # Server Error (500) Crash Tracker
+        │   ├── feedback.html         # User Feedback & Admin-Only Reply Hub
+        │   ├── guests.html           # Admin Guest Accounts Directory & Inspector Links
         │   ├── import_preview.html   # Batch Import Confirmation UI
         │   ├── notifications.html    # Permanent Admin Notifications Hub
-        │   ├── restore_center.html   # 29-CSV Backup/Restore & Wipe Center
+        │   ├── restore_center.html   # 31-CSV Backup/Restore & Wipe Center
         │   ├── security.html         # Security & Audit Trail Log
         │   ├── stats.html            # Detailed Admin Statistics & CSV Export
         │   └── teacher_requests.html # Teacher Signup Request Approval Queue
@@ -309,7 +331,7 @@ StatInfoProject_PlayGround (Project Root)
 Database Engine: MySQL (Production) / SQLite (Dev).
 Constraint: InnoDB Engine (Enforces Foreign Keys).
 
-Models & Fields (31 SQLAlchemy Models)
+Models & Fields (34 SQLAlchemy Models)
 
 - User: id, username (String 100), username_kurdish (String 100, nullable), email, email_verified (Bool, default=True), email_notifications_enabled (Bool, default=True), admin_email_notif_types (Text, nullable CSV list), email_digest_mode (String 20, 'instant'|'daily'), password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
 - TeacherRequest (`teacher_request`): id, name_en, name_ku, email, password_hash, gender, birth_date, bio (nullable), reason, status ('pending' | 'approved' | 'rejected'), reviewed_by_id (FK user.id), reviewed_at, admin_note, created_at.
@@ -340,6 +362,9 @@ Models & Fields (31 SQLAlchemy Models)
 - PasswordResetToken (`password_reset_token`): id, user_id (FK user.id), token_hash (SHA-256, unique), is_used (Bool), expires_at, created_at.
 - ErrorReport (`error_report`): id, ref_code (unique), fingerprint, status_code, request_path, request_method, error_type, error_message, traceback_text, user_role, user_id, guest_account_id, student_record_id, reporter_email, user_feedback, hit_count, status ('open' | 'investigating' | 'resolved'), admin_note, resolved_by_id (FK user.id), resolved_at, last_emailed_at, created_at.
 - SecurityLog (`security_log`): id, event_type, actor_label, actor_email, ip_address, details, created_at.
+- PortalAccessToken (`portal_access_token`): id, account_type ('guest' | 'student'), account_id, token_hash (SHA-256, unique), device_hash (SHA-256), expires_at, created_at.
+- UserFeedback (`user_feedback`): id, guest_account_id (FK guest_account.id, nullable), student_record_id (FK student_record.id, nullable), user_id (FK user.id, nullable), author_name, author_email, source_page, feedback_text, admin_reply, replied_by_id (FK user.id, nullable), replied_at, created_at.
+- PortalNotification (`portal_notification`): id, recipient_type ('guest' | 'student'), guest_account_id (FK guest_account.id, nullable), student_record_id (FK student_record.id, nullable), notification_type ('comment_reply' | 'feedback_reply' | 'staff_message'), title, message, sender_user_id (FK user.id, nullable), related_url, is_read, created_at.
 - SystemCommand: id, title, title_kurdish (VARCHAR 100, nullable), command_text, description, description_kurdish (TEXT, nullable). Bulk Import Supported via `/admin/system/commands/import`.
 - Tool: id, title, title_kurdish (VARCHAR 100, nullable), link, description, description_kurdish (TEXT, nullable), created_at.
 
@@ -399,17 +424,17 @@ If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Fina
 
 If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Final Exam).
 
-F. Full System Restore Strategy (Zero-Loss 29-CSV Backup)
+F. Full System Restore Strategy (Zero-Loss 31-CSV Backup)
 
 Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI: `restore_center.html`).
 
 Logic:
 1. Wipe: `_wipe_all_non_user_tables()` deletes rows in strict InnoDB bottom-up FK order, then `1_users.csv` upserts/syncs users safely.
 2. Rehydrate: Streams UTF-8-SIG CSVs from the backup ZIP, normalizing line endings cleanly (`\r\n`/`\r` -> `\n` without touching `rn` substrings).
-3. Strict Dependency Order (29 CSVs):
-   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv`.
+3. Strict Dependency Order (31 CSVs):
+   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv`.
 
-Backup Compatibility: Backwards compatible with v0.6–v0.9.3 backup ZIPs while preserving 100% of v0.9.4 fields and foreign keys.
+Backup Compatibility: Backwards compatible with v0.6–v0.9.4 backup ZIPs while preserving 100% of v0.9.5 fields and foreign keys.
 
 G. The Translation Toggle Fix (v2.x)
 

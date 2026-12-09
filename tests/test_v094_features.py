@@ -294,7 +294,7 @@ def test_rotating_disk_auto_backup_adaptive_quota_and_brevo_attachment(app, clie
     r_dl = client.get('/admin/backup/download-latest')
     assert r_dl.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r_dl.data), 'r') as zf:
-        assert len(set(zf.namelist())) == 29
+        assert len(set(zf.namelist())) == 31
 
     # Adaptive Quota Protection extends 6h interval when daily quota usage > 75% (remaining < 25%)
     sender1 = EmailSenderAccount.query.first()
@@ -389,7 +389,7 @@ def test_student_email_guest_history_linking_and_29csv_backup_restore(app, clien
     _login(client, 'admin@test.com', 'admin123')
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
-        assert len(set(zf.namelist())) == 29
+        assert len(set(zf.namelist())) == 31
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     client.post('/setup', data={

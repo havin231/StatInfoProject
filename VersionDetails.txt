@@ -630,3 +630,27 @@ Whenever a change or new feature is added, append a new version block following 
   - Enforced real `Student.email` + `Student.portal_code` and `student_account_welcome` emails; linked prior `GuestAccount` scores into Student stats automatically and via `/admin/students/<id>/link_guest`.
   - Added `SecurityLog` (`/admin/security`), expanded full backup/wipe/restore to **29 CSVs** (`23_guest_accounts.csv` before `8_students.csv`, plus `27_email_senders.csv`–`29_security_logs.csv`), completed full EN/Sorani KU translation sweep (189 entries, 0 remaining, `.mo` compiled), and added `tests/test_v094_features.py` (all 62 tests passing).
   - Created local `version_0.9.4` snapshot under `~/Documents/statinfopro/`.
+
+---
+
+## Version 0.9.5
+**Date:** 2026-12-10
+**Summary:** Guest & Student Personal Account Portal (`/portal/access`) with 4-Case Anti-Hijack Security Matrix, 1-Hour Device-Bound Link & Cross-Device 8-Char Code Gate, Isolated Personal Dashboard (`/my-account`) with Hide/Unhide 6-Digit OTP & Self-Edit, Persisted Feedback with Admin-Only Replies, Comment Reply Portal Notifications, Simultaneous Teacher+Admin Change Requests, Admin Portal Inspectors (`/admin/guests`, `/admin/feedback`), and 31-CSV Full Backup/Restore.
+
+### Changes & Improvements:
+- **Guest & Student Portal Access & Anti-Hijack Security (`app/routes/portal.py`, `app/models.py`, `app/templates/portal/`)**:
+  - Linked **Guest & Student Account Portal** from `login.html` to `/portal/access` (Sign In tab + verified Guest Sign Up tab at `POST /portal/signup`).
+  - Enforced 4-case login & anti-hijack logic on `/portal/access` (single Email/Username field + 6-digit Portal OTP):
+    - Valid email/username + matching 6-digit OTP -> redirects immediately through a 1-hour `PortalAccessToken` (`/portal/link/<token>`) into `/my-account` (7-day permanent session + device cookie, no email sent).
+    - Valid identifier + wrong OTP -> sends `portal_otp_reminder` email to the registered user.
+    - Unrecognized identifier + real account's OTP -> immediately rotates that user's `portal_code`, sends `portal_otp_hijack_warning` email, logs `portal_hijack_attempt`, and returns the generic error for anti-enumeration.
+    - Cross-device access to `/portal/link/<token>` renders `portal/device_gate.html` requiring the 8-character Guest/Student code (`/portal/link/<token>/verify`).
+- **Personal Dashboard (`/my-account`), Self-Edit & Dual Teacher+Admin Messaging (`app/templates/portal/dashboard.html`)**:
+  - Displays masked 6-digit OTP with **Show / Hide** toggle, 8-char code, exam/quiz statistics + Chart.js (including prior Guest history linked to Students), personal lecture comments & replies, persisted `UserFeedback` + Admin replies, and `PortalNotification` inbox (`comment_reply`, `feedback_reply`, `staff_message`).
+  - Supports self-editing Name, Birth Date, Gender, Preferred Language, and Email Notification toggle (keeping security/OTP emails active), plus unified **Ask Teacher or Request Change** (`POST /my-account/message`) sending to BOTH the chosen Teacher (`TeacherNotification`) and Administrators (`AdminNotification` + email mirror).
+- **Admin Hubs, Notifications Hookup, 31-CSV Backup & Kurdish Localization**:
+  - Updated `POST /feedback` (`app/routes/public.py`) to persist `UserFeedback` and allow direct portal user submissions, and updated `reply_page_comment()` (`app/routes/content.py`) to dispatch `PortalNotification` + `portal_comment_reply` email (respecting teacher anonymity & mute preferences).
+  - Added `/admin/guests`, `/admin/view_guest/<id>`, `/admin/view_student/<id>`, `/admin/feedback` + Admin-only `POST /admin/feedback/<id>/reply` (`403` for Teachers), and `/staff/portal/message` (`app/routes/portal.py`).
+  - Expanded schema to **34 SQLAlchemy Models** and `/admin/export/full_backup` / `_wipe_all_non_user_tables()` / `restore_system()` to **31 CSVs** (`30_user_feedback.csv`, `31_portal_notifications.csv`).
+  - Translated all 130 new/updated Sorani Kurdish strings (0 untranslated/fuzzy remaining, compiled `messages.mo`) and added `tests/test_v095_features.py` (all 67 tests pass, 100% pass rate).
+  - Created local `version_0.9.5` snapshot under `~/Documents/statinfopro/`.

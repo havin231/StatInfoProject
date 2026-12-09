@@ -9,7 +9,7 @@ from app.models import (
     User, Subject, ExamResult, SiteInfo, Page, Question,
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
     Student, PrivateExam, GuestAccount, CommentGuest, ExamGuest, FaqItem,
-    TeacherRequest, ErrorReport, calculate_age
+    TeacherRequest, ErrorReport, UserFeedback, calculate_age
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
@@ -599,7 +599,12 @@ def add_page_comment(slug, page_id):
             send_templated_email(
                 'guest_unified_code',
                 author_email,
-                context={'name': author_name, 'code': generated_code, 'email': author_email}
+                context={
+                    'name': author_name,
+                    'code': generated_code,
+                    'portal_code': new_guest_obj.portal_code or '',
+                    'email': author_email,
+                }
             )
             session['new_comment_guest_code'] = generated_code
             flash(_('Your comment has been posted! Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_code, email=author_email), 'success')
@@ -843,6 +848,7 @@ def submit_exam(slug):
     guest_account_id = None
     exam_guest_id = None
     generated_guest_code = None
+    generated_portal_code = None
     taker_name = None
     taker_email = None
     parsed_dob = None
@@ -914,9 +920,10 @@ def submit_exam(slug):
 
         taker_email = clean_email
         generated_guest_code = generate_unified_guest_code(8)
+        generated_portal_code = generate_unique_portal_code()
         new_guest = GuestAccount(
             guest_code=generated_guest_code,
-            portal_code=generate_unique_portal_code(),
+            portal_code=generated_portal_code,
             email=clean_email,
             email_verified=True,
             name=taker_name,
@@ -962,7 +969,12 @@ def submit_exam(slug):
         send_templated_email(
             'guest_unified_code',
             taker_email,
-            context={'name': taker_name or _('Guest'), 'code': generated_guest_code, 'email': taker_email}
+            context={
+                'name': taker_name or _('Guest'),
+                'code': generated_guest_code,
+                'portal_code': generated_portal_code or '',
+                'email': taker_email,
+            }
         )
         session['new_exam_guest_code'] = generated_guest_code
         flash(_('Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_guest_code, email=taker_email), 'info')
@@ -983,14 +995,16 @@ def _safe_local_redirect(candidate, fallback_endpoint='public.index'):
 @limiter.limit("10/minute")
 def submit_feedback():
     """
-    GLOBAL FOOTER FEEDBACK SUBMISSION (v0.9.3)
+    GLOBAL FOOTER FEEDBACK SUBMISSION (v0.9.5)
 
-    Accepts feedback from any page footer and delivers it to AdminNotifications
-    with notification_type='user_feedback':
-    - Logged-in Staff (Teacher/Admin): posts directly with zero extra prompts.
-    - Guest: requires verified real email + details (auto-emailed unified 8-char code)
+    Accepts feedback from any page footer, persists a UserFeedback record, and delivers it
+    to AdminNotifications with notification_type='user_feedback':
+    - Logged-in Staff (Teacher/Admin) OR active Portal Guest/Student: posts directly.
+    - Guest: requires verified real email + details (auto-emailed unified 8-char code + 6-digit OTP)
       OR an existing 8-char Guest Code. Duplicate guest emails without code are rejected.
     """
+    from app.routes.portal import get_active_portal_account
+
     next_url = _safe_local_redirect(request.form.get('next_url'))
     source_page = (request.form.get('source_page') or next_url or '/').strip()[:200]
 
@@ -1003,16 +1017,42 @@ def submit_feedback():
         return redirect(next_url)
 
     generated_code = None
+    generated_portal_code = None
     guest_email_for_mail = None
     guest_name_for_mail = None
+    fb_guest_id = None
+    fb_student_id = None
+    fb_user_id = None
+    fb_author_email = None
+
+    portal_type, portal_acc = get_active_portal_account()
 
     if current_user.is_authenticated:
         actor_type = 'admin' if current_user.is_admin else 'teacher'
         actor_id = current_user.id
         actor_name = current_user.username
+        fb_user_id = current_user.id
+        fb_author_email = current_user.email
         role_label = 'Admin' if current_user.is_admin else 'Teacher'
         detail_lines = [
             f"From: {actor_name} ({role_label})",
+            f"Page: {source_page}",
+            f"Feedback: {feedback_text}",
+        ]
+    elif portal_acc:
+        actor_type = portal_type
+        actor_id = portal_acc.id
+        actor_name = portal_acc.display_name('en') if portal_type == 'student' else portal_acc.display_name()
+        fb_author_email = portal_acc.email
+        if portal_type == 'student':
+            fb_student_id = portal_acc.id
+            role_label = f"Student ({portal_acc.student_code})"
+        else:
+            fb_guest_id = portal_acc.id
+            role_label = f"Guest ({portal_acc.guest_code})"
+        detail_lines = [
+            f"From: {actor_name} ({role_label})",
+            f"Email: {portal_acc.email or 'N/A'}",
             f"Page: {source_page}",
             f"Feedback: {feedback_text}",
         ]
@@ -1033,6 +1073,7 @@ def submit_feedback():
                 author_name = g_obj.display_name()
                 birth_date = g_obj.birth_date
                 author_email = g_obj.email
+                fb_guest_id = g_obj.id
             else:
                 author_name = g_obj.author_name
                 birth_date = g_obj.author_birth_date
@@ -1040,6 +1081,7 @@ def submit_feedback():
             computed_age = calculate_age(birth_date)
             personality_info = g_obj.personality_info
             actor_id = g_obj.id
+            fb_author_email = author_email
             guest_code_used = g_obj.guest_code
         else:
             author_name = (request.form.get('author_name') or '').strip()
@@ -1086,10 +1128,12 @@ def submit_feedback():
 
             personality_info = (request.form.get('personality_info') or '').strip()[:500] or None
             author_email = clean_email
+            fb_author_email = clean_email
             generated_code = generate_unified_guest_code(8)
+            generated_portal_code = generate_unique_portal_code()
             new_guest = GuestAccount(
                 guest_code=generated_code,
-                portal_code=generate_unique_portal_code(),
+                portal_code=generated_portal_code,
                 email=clean_email,
                 email_verified=True,
                 name=author_name,
@@ -1099,6 +1143,7 @@ def submit_feedback():
             db.session.add(new_guest)
             db.session.flush()
             actor_id = new_guest.id
+            fb_guest_id = new_guest.id
             guest_code_used = generated_code
             guest_email_for_mail = clean_email
             guest_name_for_mail = author_name
@@ -1117,6 +1162,16 @@ def submit_feedback():
         detail_lines.append(f"Page: {source_page}")
         detail_lines.append(f"Feedback: {feedback_text}")
 
+    feedback_rec = UserFeedback(
+        guest_account_id=fb_guest_id,
+        student_record_id=fb_student_id,
+        user_id=fb_user_id,
+        author_name=actor_name[:100],
+        author_email=fb_author_email,
+        source_page=source_page,
+        feedback_text=feedback_text,
+    )
+
     notif = AdminNotification(
         notification_type='user_feedback',
         title=f"Feedback from {actor_name}"[:200],
@@ -1127,14 +1182,20 @@ def submit_feedback():
     )
 
     try:
+        db.session.add(feedback_rec)
         db.session.add(notif)
         db.session.commit()
-        mirror_admin_notification_emails(notif, action_url=url_for('admin.admin_notifications_page', type='user_feedback', _external=True))
+        mirror_admin_notification_emails(notif, action_url=url_for('portal.admin_feedback', _external=True))
         if generated_code and guest_email_for_mail:
             send_templated_email(
                 'guest_unified_code',
                 guest_email_for_mail,
-                context={'name': guest_name_for_mail, 'code': generated_code, 'email': guest_email_for_mail}
+                context={
+                    'name': guest_name_for_mail,
+                    'code': generated_code,
+                    'portal_code': generated_portal_code or '',
+                    'email': guest_email_for_mail,
+                }
             )
             flash(_('Thank you for your feedback! Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_code, email=guest_email_for_mail), 'success')
         else:

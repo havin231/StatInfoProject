@@ -1035,3 +1035,83 @@ class SecurityLog(db.Model):
 
     def __repr__(self):
         return f"SecurityLog('{self.event_type}', Actor: {self.actor_label})"
+
+
+# ==========================================
+# 21. GUEST & STUDENT PORTAL SYSTEM (v0.9.5)
+# ==========================================
+class PortalAccessToken(db.Model):
+    """
+    1-hour signed & device-bound personal access link token for Guests & Students.
+    When opened from a different browser/device (mismatching device_hash), prompts
+    for their 8-character access code before granting dashboard access.
+    """
+    __tablename__ = 'portal_access_token'
+
+    id = db.Column(db.Integer, primary_key=True)
+    account_type = db.Column(db.String(20), nullable=False)  # 'guest' or 'student'
+    account_id = db.Column(db.Integer, nullable=False, index=True)
+    token_hash = db.Column(db.String(128), unique=True, nullable=False, index=True)
+    device_hash = db.Column(db.String(128), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"PortalAccessToken({self.account_type}:{self.account_id})"
+
+
+class UserFeedback(db.Model):
+    """
+    Persisted user feedback submissions from footer / portal, supporting Admin-only replies.
+    """
+    __tablename__ = 'user_feedback'
+
+    id = db.Column(db.Integer, primary_key=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    author_name = db.Column(db.String(100), nullable=False)
+    author_email = db.Column(db.String(120), nullable=True)
+    source_page = db.Column(db.String(200), nullable=True)
+    feedback_text = db.Column(db.Text, nullable=False)
+    admin_reply = db.Column(db.Text, nullable=True)
+    replied_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    replied_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    guest_account = db.relationship('GuestAccount', foreign_keys=[guest_account_id], backref=db.backref('feedbacks', lazy=True))
+    student_record = db.relationship('Student', foreign_keys=[student_record_id], backref=db.backref('feedbacks', lazy=True))
+    user = db.relationship('User', foreign_keys=[user_id])
+    replied_by = db.relationship('User', foreign_keys=[replied_by_id])
+
+    def __repr__(self):
+        return f"UserFeedback({self.id}, Author: '{self.author_name}')"
+
+
+class PortalNotification(db.Model):
+    """
+    Personal inbox notifications for Guests and Students:
+    - 'comment_reply': Teacher or Admin replied to their comment.
+    - 'feedback_reply': Admin replied to their submitted feedback.
+    - 'staff_message': Direct message sent by an Admin or authorized Teacher.
+    """
+    __tablename__ = 'portal_notification'
+
+    id = db.Column(db.Integer, primary_key=True)
+    recipient_type = db.Column(db.String(20), nullable=False, index=True)  # 'guest' or 'student'
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
+    notification_type = db.Column(db.String(30), nullable=False, default='staff_message')
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    sender_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    related_url = db.Column(db.String(300), nullable=True)
+    is_read = db.Column(db.Boolean, default=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    guest_account = db.relationship('GuestAccount', foreign_keys=[guest_account_id], backref=db.backref('portal_notifications', lazy=True))
+    student_record = db.relationship('Student', foreign_keys=[student_record_id], backref=db.backref('portal_notifications', lazy=True))
+    sender_user = db.relationship('User', foreign_keys=[sender_user_id])
+
+    def __repr__(self):
+        return f"PortalNotification({self.notification_type} -> {self.recipient_type}:{self.guest_account_id or self.student_record_id})"

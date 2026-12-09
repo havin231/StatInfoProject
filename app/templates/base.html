@@ -174,6 +174,19 @@
                             }}</a></li>
                     <li class="nav-item"><a class="btn btn-sm btn-outline-danger" href="/logout">{{ _('Logout') }}</a>
                     </li>
+                    {% elif current_portal_account %}
+                    <!-- Signed in as Guest or Student -->
+                    <li class="nav-item">
+                        <a class="btn btn-sm btn-outline-primary fw-bold" href="{{ url_for('portal.my_account') }}">
+                            <i class="fas fa-user-circle me-1"></i>{{ _('My Account') }}
+                            {% if current_portal_account.unread_count %}
+                            <span class="badge bg-danger ms-1">{{ current_portal_account.unread_count }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="btn btn-sm btn-outline-danger" href="{{ url_for('portal.portal_logout') }}">{{ _('Sign Out') }}</a>
+                    </li>
                     {% else %}
                     <!-- Guest -->
                     <li class="nav-item"><a class="btn btn-primary px-4 btn-sm" href="/login">{{ _('Login') }}</a>
@@ -223,7 +236,7 @@
                         <small class="text-muted">{{ _('Share suggestions, report issues, or send feedback to the site administrators.') }}</small>
                     </div>
 
-                    {% if current_user.is_authenticated %}
+                    {% if current_user.is_authenticated or current_portal_account %}
                     <form method="POST" action="{{ url_for('public.submit_feedback') }}" class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="next_url" value="{{ (request.full_path or request.path or '/').rstrip('?') or '/' }}">
@@ -250,7 +263,7 @@
         </div>
     </footer>
 
-    {% if not current_user.is_authenticated %}
+    {% if not current_user.is_authenticated and not current_portal_account %}
     <!-- EXTERNAL GUEST DETAILS / CODE MODAL FOR FOOTER FEEDBACK -->
     <div class="modal fade" id="footerFeedbackModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -659,6 +672,11 @@
         <a href="/teacher/dashboard" class="text-reset text-decoration-none text-center flex-grow-1">
             <i
                 class="fa-solid fa-user-tie fa-2x {{ 'text-highlight' if 'teacher' in ep else 'text-muted' }}"></i>
+        </a>
+        {% elif current_portal_account %}
+        <a href="{{ url_for('portal.my_account') }}" class="text-reset text-decoration-none text-center flex-grow-1">
+            <i
+                class="fa-solid fa-user-circle fa-2x {{ 'text-highlight' if 'portal' in ep else 'text-muted' }}"></i>
         </a>
         {% else %}
         <!-- Guest -> Login -->

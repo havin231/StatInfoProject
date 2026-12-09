@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Portal Verification Required') }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 65vh;">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-lg border-0 card-accent">
+            <div class="card-body p-4 p-md-5 text-center">
+                {% if expired %}
+                <div class="h1 text-warning mb-3"><i class="fas fa-hourglass-end"></i></div>
+                <h2 class="h4 fw-bold mb-2">{{ _('Personal Link Expired') }}</h2>
+                <p class="text-muted small mb-4">
+                    {{ _('For your security, personal portal links expire after 1 hour. Sign in again to generate a fresh link.') }}
+                </p>
+                <div class="d-grid">
+                    <a href="{{ url_for('portal.portal_access') }}" class="btn btn-primary">
+                        <i class="fas fa-sign-in-alt me-2"></i>{{ _('Go to Portal Sign In') }}
+                    </a>
+                </div>
+                {% else %}
+                <div class="h1 text-primary mb-3"><i class="fas fa-laptop-house"></i></div>
+                <h2 class="h4 fw-bold mb-2">{{ _('New Device Confirmation') }}</h2>
+                <p class="text-muted small mb-4">
+                    {{ _('This personal dashboard link was opened on a different browser or device. Enter your 8-character Guest or Student Code to confirm your identity.') }}
+                </p>
+                <form method="POST" action="{{ url_for('portal.portal_link_verify', token=token) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3 text-start">
+                        <label class="form-label small fw-bold text-body-emphasis" for="deviceAccessCode">
+                            {{ _('8-Character Access Code') }} <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" name="access_code" id="deviceAccessCode"
+                            class="form-control form-control-lg font-monospace text-center text-uppercase"
+                            required autocomplete="off" placeholder="ABCD1234">
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg fw-bold">
+                            <i class="fas fa-key me-2"></i>{{ _('Verify & Open Dashboard') }}
+                        </button>
+                        <a href="{{ url_for('portal.portal_access') }}" class="btn btn-outline-secondary btn-sm">
+                            {{ _('Back to Portal Sign In') }}
+                        </a>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

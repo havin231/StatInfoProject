@@ -10,12 +10,12 @@ from app import db
 from app.models import (
     User, Subject, Page, Question, Resource, ExamResult,
     SystemCommand, SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
-    PrivateExam, PrivateQuestion, PrivateExamQuestion
+    PrivateExam, PrivateQuestion, PrivateExamQuestion, GuestAccount, Student
 )
 from app.forms import (
     SubjectForm, PageForm, QuestionForm, BulkImportForm, ResourceForm, PrivateExamCreateForm
 )
-from app.routes.helpers import can_edit_subject, generate_private_exam_token
+from app.routes.helpers import can_edit_subject, generate_private_exam_token, get_reply_display_name
 
 content = Blueprint('content', __name__)
 
@@ -613,6 +613,59 @@ def reply_page_comment(slug, page_id, comment_id):
         try:
             db.session.add(reply)
             db.session.commit()
+
+            # Dispatch personal portal notification + email (respecting teacher anonymity & mute toggle)
+            from sqlalchemy import func
+            from app.email_service import dispatch_portal_notification
+            lesson_url = url_for('public.view_page', slug=slug, page_id=page_id) + '#comments-section'
+
+            guest_obj = (
+                GuestAccount.query.get(parent_comment.guest_account_id)
+                if parent_comment.guest_account_id else None
+            )
+            if not guest_obj and parent_comment.author_email:
+                guest_obj = GuestAccount.query.filter(
+                    func.lower(GuestAccount.email) == parent_comment.author_email.lower()
+                ).first()
+
+            student_obj = (
+                Student.query.filter_by(linked_guest_account_id=guest_obj.id).first()
+                if guest_obj else None
+            )
+            if not student_obj and parent_comment.author_email:
+                student_obj = Student.query.filter(
+                    func.lower(Student.email) == parent_comment.author_email.lower()
+                ).first()
+
+            emailed_addrs = set()
+            for rec_type, rec_obj in (('guest', guest_obj), ('student', student_obj)):
+                if not rec_obj:
+                    continue
+                rec_lang = getattr(rec_obj, 'preferred_lang', 'en') or 'en'
+                replier_label = get_reply_display_name(reply, target_subject, rec_lang)
+                subj_label = target_subject.display_name(rec_lang)
+                page_label = target_page.display_title(rec_lang)
+                rec_email = (getattr(rec_obj, 'email', None) or '').strip().lower()
+                should_email = bool(rec_email and rec_email not in emailed_addrs)
+                if should_email:
+                    emailed_addrs.add(rec_email)
+                dispatch_portal_notification(
+                    recipient_type=rec_type,
+                    account_obj=rec_obj,
+                    notification_type='comment_reply',
+                    title=f"{replier_label} — {page_label}"[:200],
+                    message=reply.comment_text,
+                    sender_user_id=current_user.id,
+                    related_url=lesson_url,
+                    email_template_key='portal_comment_reply' if should_email else None,
+                    email_context={
+                        'replier': replier_label,
+                        'subject': subj_label,
+                        'lesson': page_label,
+                        'reply_text': reply.comment_text[:500],
+                    },
+                )
+
             flash(_('Reply posted.'), 'success')
         except Exception as e:
             db.session.rollback()

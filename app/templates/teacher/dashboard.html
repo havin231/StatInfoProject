@@ -331,6 +331,35 @@
                         <h6 class="fw-bold text-body-emphasis mb-1">{{ n.title }}</h6>
                         <p class="mb-0 small text-body-emphasis" style="white-space: pre-wrap;">{{ n.message }}</p>
                     </div>
+                    {% elif n.notification_type == 'portal_message' %}
+                    <!-- GUEST / STUDENT PORTAL MESSAGE OR CHANGE REQUEST -->
+                    <div class="p-3 rounded border border-primary border-2 bg-primary-subtle shadow-sm">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <div class="d-flex align-items-center flex-wrap gap-2">
+                                <span class="badge bg-primary fw-bold">
+                                    <i class="fas fa-user-graduate me-1"></i>{{ _('Portal Message / Change Request') }}
+                                </span>
+                                <span class="badge bg-danger">{{ _('New') }}</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <small class="text-muted">{{ n.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                <form method="POST" action="{{ url_for('teacher.mark_teacher_notification_read', notif_id=n.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-2" title="{{ _('Mark as Read') }}">
+                                        <i class="fas fa-check small"></i>
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('teacher.delete_teacher_notification', notif_id=n.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="{{ _('Dismiss') }}">
+                                        <i class="fas fa-times small"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <h6 class="fw-bold text-body-emphasis mb-1">{{ n.title }}</h6>
+                        <p class="mb-0 small text-body-emphasis" style="white-space: pre-wrap;">{{ n.message }}</p>
+                    </div>
                     {% else %}
                     <!-- LECTURE COMMENT NOTIFICATION -->
                     <div class="p-3 rounded border border-start border-4 border-info bg-body-tertiary">

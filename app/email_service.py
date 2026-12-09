@@ -20,7 +20,8 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from app import db
 from app.models import (
     AdminNotification, EmailLog, EmailSenderAccount, EmailSettings,
-    EmailTemplate, EmailVerification, ErrorReport, SecurityLog, User
+    EmailTemplate, EmailVerification, ErrorReport, GuestAccount,
+    PortalNotification, SecurityLog, Student, User
 )
 
 DISPOSABLE_EMAIL_DOMAINS = {
@@ -37,6 +38,9 @@ NOTIFICATION_CATEGORY_TEMPLATES = {
     'admin_notification_alert',
     'admin_daily_digest',
     'error_resolved_notice',
+    'portal_comment_reply',
+    'portal_feedback_reply',
+    'portal_staff_message',
 }
 
 DEFAULT_EMAIL_TEMPLATES = [
@@ -76,18 +80,20 @@ DEFAULT_EMAIL_TEMPLATES = [
         'body_en': (
             'Hello {name},\n\n'
             'Thank you for verifying your email ({email}) on {site_name}!\n\n'
-            'Your personal 8-character Guest Code is: {code}\n\n'
-            'Save this code! Next time you post a lecture comment, send feedback, or take a public exam/quiz, '
-            'enter "{code}" instead of re-entering your personal details.'
+            'Your personal 8-character Guest Code is: {code}\n'
+            'Your 6-digit Personal Portal OTP is: {portal_code}\n\n'
+            'Save both! Use your 8-character code on Comments, Feedback, and Public Exams, '
+            'and use your email or username + 6-digit Portal OTP to open your personal portal.'
         ),
         'body_ku': (
             'سڵاو {name}،\n\n'
             'سوپاس بۆ دڵنیاکردنەوەی ئیمەیڵەکەت ({email}) لە {site_name}!\n\n'
-            'کۆدە ٨ پیتییە تایبەتەکەت بریتییە لە: {code}\n\n'
-            'ئەم کۆدە بپارێزە! جاری داهاتوو بۆ لێدوان، فیدباک، یان تاقیکردنەوەی گشتی، '
-            'تەنها کۆدی "{code}" بنووسە بێ ئەوەی پێویست بکات زانیارییەکانت بنووسیتەوە.'
+            'کۆدە ٨ پیتییە تایبەتەکەت بریتییە لە: {code}\n'
+            'کۆدی ٦ ژمارەیی پۆرتاڵی کەسیت (OTP): {portal_code}\n\n'
+            'هەردووکیان بپارێزە! کۆدی ٨ پیتی بۆ لێدوان، فیدباک و تاقیکردنەوەی گشتی بەکاربهێنە، '
+            'وە ئیمەیڵ یان ناوی بەکارهێنەر + کۆدی ٦ ژمارەیی پۆرتاڵ بۆ کردنەوەی پۆرتاڵە کەسییەکەت.'
         ),
-        'placeholders_hint': '{name}, {code}, {email}, {site_name}',
+        'placeholders_hint': '{name}, {code}, {portal_code}, {email}, {site_name}',
         'is_enabled': True,
     },
     {
@@ -380,6 +386,129 @@ DEFAULT_EMAIL_TEMPLATES = [
             'ناوەندی گەڕاندنەوە: {restore_url}'
         ),
         'placeholders_hint': '{backup_time}, {filename}, {size_kb}, {recipient_email}, {interval_hours}, {restore_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'portal_otp_reminder',
+        'name_en': 'Portal Access — 6-Digit OTP Reminder',
+        'name_ku': 'بیرخەرەوەی کۆدی ٦ ژمارەیی پۆرتاڵ',
+        'description_en': 'Sent when a real Guest or Student enters their valid email/username with a wrong 6-digit OTP on /portal/access.',
+        'description_ku': 'دەنێردرێت کاتێک میوان یان قوتابییەکی ڕاستەقینە ئیمەیڵ یان ناوەکەی دەنووسێت بەڵام کۆدە ٦ ژمارەییەکە هەڵە بێت.',
+        'subject_en': '{site_name} — Your 6-Digit Personal Portal Code',
+        'subject_ku': '{site_name} — کۆدە ٦ ژمارەییەکەی پۆرتاڵە کەسییەکەت',
+        'body_en': (
+            'Hello {name},\n\n'
+            'Someone entered your email or username on the {site_name} Personal Portal sign-in page with an incorrect 6-digit code.\n\n'
+            'Your current 6-digit Personal Portal OTP is: {portal_code}\n\n'
+            'Sign in here: {portal_url}\n\n'
+            'If this was not you, you may ignore this message.'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'کەسێک ئیمەیڵ یان ناوی تۆی لە پەڕەی چوونەژوورەوەی پۆرتاڵی کەسی {site_name} نووسی بە کۆدێکی ٦ ژمارەیی هەڵە.\n\n'
+            'کۆدە ٦ ژمارەییەکەی پۆرتاڵی کەسی تۆ بریتییە لە: {portal_code}\n\n'
+            'لێرەوە بچۆ ژوورەوە: {portal_url}\n\n'
+            'ئەگەر تۆ نەبوویت، دەتوانیت ئەم ئیمەیڵە پشتگوێ بخەیت.'
+        ),
+        'placeholders_hint': '{name}, {portal_code}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'portal_otp_hijack_warning',
+        'name_en': 'Portal Security Alert — 6-Digit OTP Rotated',
+        'name_ku': 'ئاگادارکردنەوەی ئاسایشی پۆرتاڵ — گۆڕینی کۆدی ٦ ژمارەیی',
+        'description_en': 'Security alert sent immediately when an unrecognized email/username submits a real account 6-digit OTP; notifies owner that their OTP was auto-rotated.',
+        'description_ku': 'ئاگاداری ئاسایش دەنێردرێت کاتێک ناو یان ئیمەیڵێکی نەناسراو کۆدی ٦ ژمارەیی تۆ بەکاردەهێنێت؛ خۆکار کۆدەکە دەگۆڕدرێت.',
+        'subject_en': '{site_name} Security Alert — Your 6-Digit Portal Code Was Reset',
+        'subject_ku': 'ئاگاداری ئاسایشی {site_name} — کۆدە ٦ ژمارەییەکەت خۆکارانە گۆڕدرا',
+        'body_en': (
+            'Hello {name},\n\n'
+            'SECURITY NOTICE: Someone submitted your 6-digit Portal OTP alongside an unrecognized email or username on {site_name}.\n\n'
+            'To protect your account, we rejected the attempt and IMMEDIATELY generated a new 6-digit Portal OTP for you.\n\n'
+            'Your NEW 6-digit Personal Portal OTP is: {new_portal_code}\n\n'
+            'Portal sign-in page: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'ئاگاداری ئاسایش: کەسێک کۆدە ٦ ژمارەییەکەی پۆرتاڵی تۆی لەگەڵ ئیمەیڵ یان ناوێکی نەناسراو لە {site_name} بەکارهێنا.\n\n'
+            'بۆ پاراستنی هەژمارەکەت، داواکارییەکە ڕەتکرایەوە و خۆکارانە کۆدێکی نوێی ٦ ژمارەیی بۆ تۆ دروست کرا.\n\n'
+            'کۆدە نوێیەکەت بریتییە لە: {new_portal_code}\n\n'
+            'پەڕەی پۆرتاڵ: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {new_portal_code}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'portal_comment_reply',
+        'name_en': 'Portal Notification — Teacher/Admin Replied to Your Comment',
+        'name_ku': 'ئاگادارکردنەوەی پۆرتاڵ — وەڵامی لێدوانەکەت',
+        'description_en': 'Sent to a Guest or Student when a Teacher or Admin replies to their lecture comment.',
+        'description_ku': 'دەنێردرێت بۆ میوان یان قوتابی کاتێک مامۆستا یان ئەدمین وەڵامی لێدوانەکەیان دەداتەوە.',
+        'subject_en': '{site_name} — {replier} replied to your comment on {lesson}',
+        'subject_ku': '{site_name} — {replier} وەڵامی لێدوانەکەتی دایەوە لە وانەی {lesson}',
+        'body_en': (
+            'Hello {name},\n\n'
+            '{replier} replied to your comment on {subject} — {lesson}:\n\n'
+            '"{reply_text}"\n\n'
+            'View your account & comments: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            '{replier} وەڵامی لێدوانەکەتی دایەوە لە بابەتی {subject} — {lesson}:\n\n'
+            '"{reply_text}"\n\n'
+            'بینینی هەژمار و لێدوانەکانت: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {replier}, {subject}, {lesson}, {reply_text}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'portal_feedback_reply',
+        'name_en': 'Portal Notification — Admin Replied to Your Feedback',
+        'name_ku': 'ئاگادارکردنەوەی پۆرتاڵ — وەڵامی ئەدمین بۆ فیدباکەکەت',
+        'description_en': 'Sent to a Guest or Student when an Admin replies to their feedback.',
+        'description_ku': 'دەنێردرێت بۆ میوان یان قوتابی کاتێک ئەدمین وەڵامی فیدباکەکەیان دەداتەوە.',
+        'subject_en': '{site_name} — Reply to Your Feedback',
+        'subject_ku': '{site_name} — وەڵام بۆ فیدباکەکەت',
+        'body_en': (
+            'Hello {name},\n\n'
+            'Administrator {admin_name} replied to your feedback:\n\n'
+            'Your feedback: "{feedback_text}"\n'
+            'Admin reply: "{reply_text}"\n\n'
+            'Open your personal dashboard: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'ئەدمین {admin_name} وەڵامی فیدباکەکەتی دایەوە:\n\n'
+            'فیدباکەکەت: "{feedback_text}"\n'
+            'وەڵامی ئەدمین: "{reply_text}"\n\n'
+            'کردنەوەی داشبۆردی کەسیت: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {admin_name}, {feedback_text}, {reply_text}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'portal_staff_message',
+        'name_en': 'Portal Notification — Direct Message from Staff',
+        'name_ku': 'ئاگادارکردنەوەی پۆرتاڵ — نامەی ڕاستەوخۆ لە ستافەوە',
+        'description_en': 'Sent when an Admin or Teacher sends a direct message to a Guest or Student portal inbox.',
+        'description_ku': 'دەنێردرێت کاتێک ئەدمین یان مامۆستا نامەیەکی ڕاستەوخۆ دەنێرێت بۆ میوان یان قوتابی.',
+        'subject_en': '{site_name} — Message from {sender_name}: {title}',
+        'subject_ku': '{site_name} — نامە لە {sender_name}: {title}',
+        'body_en': (
+            'Hello {name},\n\n'
+            'You received a message from {sender_name} ({sender_role}):\n'
+            'Subject: {title}\n\n'
+            '{message}\n\n'
+            'View your inbox: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'نامەیەکت پێگەیشت لە {sender_name} ({sender_role}):\n'
+            'سەردێڕ: {title}\n\n'
+            '{message}\n\n'
+            'بینینی نامەکان لە هەژمارەکەت: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {sender_name}, {sender_role}, {title}, {message}, {portal_url}, {site_name}',
         'is_enabled': True,
     },
 ]
@@ -1423,3 +1552,67 @@ def record_server_error(exc, status_code=500):
             )
 
     return report
+
+
+def dispatch_portal_notification(
+    recipient_type,
+    account_obj,
+    notification_type,
+    title,
+    message,
+    sender_user_id=None,
+    related_url=None,
+    email_template_key=None,
+    email_context=None,
+    commit=True,
+):
+    """
+    Create a personal PortalNotification for a GuestAccount or Student and optionally
+    deliver an email copy unless the recipient muted non-essential notifications.
+    """
+    if not account_obj:
+        return None
+
+    notif = PortalNotification(
+        recipient_type=recipient_type,
+        guest_account_id=account_obj.id if recipient_type == 'guest' else None,
+        student_record_id=account_obj.id if recipient_type == 'student' else None,
+        notification_type=notification_type,
+        title=(title or 'Notification')[:200],
+        message=message or '',
+        sender_user_id=sender_user_id,
+        related_url=related_url[:300] if related_url else None,
+    )
+    db.session.add(notif)
+    if commit:
+        db.session.commit()
+
+    if (
+        email_template_key
+        and getattr(account_obj, 'email', None)
+        and bool(getattr(account_obj, 'email_notifications_enabled', True))
+    ):
+        ok_addr, clean_addr, _err = validate_real_email(account_obj.email, check_mx=False)
+        if ok_addr:
+            ctx = dict(email_context or {})
+            try:
+                portal_url = url_for('portal.portal_access', _external=True) if has_request_context() else '/portal/access'
+            except Exception:
+                portal_url = '/portal/access'
+            ctx.setdefault('portal_url', portal_url)
+            ctx.setdefault(
+                'name',
+                account_obj.display_name(getattr(account_obj, 'preferred_lang', 'en') or 'en')
+                if recipient_type == 'student' else account_obj.display_name()
+            )
+            unsub = make_unsubscribe_token(recipient_type, account_obj.id)
+            send_templated_email(
+                email_template_key,
+                clean_addr,
+                context=ctx,
+                lang=getattr(account_obj, 'preferred_lang', 'en') or 'en',
+                category='notification',
+                unsubscribe_token=unsub,
+            )
+
+    return notif

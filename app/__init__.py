@@ -39,13 +39,22 @@ def select_locale():
     else:
         current_app.logger.debug("select_locale() no request context, skipping session checks")
 
-    # 2. DB SECOND — Teacher/Admin preferred_lang (fallback only)
+    # 2. DB SECOND — Teacher/Admin or active Guest/Student preferred_lang (fallback only)
     try:
         if current_user and current_user.is_authenticated and hasattr(current_user, 'preferred_lang'):
             db_lang = current_user.preferred_lang
             if db_lang and db_lang in VALID_LOCALES:
                 current_app.logger.debug(f"select_locale() returning from user DB: {db_lang}")
                 return db_lang
+    except Exception:
+        pass
+
+    try:
+        if has_request_context():
+            from app.routes.portal import get_active_portal_account
+            _p_type, p_acc = get_active_portal_account()
+            if p_acc and getattr(p_acc, 'preferred_lang', None) in VALID_LOCALES:
+                return p_acc.preferred_lang
     except Exception:
         pass
 
@@ -81,14 +90,41 @@ def create_app(config_class=Config):
     @app.context_processor
     def inject_locale():
         req_verif = True
+        portal_ctx = None
         try:
-            from app.models import EmailSettings
+            from app.models import EmailSettings, PortalNotification
             es = EmailSettings.query.order_by(EmailSettings.id.asc()).first()
             if es is not None:
                 req_verif = bool(es.require_email_verification)
+            from flask_login import current_user as _cu
+            if not _cu.is_authenticated:
+                from app.routes.portal import get_active_portal_account
+                p_type, p_acc = get_active_portal_account()
+                if p_acc:
+                    cur_lang = babel_get_locale().language
+                    p_name = p_acc.display_name(cur_lang) if p_type == 'student' else p_acc.display_name()
+                    if p_type == 'guest':
+                        unread_cnt = PortalNotification.query.filter_by(
+                            recipient_type='guest', guest_account_id=p_acc.id, is_read=False
+                        ).count()
+                    else:
+                        unread_cnt = PortalNotification.query.filter_by(
+                            recipient_type='student', student_record_id=p_acc.id, is_read=False
+                        ).count()
+                    portal_ctx = {
+                        'type': p_type,
+                        'id': p_acc.id,
+                        'name': p_name,
+                        'email': p_acc.email,
+                        'unread_count': unread_cnt,
+                    }
         except Exception:
             pass
-        return dict(get_locale=babel_get_locale, email_verification_required=req_verif)
+        return dict(
+            get_locale=babel_get_locale,
+            email_verification_required=req_verif,
+            current_portal_account=portal_ctx,
+        )
 
     # --- INITIALIZE EXTENSIONS ---
     db.init_app(app)

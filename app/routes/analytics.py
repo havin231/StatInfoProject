@@ -21,7 +21,8 @@ from app.models import (
     PrivateExam, PrivateQuestion, PrivateExamQuestion,
     GuestAccount, CommentGuest, ExamGuest, FaqItem,
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
-    EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog
+    EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
+    PortalAccessToken, PortalNotification, UserFeedback
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
@@ -757,6 +758,38 @@ def build_full_backup_zip_bytes():
              for sl in SecurityLog.query.order_by(SecurityLog.id.asc()).all()]
         )
 
+        # 30. UserFeedback (Persisted feedback & admin replies v0.9.5)
+        write_csv(
+            '30_user_feedback.csv',
+            ['ID', 'Guest_Account_ID', 'Student_Record_ID', 'User_ID', 'Author_Name',
+             'Author_Email', 'Source_Page', 'Feedback_Text', 'Admin_Reply',
+             'Replied_By_ID', 'Replied_At', 'Created_At'],
+            [[fb.id, fb.guest_account_id if fb.guest_account_id else '',
+              fb.student_record_id if fb.student_record_id else '',
+              fb.user_id if fb.user_id else '', fb.author_name, fb.author_email or '',
+              fb.source_page or '', fb.feedback_text, fb.admin_reply or '',
+              fb.replied_by_id if fb.replied_by_id else '',
+              fb.replied_at.isoformat(sep=' ') if fb.replied_at else '',
+              fb.created_at.isoformat(sep=' ') if fb.created_at else '']
+             for fb in UserFeedback.query.order_by(UserFeedback.id.asc()).all()]
+        )
+
+        # 31. PortalNotification (Personal Guest/Student inbox v0.9.5)
+        write_csv(
+            '31_portal_notifications.csv',
+            ['ID', 'Recipient_Type', 'Guest_Account_ID', 'Student_Record_ID',
+             'Notification_Type', 'Title', 'Message', 'Sender_User_ID',
+             'Related_URL', 'Is_Read', 'Created_At'],
+            [[pn.id, pn.recipient_type,
+              pn.guest_account_id if pn.guest_account_id else '',
+              pn.student_record_id if pn.student_record_id else '',
+              pn.notification_type, pn.title, pn.message,
+              pn.sender_user_id if pn.sender_user_id else '',
+              pn.related_url or '', bool(pn.is_read),
+              pn.created_at.isoformat(sep=' ') if pn.created_at else '']
+             for pn in PortalNotification.query.order_by(PortalNotification.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.now().strftime("%Y_%m_%d_%H%M")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -903,6 +936,9 @@ def export_full_backup():
 
 def _wipe_all_non_user_tables():
     """Delete all domain tables in strict InnoDB bottom-up foreign-key order."""
+    db.session.query(PortalAccessToken).delete()
+    db.session.query(PortalNotification).delete()
+    db.session.query(UserFeedback).delete()
     db.session.query(EmailVerification).delete()
     db.session.query(PasswordResetToken).delete()
     db.session.query(EmailLog).delete()
@@ -1524,8 +1560,39 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('30_user_feedback.csv'):
+                    db.session.add(UserFeedback(
+                        id=int(row['ID']),
+                        guest_account_id=int(row['Guest_Account_ID']) if row.get('Guest_Account_ID') else None,
+                        student_record_id=int(row['Student_Record_ID']) if row.get('Student_Record_ID') else None,
+                        user_id=int(row['User_ID']) if row.get('User_ID') else None,
+                        author_name=row['Author_Name'],
+                        author_email=row.get('Author_Email') or None,
+                        source_page=row.get('Source_Page') or None,
+                        feedback_text=clean_newlines(row['Feedback_Text']),
+                        admin_reply=clean_newlines(row.get('Admin_Reply', '')) or None,
+                        replied_by_id=int(row['Replied_By_ID']) if row.get('Replied_By_ID') else None,
+                        replied_at=_parse_dt(row.get('Replied_At', '')),
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
+                for row in stream_csv('31_portal_notifications.csv'):
+                    db.session.add(PortalNotification(
+                        id=int(row['ID']),
+                        recipient_type=row['Recipient_Type'],
+                        guest_account_id=int(row['Guest_Account_ID']) if row.get('Guest_Account_ID') else None,
+                        student_record_id=int(row['Student_Record_ID']) if row.get('Student_Record_ID') else None,
+                        notification_type=row['Notification_Type'],
+                        title=row['Title'],
+                        message=clean_newlines(row.get('Message', '')),
+                        sender_user_id=int(row['Sender_User_ID']) if row.get('Sender_User_ID') else None,
+                        related_url=row.get('Related_URL') or None,
+                        is_read=(row.get('Is_Read') == 'True'),
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.commit()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 29-CSV backup archive.')
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 31-CSV backup archive.')
                 flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
                 return redirect(url_for('teacher.teacher_dashboard'))
 

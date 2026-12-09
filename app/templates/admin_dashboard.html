@@ -57,11 +57,14 @@
                     {% set is_err = (notif.notification_type == 'error_report') %}
                     {% set is_creq = (notif.notification_type == 'account_change_request') %}
                     {% set is_pmsg = (notif.notification_type == 'portal_message') %}
-                    <div class="p-2 rounded border {% if is_err %}border-danger border-2 bg-danger-subtle{% elif is_creq %}border-warning border-2 bg-warning-subtle{% elif is_tmsg or is_pmsg %}border-primary border-2 bg-primary-subtle{% elif is_treq %}border-warning bg-warning-subtle{% elif is_ufb %}border-info border-2 bg-info-subtle{% else %}bg-body-tertiary{% endif %}">
+                    {% set is_rule = (notif.notification_type == 'automation_rule') %}
+                    <div class="p-2 rounded border {% if is_err %}border-danger border-2 bg-danger-subtle{% elif is_rule %}border-success border-2 bg-success-subtle{% elif is_creq %}border-warning border-2 bg-warning-subtle{% elif is_tmsg or is_pmsg %}border-primary border-2 bg-primary-subtle{% elif is_treq %}border-warning bg-warning-subtle{% elif is_ufb %}border-info border-2 bg-info-subtle{% else %}bg-body-tertiary{% endif %}">
                         <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
-                            <span class="badge {% if is_err %}bg-danger{% elif is_creq %}bg-warning text-dark{% elif is_tmsg or is_pmsg %}bg-primary{% elif is_treq %}bg-warning text-dark{% elif is_ufb %}bg-info text-dark{% elif notif.notification_type == 'comment_added' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-success-subtle text-success-emphasis border border-success-subtle{% endif %} text-uppercase" style="font-size: 0.65rem;">
+                            <span class="badge {% if is_err %}bg-danger{% elif is_rule %}bg-success{% elif is_creq %}bg-warning text-dark{% elif is_tmsg or is_pmsg %}bg-primary{% elif is_treq %}bg-warning text-dark{% elif is_ufb %}bg-info text-dark{% elif notif.notification_type == 'comment_added' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-success-subtle text-success-emphasis border border-success-subtle{% endif %} text-uppercase" style="font-size: 0.65rem;">
                                 {% if is_err %}
                                     <i class="fas fa-bug me-1"></i>{{ _('Error 500') }}
+                                {% elif is_rule %}
+                                    <i class="fas fa-bolt me-1"></i>{{ _('Automation Rule') }}
                                 {% elif is_creq %}
                                     <i class="fas fa-user-edit me-1"></i>{{ _('Change Request') }}
                                 {% elif is_pmsg %}

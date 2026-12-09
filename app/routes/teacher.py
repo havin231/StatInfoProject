@@ -1031,6 +1031,20 @@ def manage_students():
                 category='essential',
             )
             flash(_('Student "%(name)s" created with code %(code)s.', name=new_student.name_en, code=code), 'success')
+            from app.automation_engine import emit_event
+            emit_event('student_created', {
+                'name_en': new_student.name_en,
+                'name_ku': new_student.name_ku,
+                'actor_type': 'student',
+                'actor_id': new_student.id,
+                'actor_name': new_student.name_en,
+                'email': clean_email,
+                'actor_email': clean_email,
+                'department_en': new_student.department_en,
+                'department_ku': new_student.department_ku,
+                'student_code': code,
+                'creator_name': current_user.username,
+            })
             return redirect(url_for('teacher.manage_students'))
         except Exception as e:
             db.session.rollback()

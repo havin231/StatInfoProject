@@ -543,7 +543,8 @@ def test_full_system_backup_wipe_and_restore_zero_loss(client, db, admin_user, t
         assert '29_security_logs.csv' in names
         assert '30_user_feedback.csv' in names
         assert '31_portal_notifications.csv' in names
-        assert len(names) == 31
+        assert '32_automation_rules.csv' in names
+        assert len(names) == 32
 
     # 2. Wipe clean & re-initialize temp admin to reach restore endpoint
     wipe_resp = client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

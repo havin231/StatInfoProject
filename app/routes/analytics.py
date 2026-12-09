@@ -22,7 +22,7 @@ from app.models import (
     GuestAccount, CommentGuest, ExamGuest, FaqItem,
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
-    PortalAccessToken, PortalNotification, UserFeedback
+    PortalAccessToken, PortalNotification, UserFeedback, AutomationRule
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
@@ -790,6 +790,26 @@ def build_full_backup_zip_bytes():
              for pn in PortalNotification.query.order_by(PortalNotification.id.asc()).all()]
         )
 
+        # 32. AutomationRule (Modular IF-THEN Engine v0.9.6)
+        write_csv(
+            '32_automation_rules.csv',
+            ['ID', 'Name', 'Description', 'Trigger_Event', 'Match_Mode', 'Conditions_JSON',
+             'Action_Channels', 'Recipient_Target', 'Custom_Recipients', 'Subject_EN', 'Subject_KU',
+             'Body_EN', 'Body_KU', 'Is_Critical', 'Cooldown_Minutes', 'Is_Enabled',
+             'Is_Preset', 'Preset_Key', 'Trigger_Count', 'Last_Triggered_At',
+             'Created_By_ID', 'Created_At'],
+            [[ar.id, ar.name, ar.description or '', ar.trigger_event, ar.match_mode,
+              ar.conditions_json, ar.action_channels, ar.recipient_target,
+              ar.custom_recipients or '', ar.subject_en, ar.subject_ku or '',
+              ar.body_en, ar.body_ku or '', bool(ar.is_critical), ar.cooldown_minutes,
+              bool(ar.is_enabled), bool(ar.is_preset), ar.preset_key or '',
+              ar.trigger_count or 0,
+              ar.last_triggered_at.isoformat(sep=' ') if ar.last_triggered_at else '',
+              ar.created_by_id if ar.created_by_id else '',
+              ar.created_at.isoformat(sep=' ') if ar.created_at else '']
+             for ar in AutomationRule.query.order_by(AutomationRule.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.now().strftime("%Y_%m_%d_%H%M")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -936,6 +956,7 @@ def export_full_backup():
 
 def _wipe_all_non_user_tables():
     """Delete all domain tables in strict InnoDB bottom-up foreign-key order."""
+    db.session.query(AutomationRule).delete()
     db.session.query(PortalAccessToken).delete()
     db.session.query(PortalNotification).delete()
     db.session.query(UserFeedback).delete()
@@ -1591,8 +1612,34 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('32_automation_rules.csv'):
+                    db.session.add(AutomationRule(
+                        id=int(row['ID']),
+                        name=row['Name'],
+                        description=clean_newlines(row.get('Description', '')) or None,
+                        trigger_event=row['Trigger_Event'],
+                        match_mode=row.get('Match_Mode') or 'all',
+                        conditions_json=row.get('Conditions_JSON') or '[]',
+                        action_channels=row.get('Action_Channels') or 'both',
+                        recipient_target=row.get('Recipient_Target') or 'all_admins',
+                        custom_recipients=row.get('Custom_Recipients') or None,
+                        subject_en=row['Subject_EN'],
+                        subject_ku=row.get('Subject_KU') or None,
+                        body_en=clean_newlines(row['Body_EN']),
+                        body_ku=clean_newlines(row.get('Body_KU', '')) or None,
+                        is_critical=(row.get('Is_Critical') == 'True'),
+                        cooldown_minutes=int(row['Cooldown_Minutes']) if row.get('Cooldown_Minutes') else 0,
+                        is_enabled=(row.get('Is_Enabled', 'True') == 'True'),
+                        is_preset=(row.get('Is_Preset') == 'True'),
+                        preset_key=row.get('Preset_Key') or None,
+                        trigger_count=int(row['Trigger_Count']) if row.get('Trigger_Count') else 0,
+                        last_triggered_at=_parse_dt(row.get('Last_Triggered_At', '')),
+                        created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.commit()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 31-CSV backup archive.')
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 32-CSV backup archive.')
                 flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
                 return redirect(url_for('teacher.teacher_dashboard'))
 

@@ -401,6 +401,17 @@ def portal_signup():
         clean_email,
         f"Registered GuestAccount {guest_code} via /portal/signup"
     )
+    from app.automation_engine import emit_event
+    emit_event('guest_registered', {
+        'name': new_guest.display_name(),
+        'actor_name': new_guest.display_name(),
+        'actor_type': 'guest',
+        'actor_id': new_guest.id,
+        'actor_email': clean_email,
+        'email': clean_email,
+        'guest_code': guest_code,
+        'source': 'portal_signup',
+    })
     flash(
         _('Account created! Your 8-char code is %(code)s and your 6-digit Portal OTP has been emailed to %(email)s.',
           code=guest_code, email=clean_email),
@@ -842,6 +853,20 @@ def send_portal_message():
             admin_notif,
             action_url=url_for('admin.admin_notifications_page', type=req_kind, _external=True),
         )
+        from app.automation_engine import emit_event
+        emit_event('portal_message_sent', {
+            'sender_name': sender_name,
+            'actor_name': sender_name,
+            'sender_type': acc_type,
+            'actor_type': acc_type,
+            'actor_id': acc_obj.id,
+            'actor_email': acc_obj.email,
+            'request_kind': req_kind,
+            'title': title,
+            'message': body,
+            'teacher_id': teacher_id,
+            'teacher_ids': target_teacher_ids,
+        })
         flash(_('Your message was delivered to both the selected Teacher and the Administrators.'), 'success')
     except Exception as e:
         db.session.rollback()
@@ -1039,4 +1064,15 @@ def admin_reply_feedback(feedback_id):
         )
 
     flash(_('Feedback reply sent successfully.'), 'success')
+    from app.automation_engine import emit_event
+    emit_event('feedback_replied', {
+        'author_name': fb.author_name,
+        'actor_name': fb.author_name,
+        'actor_type': recipient_type or '',
+        'actor_id': recipient_obj.id if recipient_obj else None,
+        'actor_email': fb.author_email,
+        'admin_name': current_user.username,
+        'feedback_text': fb.feedback_text,
+        'admin_reply': reply_text,
+    })
     return redirect(request.referrer or url_for('portal.admin_feedback'))

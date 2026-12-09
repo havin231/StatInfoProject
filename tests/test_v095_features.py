@@ -411,7 +411,8 @@ def test_admin_guests_inspectors_kurdish_and_31csv_backup_restore(app, client, d
         names = set(zf.namelist())
         assert '30_user_feedback.csv' in names
         assert '31_portal_notifications.csv' in names
-        assert len(names) == 31
+        assert '32_automation_rules.csv' in names
+        assert len(names) == 32
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     assert UserFeedback.query.count() == 0

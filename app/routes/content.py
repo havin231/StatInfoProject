@@ -667,6 +667,23 @@ def reply_page_comment(slug, page_id, comment_id):
                 )
 
             flash(_('Reply posted.'), 'success')
+            from app.automation_engine import emit_event
+            target_actor_type = 'guest' if guest_obj else ('student' if student_obj else '')
+            target_actor_id = guest_obj.id if guest_obj else (student_obj.id if student_obj else None)
+            emit_event('comment_replied', {
+                'replier_name': get_reply_display_name(reply, target_subject, 'en'),
+                'author_name': parent_comment.author_name,
+                'actor_name': parent_comment.author_name,
+                'actor_type': target_actor_type,
+                'actor_id': target_actor_id,
+                'actor_email': parent_comment.author_email,
+                'author_email': parent_comment.author_email,
+                'subject_id': target_subject.id,
+                'page_id': target_page.id,
+                'subject_name': target_subject.name,
+                'lesson_title': target_page.title,
+                'reply_text': reply.comment_text,
+            })
         except Exception as e:
             db.session.rollback()
             flash(_('Error posting reply: %(error)s', error=str(e)), 'danger')

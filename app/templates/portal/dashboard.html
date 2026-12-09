@@ -148,13 +148,15 @@
                 {% if my_notifications %}
                 <div class="d-flex flex-column gap-2" style="max-height: 360px; overflow-y: auto;">
                     {% for n in my_notifications %}
-                    <div class="p-3 rounded border {% if n.notification_type == 'feedback_reply' %}border-info bg-info-subtle{% elif n.notification_type == 'comment_reply' %}border-primary bg-primary-subtle{% else %}bg-body-tertiary{% endif %} {% if n.is_read %}opacity-75{% endif %}">
+                    <div class="p-3 rounded border {% if n.notification_type == 'feedback_reply' %}border-info bg-info-subtle{% elif n.notification_type == 'automation_rule' %}border-success bg-success-subtle{% elif n.notification_type == 'comment_reply' %}border-primary bg-primary-subtle{% else %}bg-body-tertiary{% endif %} {% if n.is_read %}opacity-75{% endif %}">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                             <div class="d-flex align-items-center flex-wrap gap-2">
                                 {% if n.notification_type == 'comment_reply' %}
                                 <span class="badge bg-primary"><i class="fas fa-reply me-1"></i>{{ _('Comment Reply') }}</span>
                                 {% elif n.notification_type == 'feedback_reply' %}
                                 <span class="badge bg-info text-dark"><i class="fas fa-comment-dots me-1"></i>{{ _('Admin Feedback Reply') }}</span>
+                                {% elif n.notification_type == 'automation_rule' %}
+                                <span class="badge bg-success"><i class="fas fa-bolt me-1"></i>{{ _('Automated Alert') }}</span>
                                 {% else %}
                                 <span class="badge bg-warning text-dark"><i class="fas fa-envelope me-1"></i>{{ _('Staff Message') }}</span>
                                 {% endif %}

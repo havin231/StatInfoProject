@@ -224,6 +224,16 @@ def teacher_apply():
             db.session.add(notif)
             db.session.commit()
             mirror_admin_notification_emails(notif, action_url=url_for('admin.admin_teacher_requests', _external=True))
+            from app.automation_engine import emit_event
+            emit_event('teacher_request_submitted', {
+                'name_en': name_en,
+                'name_ku': name_ku,
+                'actor_name': name_en,
+                'email': email,
+                'actor_email': email,
+                'gender': form.gender.data,
+                'reason': req.reason,
+            })
             flash(_('Your teacher application has been submitted! An administrator will review it soon.'), 'success')
             return redirect(url_for('auth.login'))
         except Exception as e:

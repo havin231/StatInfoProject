@@ -654,3 +654,20 @@ Whenever a change or new feature is added, append a new version block following 
   - Expanded schema to **34 SQLAlchemy Models** and `/admin/export/full_backup` / `_wipe_all_non_user_tables()` / `restore_system()` to **31 CSVs** (`30_user_feedback.csv`, `31_portal_notifications.csv`).
   - Translated all 130 new/updated Sorani Kurdish strings (0 untranslated/fuzzy remaining, compiled `messages.mo`) and added `tests/test_v095_features.py` (all 67 tests pass, 100% pass rate).
   - Created local `version_0.9.5` snapshot under `~/Documents/statinfopro/`.
+
+---
+
+## Version 0.9.6
+**Date:** 2026-12-10
+**Summary:** Modular "IF-This-Then-Notify/Email" Automation Rule Engine (`app/automation_engine.py`, `AutomationRule` model), Visual Admin Rule Builder & Dry-Run Simulator (`/admin/emails?tab=rules`), Safe Injection-Free Condition Evaluators, Critical Mute & Quota Guard Override, Cooldowns, Dual Email + Dashboard Notification Dispatch, 32-CSV Full Backup/Restore, and Full Sorani Kurdish Translations.
+
+### Changes & Improvements:
+- **Modular Automation Rule Engine (`app/automation_engine.py`, `app/models.py`)**:
+  - Added `AutomationRule` (`automation_rule` table, **35 SQLAlchemy Models total**) with structured condition JSON (`match_mode` `'all'`/`'any'`), safe injection-free comparison operators (`eq`, `neq`, `gte`, `lte`, `gt`, `lt`, `contains`, `not_contains`, `is_true`, `is_false`), delivery channel selection (`email`, `in_app`, `both`), recipient resolution (`actor`, `subject_teachers`, `all_admins`, `all_teachers`, `custom_email`), bilingual EN/KU subjects & bodies, `is_critical` (overrides mute & Quota Guard), `cooldown_minutes`, and live hit counters.
+  - Seeded 4 disabled-by-default starter presets (`preset_high_score_congrats`, `preset_low_score_teacher_alert`, `preset_urgent_feedback_alert`, `preset_new_student_admin_notice`) and wired `emit_event()` hooks across 10 triggers (`exam_submitted`, `comment_posted`, `comment_replied`, `feedback_submitted`, `feedback_replied`, `teacher_request_submitted`, `student_created`, `guest_registered`, `portal_message_sent`, `server_error_500`).
+- **Admin Visual Rule Builder, Dry-Run Simulator & Dashboard Badges (`app/routes/admin.py`, `app/templates/admin/emails.html`)**:
+  - Added 4th tab **`Automation Rules (IF-THEN)`** on `/admin/emails?tab=rules` with dynamic `+ Add Condition` controls, live placeholder hints, full CRUD + 1-click toggle (`/admin/emails/rules/*`), JSON Dry-Run Simulator (`POST /admin/emails/rules/<id>/simulate`) previewing condition match breakdown & EN/KU output with zero emails or side effects, and distinct `automation_rule` notification styling across Admin, Teacher, and Portal dashboards.
+- **32-CSV Backup/Restore, Kurdish Localization & Full Regression Verification**:
+  - Expanded `/admin/export/full_backup`, `_wipe_all_non_user_tables()`, and `restore_system()` (`app/routes/analytics.py`) to **32 CSVs** (`32_automation_rules.csv`, backwards compatible with v0.6–v0.9.5 archives).
+  - Translated all 67 new/updated Sorani Kurdish strings (0 untranslated/fuzzy remaining, compiled `messages.mo`) and added `tests/test_v096_features.py` (all 71 tests pass, 100% pass rate).
+  - Created local `version_0.9.6` snapshot under `~/Documents/statinfopro/`.

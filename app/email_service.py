@@ -1550,6 +1550,14 @@ def record_server_error(exc, status_code=500):
                 lang=adm.preferred_lang or 'en',
                 category='essential',
             )
+        from app.automation_engine import emit_event
+        emit_event('server_error_500', {
+            'ref_code': report.ref_code,
+            'error_type': err_type,
+            'request_path': req_path,
+            'request_method': req_method,
+            'hit_count': report.hit_count,
+        })
 
     return report
 

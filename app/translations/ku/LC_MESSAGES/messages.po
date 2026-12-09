@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 00:22+0300\n"
+"POT-Creation-Date: 2026-12-10 00:34+0300\n"
 "PO-Revision-Date: 2026-04-01 00:38+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ku\n"
@@ -58,20 +58,20 @@ msgstr "کۆدی دڵنیاکردنەوە هەڵەیە. تکایە ئیمەیڵ�
 msgid "System"
 msgstr "سیستەم"
 
-#: app/forms.py:15 app/routes/public.py:1111
+#: app/forms.py:15 app/routes/public.py:1205
 msgid "Birth date cannot be in the future."
 msgstr "بەرواری لەدایکبوون ناتوانێت لە داهاتوودا بێت."
 
-#: app/forms.py:18 app/routes/portal.py:354 app/routes/portal.py:675 app/routes/public.py:906 app/routes/public.py:1114
+#: app/forms.py:18 app/routes/portal.py:354 app/routes/portal.py:686 app/routes/public.py:964 app/routes/public.py:1208
 msgid "Please enter a valid birth date (age must be between 5 and 120)."
 msgstr "تکایە بەرواری لەدایکبوونی دروست بنووسە (تەمەن دەبێت لە نێوان ٥ بۆ ١٢٠ ساڵ بێت)."
 
-#: app/forms.py:28 app/forms.py:66 app/forms.py:80 app/templates/admin_dashboard.html:538
-#: app/templates/admin_dashboard.html:622
+#: app/forms.py:28 app/forms.py:66 app/forms.py:80 app/templates/admin_dashboard.html:541
+#: app/templates/admin_dashboard.html:625
 msgid "Email"
 msgstr "ئیمەیڵ"
 
-#: app/forms.py:29 app/forms.py:39 app/forms.py:67 app/forms.py:350 app/templates/admin_dashboard.html:625
+#: app/forms.py:29 app/forms.py:39 app/forms.py:67 app/forms.py:350 app/templates/admin_dashboard.html:628
 #: app/templates/login.html:43 app/templates/teacher_apply.html:75
 msgid "Password"
 msgstr "وشەی نهێنی"
@@ -107,13 +107,13 @@ msgid "Prefer not to say / Optional"
 msgstr "باشترە نەڵێم / ئارەزوومەندانە"
 
 #: app/forms.py:49 app/forms.py:55 app/templates/admin/stats.html:70 app/templates/admin/stats.html:240
-#: app/templates/exam.html:81 app/templates/portal/access.html:126 app/templates/portal/dashboard.html:395
+#: app/templates/exam.html:81 app/templates/portal/access.html:126 app/templates/portal/dashboard.html:397
 #: app/templates/teacher_profile.html:41
 msgid "Male"
 msgstr "نێر"
 
 #: app/forms.py:50 app/forms.py:56 app/templates/admin/stats.html:71 app/templates/admin/stats.html:240
-#: app/templates/exam.html:82 app/templates/portal/access.html:127 app/templates/portal/dashboard.html:396
+#: app/templates/exam.html:82 app/templates/portal/access.html:127 app/templates/portal/dashboard.html:398
 #: app/templates/teacher_profile.html:41
 msgid "Female"
 msgstr "مێ"
@@ -130,18 +130,18 @@ msgstr "ناوی مامۆستا"
 msgid "Teacher Name (Kurdish)"
 msgstr "ناوی مامۆستا (کوردی)"
 
-#: app/forms.py:68 app/forms.py:82 app/forms.py:108 app/templates/admin_dashboard.html:182
-#: app/templates/admin_dashboard.html:628 app/templates/teacher/dashboard.html:143
+#: app/forms.py:68 app/forms.py:82 app/forms.py:108 app/templates/admin_dashboard.html:185
+#: app/templates/admin_dashboard.html:631 app/templates/teacher/dashboard.html:143
 msgid "Gender (Optional)"
 msgstr "ڕەگەز (ئارەزوومەندانە)"
 
-#: app/forms.py:69 app/forms.py:83 app/forms.py:109 app/templates/admin_dashboard.html:186
-#: app/templates/admin_dashboard.html:632 app/templates/teacher/dashboard.html:147
+#: app/forms.py:69 app/forms.py:83 app/forms.py:109 app/templates/admin_dashboard.html:189
+#: app/templates/admin_dashboard.html:635 app/templates/teacher/dashboard.html:147
 msgid "Birth Date (Optional)"
 msgstr "بەرواری لەدایکبوون (ئارەزوومەندانە)"
 
-#: app/forms.py:70 app/forms.py:84 app/forms.py:110 app/forms.py:357 app/templates/admin_dashboard.html:190
-#: app/templates/admin_dashboard.html:636 app/templates/teacher/dashboard.html:151 app/templates/teacher_apply.html:85
+#: app/forms.py:70 app/forms.py:84 app/forms.py:110 app/forms.py:357 app/templates/admin_dashboard.html:193
+#: app/templates/admin_dashboard.html:639 app/templates/teacher/dashboard.html:151 app/templates/teacher_apply.html:85
 msgid "Bio (Optional)"
 msgstr "ژیاننامە (ئارەزوومەندانە)"
 
@@ -201,12 +201,12 @@ msgstr "ڕەگەزم لە پرۆفایل پیشان بدە"
 msgid "Update Account"
 msgstr "نوێکردنەوەی هەژمار"
 
-#: app/forms.py:105 app/templates/admin_dashboard.html:174 app/templates/admin_dashboard.html:616
+#: app/forms.py:105 app/templates/admin_dashboard.html:177 app/templates/admin_dashboard.html:619
 #: app/templates/teacher/dashboard.html:118
 msgid "Full Name"
 msgstr "ناوی تەواو"
 
-#: app/forms.py:106 app/forms.py:348 app/templates/admin_dashboard.html:178 app/templates/teacher/dashboard.html:122
+#: app/forms.py:106 app/forms.py:348 app/templates/admin_dashboard.html:181 app/templates/teacher/dashboard.html:122
 #: app/templates/teacher_apply.html:34
 msgid "Full Name (Kurdish)"
 msgstr "ناوی تەواو (کوردی)"
@@ -215,11 +215,11 @@ msgstr "ناوی تەواو (کوردی)"
 msgid "Receive Notification Emails"
 msgstr "وەرگرتنی ئیمەیڵی ئاگادارکردنەوەکان"
 
-#: app/forms.py:123 app/templates/admin_dashboard.html:256 app/templates/teacher/dashboard.html:194
+#: app/forms.py:123 app/templates/admin_dashboard.html:259 app/templates/teacher/dashboard.html:194
 msgid "New Password (Optional)"
 msgstr "تێپەڕەوشەی نوێ (ئارەزوومەندانە)"
 
-#: app/forms.py:125 app/forms.py:467 app/templates/admin_dashboard.html:260 app/templates/reset_password.html:26
+#: app/forms.py:125 app/forms.py:467 app/templates/admin_dashboard.html:263 app/templates/reset_password.html:26
 #: app/templates/teacher/dashboard.html:198
 msgid "Confirm New Password"
 msgstr "دووپاتکردنەوەی تێپەڕەوشەی نوێ"
@@ -228,23 +228,23 @@ msgstr "دووپاتکردنەوەی تێپەڕەوشەی نوێ"
 msgid "Passwords must match."
 msgstr "تێپەڕەوشەکان دەبێت هاوشێوە بن."
 
-#: app/forms.py:128 app/templates/admin_dashboard.html:264 app/templates/teacher/dashboard.html:203
+#: app/forms.py:128 app/templates/admin_dashboard.html:267 app/templates/teacher/dashboard.html:203
 msgid "Save Profile"
 msgstr "پاشەکەوتکردنی پرۆفایل"
 
-#: app/forms.py:134 app/templates/admin_dashboard.html:141
+#: app/forms.py:134 app/templates/admin_dashboard.html:144
 msgid "Send To"
 msgstr "ناردن بۆ"
 
-#: app/forms.py:135 app/templates/admin_dashboard.html:145
+#: app/forms.py:135 app/templates/admin_dashboard.html:148
 msgid "Message Subject"
 msgstr "ناونیشانی پەیام"
 
-#: app/forms.py:136 app/templates/admin/guests.html:69 app/templates/admin_dashboard.html:149
+#: app/forms.py:136 app/templates/admin/guests.html:69 app/templates/admin_dashboard.html:152
 msgid "Message"
 msgstr "پەیام"
 
-#: app/forms.py:137 app/templates/admin_dashboard.html:154
+#: app/forms.py:137 app/templates/admin_dashboard.html:157
 msgid "Send Message"
 msgstr "ناردنی پەیام"
 
@@ -292,19 +292,19 @@ msgstr "ڕیزبەندیی پیشاندان"
 msgid "Save FAQ"
 msgstr "پاشەکەوتکردنی پرسیاری باو"
 
-#: app/forms.py:172 app/routes/analytics.py:1847
+#: app/forms.py:172 app/routes/analytics.py:1894
 msgid "Please enter the question in English or Kurdish."
 msgstr "تکایە پرسیارەکە بە ئینگلیزی یان کوردی بنووسە."
 
-#: app/forms.py:175 app/routes/analytics.py:1850
+#: app/forms.py:175 app/routes/analytics.py:1897
 msgid "Please enter the answer in English or Kurdish."
 msgstr "تکایە وەڵامەکە بە ئینگلیزی یان کوردی بنووسە."
 
-#: app/forms.py:187 app/templates/admin_dashboard.html:350 app/templates/teacher/builder.html:274
+#: app/forms.py:187 app/templates/admin_dashboard.html:353 app/templates/teacher/builder.html:274
 msgid "Subject Name"
 msgstr "ناوی بابەت"
 
-#: app/forms.py:188 app/templates/admin_dashboard.html:354 app/templates/teacher/builder.html:278
+#: app/forms.py:188 app/templates/admin_dashboard.html:357 app/templates/teacher/builder.html:278
 msgid "Subject Name (Kurdish)"
 msgstr "ناوی بابەت (کوردی)"
 
@@ -312,11 +312,11 @@ msgstr "ناوی بابەت (کوردی)"
 msgid "Unique Slug (e.g. math-101)"
 msgstr "سلەگی بێهاوتا (بۆ نموونە math-101)"
 
-#: app/forms.py:190 app/forms.py:317 app/templates/admin/import_preview.html:95 app/templates/admin_dashboard.html:378
+#: app/forms.py:190 app/forms.py:317 app/templates/admin/import_preview.html:95 app/templates/admin_dashboard.html:381
 msgid "Description"
 msgstr "وەسف"
 
-#: app/forms.py:191 app/forms.py:287 app/forms.py:318 app/templates/admin_dashboard.html:383 app/templates/toolbase.html:66
+#: app/forms.py:191 app/forms.py:287 app/forms.py:318 app/templates/admin_dashboard.html:386 app/templates/toolbase.html:66
 #: app/templates/toolbase.html:214
 msgid "Description (Kurdish)"
 msgstr "وەسف (کوردی)"
@@ -349,10 +349,10 @@ msgstr "ناوەڕۆک (کوردی)"
 msgid "Publish Content"
 msgstr "بڵاوکردنەوەی ناوەڕۆک"
 
-#: app/forms.py:210 app/forms.py:366 app/templates/admin/comments.html:36 app/templates/admin/guests.html:77
-#: app/templates/admin/stats.html:176 app/templates/portal/dashboard.html:218 app/templates/portal/dashboard.html:354
-#: app/templates/portal/dashboard.html:469 app/templates/stats.html:72 app/templates/teacher/dashboard.html:238
-#: app/templates/teacher/stats.html:138 app/templates/teacher/students.html:232
+#: app/forms.py:210 app/forms.py:366 app/templates/admin/comments.html:36 app/templates/admin/emails.html:861
+#: app/templates/admin/guests.html:77 app/templates/admin/stats.html:176 app/templates/portal/dashboard.html:220
+#: app/templates/portal/dashboard.html:356 app/templates/portal/dashboard.html:471 app/templates/stats.html:72
+#: app/templates/teacher/dashboard.html:238 app/templates/teacher/stats.html:138 app/templates/teacher/students.html:232
 msgid "Subject"
 msgstr "بابەت"
 
@@ -493,7 +493,7 @@ msgid "Add Tool"
 msgstr "زیادکردنی ئامراز"
 
 #: app/forms.py:327 app/templates/base.html:298 app/templates/page.html:358 app/templates/portal/access.html:89
-#: app/templates/portal/dashboard.html:371
+#: app/templates/portal/dashboard.html:373
 msgid "Your Name"
 msgstr "ناوەکەت"
 
@@ -531,12 +531,12 @@ msgid "Full Name (English)"
 msgstr "ناوی تەواو (ئینگلیزی)"
 
 #: app/forms.py:355 app/forms.py:379 app/templates/admin/stats.html:67 app/templates/exam.html:78
-#: app/templates/portal/access.html:123 app/templates/portal/dashboard.html:392 app/templates/teacher/edit_student.html:34
+#: app/templates/portal/access.html:123 app/templates/portal/dashboard.html:394 app/templates/teacher/edit_student.html:34
 #: app/templates/teacher/students.html:51 app/templates/teacher_apply.html:64
 msgid "Gender"
 msgstr "ڕەگەز"
 
-#: app/forms.py:356 app/forms.py:378 app/templates/exam.html:74 app/templates/portal/dashboard.html:387
+#: app/forms.py:356 app/forms.py:378 app/templates/exam.html:74 app/templates/portal/dashboard.html:389
 #: app/templates/teacher/edit_student.html:30 app/templates/teacher/students.html:47 app/templates/teacher_apply.html:68
 msgid "Birth Date"
 msgstr "بەرواری لەدایکبوون"
@@ -625,11 +625,11 @@ msgstr "کلیلی API (Brevo / SendGrid — بەتاڵی بهێڵەرەوە ب�
 msgid "SMTP Host"
 msgstr "خانەخوێی SMTP (Host)"
 
-#: app/forms.py:408 app/forms.py:447 app/templates/admin/emails.html:338
+#: app/forms.py:408 app/forms.py:447 app/templates/admin/emails.html:345
 msgid "SMTP Port"
 msgstr "پۆرتی SMTP"
 
-#: app/forms.py:409 app/forms.py:448 app/templates/admin/emails.html:342
+#: app/forms.py:409 app/forms.py:448 app/templates/admin/emails.html:349
 msgid "SMTP Username"
 msgstr "ناوی بەکارهێنەری SMTP"
 
@@ -657,35 +657,36 @@ msgstr "داواکردنی کۆدی ٦ ژمارەیی دڵنیاکردنەوەی
 msgid "Quota Protection Pause Threshold"
 msgstr "ئاستی وەستاندنی ئاگادارکردنەوە بۆ پاراستنی پشک"
 
-#: app/forms.py:416 app/templates/admin/emails.html:182
+#: app/forms.py:416 app/templates/admin/emails.html:189
 msgid "Save Email Settings"
 msgstr "پاشەکەوتکردنی ڕێکخستنەکانی ئیمەیڵ"
 
-#: app/forms.py:421 app/templates/admin/emails.html:449
+#: app/forms.py:421 app/templates/admin/emails.html:456 app/templates/admin/emails.html:606
+#: app/templates/admin/emails.html:765
 msgid "Subject (English)"
 msgstr "ناونیشانی ئیمەیڵ (ئینگلیزی)"
 
-#: app/forms.py:422 app/templates/admin/emails.html:454
+#: app/forms.py:422 app/templates/admin/emails.html:461 app/templates/admin/emails.html:771
 msgid "Subject (Kurdish)"
 msgstr "ناونیشانی ئیمەیڵ (کوردی)"
 
-#: app/forms.py:423 app/templates/admin/emails.html:459
+#: app/forms.py:423 app/templates/admin/emails.html:466 app/templates/admin/emails.html:767
 msgid "Body (English)"
 msgstr "دەقی ئیمەیڵ (ئینگلیزی)"
 
-#: app/forms.py:424 app/templates/admin/emails.html:463
+#: app/forms.py:424 app/templates/admin/emails.html:470 app/templates/admin/emails.html:773
 msgid "Body (Kurdish)"
 msgstr "دەقی ئیمەیڵ (کوردی)"
 
-#: app/forms.py:425 app/templates/admin/emails.html:474
+#: app/forms.py:425 app/templates/admin/emails.html:481
 msgid "Enable This Automated Email"
 msgstr "چالاککردنی ئەم ئیمەیڵە خۆکارە"
 
-#: app/forms.py:426 app/templates/admin/emails.html:478
+#: app/forms.py:426 app/templates/admin/emails.html:485
 msgid "Save Template"
 msgstr "پاشەکەوتکردنی قاڵب"
 
-#: app/forms.py:431 app/templates/admin/emails.html:302
+#: app/forms.py:431 app/templates/admin/emails.html:309
 msgid "Account Label"
 msgstr "ناوی هەژمار"
 
@@ -717,7 +718,7 @@ msgstr "ئیمەیڵی نێرەر"
 msgid "API Key"
 msgstr "کلیلی API"
 
-#: app/forms.py:449 app/templates/admin/emails.html:346
+#: app/forms.py:449 app/templates/admin/emails.html:353
 msgid "SMTP Password"
 msgstr "وشەی نهێنی SMTP"
 
@@ -733,7 +734,8 @@ msgstr "بەکارهێنانی SSL/TLS"
 msgid "Daily Email Limit"
 msgstr "سنووری ڕۆژانەی ئیمەیڵ"
 
-#: app/forms.py:453 app/templates/admin/emails.html:283
+#: app/forms.py:453 app/templates/admin/emails.html:290 app/templates/admin/emails.html:647
+#: app/templates/admin/emails.html:781
 msgid "Active"
 msgstr "چالاک"
 
@@ -793,7 +795,7 @@ msgstr "هەموو هەژمارەکانی بەڕێوەبەر"
 msgid "Custom Email Address(es)"
 msgstr "ئیمەیڵی تایبەت"
 
-#: app/forms.py:496 app/templates/admin/restore_center.html:38
+#: app/forms.py:496 app/templates/admin/emails.html:578 app/templates/admin/restore_center.html:38
 msgid "Custom Recipient Emails (comma-separated)"
 msgstr "ئیمەیڵە تایبەتەکان (بە کۆما جیاکراونەتەوە)"
 
@@ -801,284 +803,323 @@ msgstr "ئیمەیڵە تایبەتەکان (بە کۆما جیاکراونەت�
 msgid "Save Backup Schedule"
 msgstr "پاشەکەوتکردنی خشتەی پاشەکەوت"
 
-#: app/routes/admin.py:75
+#: app/routes/admin.py:80
 msgid "Maintenance script documented successfully."
 msgstr "سکریپتی چاککردنەوە بە سەرکەوتوویی بەڵگەنامە کرا."
 
-#: app/routes/admin.py:78 app/routes/admin.py:98
+#: app/routes/admin.py:83 app/routes/admin.py:103
 #, python-format
 msgid "Error: %(error)s"
 msgstr "هەڵە: %(error)s"
 
-#: app/routes/admin.py:95
+#: app/routes/admin.py:100
 msgid "Documentation entry removed."
 msgstr "تۆماری بەڵگەنامە سڕدرایەوە."
 
-#: app/routes/admin.py:138
+#: app/routes/admin.py:143
 #, python-format
 msgid "Import Error: Missing required columns: %(fields)s"
 msgstr "هەڵەی هێنانەناوەوە: ستوونی پێویست کەمە: %(fields)s"
 
-#: app/routes/admin.py:164
+#: app/routes/admin.py:169
 #, python-format
 msgid "An error occurred while reading the file: %(error)s"
 msgstr "هەڵەیەک ڕوویدا لە کاتی خوێندنەوەی پەڕگەکە: %(error)s"
 
-#: app/routes/admin.py:167
+#: app/routes/admin.py:172
 msgid "File upload failed. Please ensure you selected a valid CSV or Excel file."
 msgstr "بارکردنی پەڕگەکە سەرکەوتوو نەبوو. تکایە دڵنیابە لە هەڵبژاردنی پەڕگەیەکی دروستی CSV یان Excel."
 
-#: app/routes/admin.py:236
+#: app/routes/admin.py:241
 msgid "All comments marked as read."
 msgstr "هەموو لێدوانەکان وەک خوێندراوە نیشانکران."
 
-#: app/routes/admin.py:294
+#: app/routes/admin.py:299
 #, python-format
 msgid "Deleted %(count)s notification(s)."
 msgstr "%(count)s ئاگادارکردنەوە سڕانەوە."
 
-#: app/routes/admin.py:297
+#: app/routes/admin.py:302
 #, python-format
 msgid "Error clearing notifications: %(error)s"
 msgstr "هەڵە لە سڕینەوەی ئاگادارکردنەوەکان: %(error)s"
 
-#: app/routes/admin.py:323
+#: app/routes/admin.py:328
 msgid "This application was already approved."
 msgstr "ئەم داواکارییە پێشتر پەسەند کراوە."
 
-#: app/routes/admin.py:327
+#: app/routes/admin.py:332
 #, python-format
 msgid "Error: A user with email \"%(email)s\" already exists."
 msgstr "هەڵە: بەکارهێنەرێک بە ئیمەیڵی \"%(email)s\" پێشتر بوونی هەیە."
 
-#: app/routes/admin.py:330
+#: app/routes/admin.py:335
 #, python-format
 msgid "Error: A user named \"%(username)s\" already exists."
 msgstr "هەڵە: بەکارهێنەرێک بە ناوی \"%(username)s\" پێشتر بوونی هەیە."
 
-#: app/routes/admin.py:363
+#: app/routes/admin.py:368
 #, python-format
 msgid "Teacher account approved and created for %(name)s."
 msgstr "ئەژماری مامۆستا پەسەند کرا و دروستکرا بۆ %(name)s."
 
-#: app/routes/admin.py:366
+#: app/routes/admin.py:371
 #, python-format
 msgid "Error approving request: %(error)s"
 msgstr "هەڵە لە پەسەندکردنی داواکاری: %(error)s"
 
-#: app/routes/admin.py:394
+#: app/routes/admin.py:399
 msgid "Application rejected."
 msgstr "داواکارییەکە ڕەتکرایەوە."
 
-#: app/routes/admin.py:397
+#: app/routes/admin.py:402
 #, python-format
 msgid "Error rejecting request: %(error)s"
 msgstr "هەڵە لە ڕەتکردنەوەی داواکاری: %(error)s"
 
-#: app/routes/admin.py:411
+#: app/routes/admin.py:416
 msgid "Application record deleted."
 msgstr "تۆماری داواکاری سڕایەوە."
 
-#: app/routes/admin.py:414
+#: app/routes/admin.py:419
 #, python-format
 msgid "Error deleting record: %(error)s"
 msgstr "هەڵە لە سڕینەوەی تۆمار: %(error)s"
 
-#: app/routes/admin.py:490
+#: app/routes/admin.py:499
 msgid "Email sender and delivery settings saved successfully."
 msgstr "ڕێکخستنەکانی نێرەر و ناردنی ئیمەیڵ بە سەرکەوتوویی پاشەکەوت کران."
 
-#: app/routes/admin.py:493
+#: app/routes/admin.py:502
 #, python-format
 msgid "Error saving email settings: %(error)s"
 msgstr "هەڵە لە پاشەکەوتکردنی ڕێکخستنەکانی ئیمەیڵدا: %(error)s"
 
-#: app/routes/admin.py:537
+#: app/routes/admin.py:546
 #, python-format
 msgid "Added sender \"%(label)s\" to failover pool."
 msgstr "نێرەری \"%(label)s\" زیادکرا بۆ کۆمەڵەی یەدەگ."
 
-#: app/routes/admin.py:540
+#: app/routes/admin.py:549
 #, python-format
 msgid "Error adding sender account: %(error)s"
 msgstr "هەڵە لە زیادکردنی هەژماری نێرەر: %(error)s"
 
-#: app/routes/admin.py:589
+#: app/routes/admin.py:598
 #, python-format
 msgid "Updated sender \"%(label)s\"."
 msgstr "نێرەری \"%(label)s\" نوێکرایەوە."
 
-#: app/routes/admin.py:592
+#: app/routes/admin.py:601
 #, python-format
 msgid "Error updating sender account: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی هەژماری نێرەر: %(error)s"
 
-#: app/routes/admin.py:622
+#: app/routes/admin.py:631
 #, python-format
 msgid "Sender \"%(label)s\" test dispatched to %(email)s."
 msgstr "تاقیکردنەوەی نێرەری \"%(label)s\" نێردرا بۆ %(email)s."
 
-#: app/routes/admin.py:624
+#: app/routes/admin.py:633
 #, python-format
 msgid "Sender \"%(label)s\" failed: %(error)s"
 msgstr "نێرەری \"%(label)s\" شکستی هێنا: %(error)s"
 
-#: app/routes/admin.py:637
+#: app/routes/admin.py:646
 msgid "You must keep at least one email sender account."
 msgstr "پێویستە لایەنی کەم یەک هەژماری نێرەری ئیمەیڵ بهێڵیتەوە."
 
-#: app/routes/admin.py:645
+#: app/routes/admin.py:654
 #, python-format
 msgid "Removed sender \"%(label)s\" from pool."
 msgstr "نێرەری \"%(label)s\" لە کۆمەڵە سڕایەوە."
 
-#: app/routes/admin.py:648
+#: app/routes/admin.py:657
 #, python-format
 msgid "Error removing sender: %(error)s"
 msgstr "هەڵە لە سڕینەوەی نێرەر: %(error)s"
 
-#: app/routes/admin.py:670
+#: app/routes/admin.py:679
 msgid "English subject and body are required for an email template."
 msgstr "ناونیشان و دەقی ئینگلیزی بۆ قاڵبی ئیمەیڵ داواکراون."
 
-#: app/routes/admin.py:680
+#: app/routes/admin.py:689
 msgid "Email template updated successfully."
 msgstr "قاڵبی ئیمەیڵ بە سەرکەوتوویی نوێکرایەوە."
 
-#: app/routes/admin.py:683
+#: app/routes/admin.py:692
 #, python-format
 msgid "Error updating template: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی قاڵبدا: %(error)s"
 
-#: app/routes/admin.py:708
+#: app/routes/admin.py:717
 #, python-format
 msgid "Test email dispatched to %(email)s (provider: %(provider)s)."
 msgstr "ئیمەیڵی تاقیکردنەوە نێردرا بۆ %(email)s (دابینکەر: %(provider)s)."
 
-#: app/routes/admin.py:710
+#: app/routes/admin.py:719
 #, python-format
 msgid "Test email failed: %(error)s"
 msgstr "ئیمەیڵی تاقیکردنەوە شکستی هێنا: %(error)s"
 
-#: app/routes/admin.py:725
+#: app/routes/admin.py:734
 #, python-format
 msgid "Cleared %(count)s email log entry(s)."
 msgstr "%(count)s تۆماری ئیمەیڵ پاککرایەوە."
 
-#: app/routes/admin.py:728
+#: app/routes/admin.py:737
 #, python-format
 msgid "Error clearing logs: %(error)s"
 msgstr "هەڵە لە پاککردنەوەی تۆمارەکاندا: %(error)s"
 
-#: app/routes/admin.py:796
+#: app/routes/admin.py:808 app/routes/admin.py:861
+msgid "Rule name, valid trigger, English subject, and English body are required."
+msgstr "ناوی یاسا، ڕووداو، ناونیشانی ئینگلیزی و دەقی ئینگلیزی پێویستن."
+
+#: app/routes/admin.py:836
+#, python-format
+msgid "Automation rule \"%(name)s\" created."
+msgstr "یاسای خۆکاری \"%(name)s\" دروست کرا."
+
+#: app/routes/admin.py:839
+#, python-format
+msgid "Error creating rule: %(error)s"
+msgstr "هەڵە لە دروستکردنی یاسادا: %(error)s"
+
+#: app/routes/admin.py:886
+#, python-format
+msgid "Updated rule \"%(name)s\"."
+msgstr "یاسای \"%(name)s\" نوێکرایەوە."
+
+#: app/routes/admin.py:889
+#, python-format
+msgid "Error updating rule: %(error)s"
+msgstr "هەڵە لە نوێکردنەوەی یاسادا: %(error)s"
+
+#: app/routes/admin.py:905
+#, python-format
+msgid "Rule \"%(name)s\" enabled."
+msgstr "یاسای \"%(name)s\" کارا کرا."
+
+#: app/routes/admin.py:906
+#, python-format
+msgid "Rule \"%(name)s\" paused."
+msgstr "یاسای \"%(name)s\" ڕاگیرا."
+
+#: app/routes/admin.py:923
+#, python-format
+msgid "Deleted rule \"%(name)s\"."
+msgstr "یاسای \"%(name)s\" سڕایەوە."
+
+#: app/routes/admin.py:1010
 #, python-format
 msgid "Error report %(code)s updated to %(status)s."
 msgstr "ڕاپۆرتی هەڵە %(code)s نوێکرایەوە بۆ %(status)s."
 
-#: app/routes/admin.py:799
+#: app/routes/admin.py:1013
 #, python-format
 msgid "Error updating error report: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی ڕاپۆرتی هەڵە: %(error)s"
 
-#: app/routes/admin.py:815
+#: app/routes/admin.py:1029
 msgid "Error report deleted."
 msgstr "ڕاپۆرتی هەڵە سڕایەوە."
 
-#: app/routes/admin.py:818
+#: app/routes/admin.py:1032
 #, python-format
 msgid "Error deleting report: %(error)s"
 msgstr "هەڵە لە سڕینەوەی ڕاپۆرت: %(error)s"
 
-#: app/routes/admin.py:857
+#: app/routes/admin.py:1071
 #, python-format
 msgid "Cleared %(count)s security log entry(s)."
 msgstr "%(count)s تۆماری ئاسایش سڕانەوە."
 
-#: app/routes/admin.py:860
+#: app/routes/admin.py:1074
 #, python-format
 msgid "Error clearing security logs: %(error)s"
 msgstr "هەڵە لە سڕینەوەی تۆمارەکانی ئاسایش: %(error)s"
 
-#: app/routes/analytics.py:991
+#: app/routes/analytics.py:1012
 msgid "No file provided."
 msgstr "هیچ پەڕگەیەک دابین نەکراوە."
 
-#: app/routes/analytics.py:1001
+#: app/routes/analytics.py:1022
 msgid "Invalid Backup Format. Missing core CSV files."
 msgstr "فۆرماتی پاڵپشتییەکە نادروستە. پەڕگەی بنەڕەتی CSV بوونی نییە."
 
-#: app/routes/analytics.py:1010
+#: app/routes/analytics.py:1031
 #, python-format
 msgid "Pre-Restore Wipe Failed: %(error)s"
 msgstr "سڕینەوەی پێش-گەڕاندنەوە سەرکەوتوو نەبوو: %(error)s"
 
-#: app/routes/analytics.py:1596
+#: app/routes/analytics.py:1643
 msgid "SYSTEM RESTORE COMPLETED. Database re-hydrated successfully."
 msgstr "گەڕاندنەوەی سیستەم تەواو بوو. داتابەیسەکە بە سەرکەوتوویی گەڕێندرایەوە."
 
-#: app/routes/analytics.py:1601
+#: app/routes/analytics.py:1648
 #, python-format
 msgid "CRITICAL RESTORE FAILURE: %(error)s"
 msgstr "شکستهێنانی مەترسیداری گەڕاندنەوە: %(error)s"
 
-#: app/routes/analytics.py:1637
+#: app/routes/analytics.py:1684
 msgid "Scheduled auto-backup settings saved."
 msgstr "ڕێکخستنەکانی پاشەکەوتی خۆکار پاشەکەوت کران."
 
-#: app/routes/analytics.py:1654
+#: app/routes/analytics.py:1701
 #, python-format
 msgid "Backup generated, rotated on disk, and dispatched: %(status)s"
 msgstr "پاشەکەوت دروستکرا، نوێکرایەوە لە دیسک و نێردرا: %(status)s"
 
-#: app/routes/analytics.py:1669
+#: app/routes/analytics.py:1716
 msgid "No auto-backup archive is currently saved on disk yet."
 msgstr "تا ئێستا هیچ فایلێکی پاشەکەوتی خۆکار لەسەر دیسک نییە."
 
-#: app/routes/analytics.py:1716
+#: app/routes/analytics.py:1763
 msgid "System wiped clean. Please create a new administrator account."
 msgstr "سیستەمەکە بە تەواوی سڕایەوە. تکایە ئەژمارێکی نوێی بەڕێوەبەر دروست بکە."
 
-#: app/routes/analytics.py:1721
+#: app/routes/analytics.py:1768
 #, python-format
 msgid "CRITICAL WIPE FAILURE: %(error)s"
 msgstr "شکستی کوشندە لە سڕینەوە: %(error)s"
 
-#: app/routes/analytics.py:1724
+#: app/routes/analytics.py:1771
 msgid "Invalid form submission."
 msgstr "ناردنی فۆرمەکە نادروستە."
 
-#: app/routes/analytics.py:1773
+#: app/routes/analytics.py:1820
 msgid "Content updated successfully."
 msgstr "ناوەڕۆک بە سەرکەوتوویی نوێکرایەوە."
 
-#: app/routes/analytics.py:1777
+#: app/routes/analytics.py:1824
 #, python-format
 msgid "Error saving content: %(error)s"
 msgstr "هەڵە لە پاشەکەوتکردنی ناوەڕۆکدا: %(error)s"
 
-#: app/routes/analytics.py:1817
+#: app/routes/analytics.py:1864
 msgid "FAQ added successfully."
 msgstr "پرسیاری باو بە سەرکەوتوویی زیادکرا."
 
-#: app/routes/analytics.py:1820
+#: app/routes/analytics.py:1867
 #, python-format
 msgid "Error adding FAQ: %(error)s"
 msgstr "هەڵە لە زیادکردنی پرسیاری باودا: %(error)s"
 
-#: app/routes/analytics.py:1860
+#: app/routes/analytics.py:1907
 msgid "FAQ updated successfully."
 msgstr "پرسیاری باو بە سەرکەوتوویی نوێکرایەوە."
 
-#: app/routes/analytics.py:1863
+#: app/routes/analytics.py:1910
 #, python-format
 msgid "Error updating FAQ: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی پرسیاری باودا: %(error)s"
 
-#: app/routes/analytics.py:1879
+#: app/routes/analytics.py:1926
 msgid "FAQ deleted."
 msgstr "پرسیاری باو سڕدرایەوە."
 
-#: app/routes/analytics.py:1882
+#: app/routes/analytics.py:1929
 #, python-format
 msgid "Error deleting FAQ: %(error)s"
 msgstr "هەڵە لە سڕینەوەی پرسیاری باودا: %(error)s"
@@ -1107,7 +1148,7 @@ msgstr "وشەی نهێنییەکەت نوێکرایەوە! تکایە بە وش
 msgid "Session ended."
 msgstr "دانیشتن کۆتایی هات."
 
-#: app/routes/auth.py:185 app/routes/public.py:1237
+#: app/routes/auth.py:185 app/routes/public.py:1353
 msgid "An account or pending application with this email already exists."
 msgstr "ئەژمارێک یان داواکارییەکی چاوەڕوانکراو بەم ئیمەیڵە پێشتر بوونی هەیە."
 
@@ -1115,26 +1156,26 @@ msgstr "ئەژمارێک یان داواکارییەکی چاوەڕوانکرا�
 msgid "An account or pending application with this English name already exists."
 msgstr "ئەژمارێک یان داواکارییەکی چاوەڕوانکراو بەم ناوە ئینگلیزییە پێشتر بوونی هەیە."
 
-#: app/routes/auth.py:227
+#: app/routes/auth.py:237
 msgid "Your teacher application has been submitted! An administrator will review it soon."
 msgstr "داواکاری مامۆستایەتییەکەت نێردرا! بەڕێوەبەر بە زوویی پێداچوونەوەی بۆ دەکات."
 
-#: app/routes/auth.py:231
+#: app/routes/auth.py:241
 #, python-format
 msgid "Error submitting application: %(error)s"
 msgstr "هەڵە لە ناردنی داواکاری: %(error)s"
 
-#: app/routes/content.py:90 app/routes/content.py:1215
+#: app/routes/content.py:90 app/routes/content.py:1232
 #, python-format
 msgid "Import Error: Missing columns: %(fields)s"
 msgstr "هەڵەی هاوردەکردن: ئەم ستوونانە بوونیان نییە: %(fields)s"
 
-#: app/routes/content.py:102 app/routes/content.py:1227
+#: app/routes/content.py:102 app/routes/content.py:1244
 #, python-format
 msgid "Processing Error: %(error)s"
 msgstr "هەڵەی پرۆسەکردن: %(error)s"
 
-#: app/routes/content.py:105 app/routes/content.py:1230
+#: app/routes/content.py:105 app/routes/content.py:1247
 msgid "Invalid request or file format."
 msgstr "داواکاری یان فۆرماتی پەڕگەکە نادروستە."
 
@@ -1228,73 +1269,73 @@ msgstr "هەڵە لە سڕینەوەی لێدواندا: %(error)s"
 msgid "Reply posted."
 msgstr "وەڵامەکە بڵاوکرایەوە."
 
-#: app/routes/content.py:672
+#: app/routes/content.py:689
 #, python-format
 msgid "Error posting reply: %(error)s"
 msgstr "هەڵە لە بڵاوکردنەوەی وەڵام: %(error)s"
 
-#: app/routes/content.py:674 app/routes/portal.py:1005
+#: app/routes/content.py:691 app/routes/portal.py:1030
 msgid "Reply text cannot be empty."
 msgstr "دەقی وەڵام ناتوانێت بەتاڵ بێت."
 
-#: app/routes/content.py:701
+#: app/routes/content.py:718
 msgid "Learning resource attached."
 msgstr "سەرچاوەی فێربوون هاوپێچ کرا."
 
-#: app/routes/content.py:703
+#: app/routes/content.py:720
 msgid "Attachment Error: Title and Link are required."
 msgstr "هەڵەی هاوپێچکردن: سەردێڕ و بەستەر داواکراون."
 
-#: app/routes/content.py:720
+#: app/routes/content.py:737
 msgid "Resource removed."
 msgstr "سەرچاوە سڕدرایەوە."
 
-#: app/routes/content.py:770
+#: app/routes/content.py:787
 msgid "Question Bank Spreadsheet"
 msgstr "خشتەی بانکی پرسیارەکان"
 
-#: app/routes/content.py:946
+#: app/routes/content.py:963
 msgid "Question updated."
 msgstr "پرسیارەکە نوێکرایەوە."
 
-#: app/routes/content.py:949
+#: app/routes/content.py:966
 msgid "Modify Question"
 msgstr "دەستکاریکردنی پرسیار"
 
-#: app/routes/content.py:965
+#: app/routes/content.py:982
 msgid "Question removed from bank."
 msgstr "پرسیارەکە لە بانک سڕدرایەوە."
 
-#: app/routes/content.py:968
+#: app/routes/content.py:985
 #, python-format
 msgid "Error during question deletion: %(error)s"
 msgstr "هەڵە لە کاتی سڕینەوەی پرسیارەکە: %(error)s"
 
-#: app/routes/content.py:1049
+#: app/routes/content.py:1066
 #, python-format
 msgid "Hidden exam \"%(title)s\" created with a new link."
 msgstr "تاقیکردنەوەی شاردراوەی \"%(title)s\" بە لینکێکی نوێوە دروستکرا."
 
-#: app/routes/content.py:1052
+#: app/routes/content.py:1069
 #, python-format
 msgid "Error creating hidden exam: %(error)s"
 msgstr "هەڵە لە دروستکردنی تاقیکردنەوەی شاردراوە: %(error)s"
 
-#: app/routes/content.py:1072
+#: app/routes/content.py:1089
 #, python-format
 msgid "Generated a new link for \"%(title)s\"."
 msgstr "لینکێکی نوێ دروستکرا بۆ \"%(title)s\"."
 
-#: app/routes/content.py:1075
+#: app/routes/content.py:1092
 #, python-format
 msgid "Error regenerating link: %(error)s"
 msgstr "هەڵە لە دووبارە دروستکردنەوەی لینک: %(error)s"
 
-#: app/routes/content.py:1094
+#: app/routes/content.py:1111
 msgid "Hidden exam link deleted."
 msgstr "لینکی تاقیکردنەوەی شاردراوە سڕایەوە."
 
-#: app/routes/content.py:1097
+#: app/routes/content.py:1114
 #, python-format
 msgid "Error deleting hidden exam: %(error)s"
 msgstr "هەڵە لە سڕینەوەی تاقیکردنەوەی شاردراوە: %(error)s"
@@ -1315,7 +1356,7 @@ msgstr "کۆدی ٦ ژمارەیی (OTP) هەڵەیە. کۆدە ٦ ژمارەی�
 msgid "Invalid username/email or 6-digit OTP."
 msgstr "ناوی بەکارهێنەر/ئیمەیڵ یان کۆدی ٦ ژمارەیی هەڵەیە."
 
-#: app/routes/portal.py:322 app/routes/public.py:1089
+#: app/routes/portal.py:322 app/routes/public.py:1183
 msgid "Your name is required."
 msgstr "ناوەکەت داواکراوە."
 
@@ -1327,7 +1368,7 @@ msgstr "هەژمارێک بەم ئیمەیڵە پێشتر هەیە. لە سەر�
 msgid "Please enter your birth date and gender."
 msgstr "تکایە بەرواری لەدایکبوون و ڕەگەزەکەت بنووسە."
 
-#: app/routes/portal.py:348 app/routes/portal.py:671 app/routes/public.py:900
+#: app/routes/portal.py:348 app/routes/portal.py:682 app/routes/public.py:958
 msgid "Invalid birth date format."
 msgstr "شێوازی بەرواری لەدایکبوون هەڵەیە."
 
@@ -1336,83 +1377,83 @@ msgstr "شێوازی بەرواری لەدایکبوون هەڵەیە."
 msgid "Could not create Guest account: %(error)s"
 msgstr "نەتوانرا هەژماری میوان دروست بکرێت: %(error)s"
 
-#: app/routes/portal.py:405
+#: app/routes/portal.py:416
 #, python-format
 msgid "Account created! Your 8-char code is %(code)s and your 6-digit Portal OTP has been emailed to %(email)s."
 msgstr "هەژمار دروست کرا! کۆدە ٨ پیتییەکەت بریتییە لە %(code)s و کۆدی ٦ ژمارەیی پۆرتاڵ نێردرا بۆ %(email)s."
 
-#: app/routes/portal.py:477
+#: app/routes/portal.py:488
 msgid "Invalid 8-character access code. Access denied."
 msgstr "کۆدی ٨ پیتی هەڵەیە. چوونەژوورەوە ڕەتکرایەوە."
 
-#: app/routes/portal.py:494
+#: app/routes/portal.py:505
 msgid "You have signed out of your personal portal."
 msgstr "لە پۆرتاڵە کەسییەکەت چوویتە دەرەوە."
 
-#: app/routes/portal.py:558
+#: app/routes/portal.py:569
 msgid "Exam"
 msgstr "تاقیکردنەوە"
 
-#: app/routes/portal.py:629
+#: app/routes/portal.py:640
 msgid "Please sign in to access your personal dashboard."
 msgstr "تکایە بچۆ ژوورەوە بۆ بینینی داشبۆردە کەسییەکەت."
 
-#: app/routes/portal.py:663 app/routes/portal.py:779
+#: app/routes/portal.py:674 app/routes/portal.py:790
 msgid "Please sign in first."
 msgstr "تکایە سەرەتا بچۆ ژوورەوە."
 
-#: app/routes/portal.py:702
+#: app/routes/portal.py:713
 msgid "Both English and Kurdish names are required for students."
 msgstr "هەردوو ناوی ئینگلیزی و کوردی پێویستن بۆ قوتابیان."
 
-#: app/routes/portal.py:709
+#: app/routes/portal.py:720
 msgid "Your personal settings have been updated."
 msgstr "ڕێکخستنە کەسییەکانت نوێکرانەوە."
 
-#: app/routes/portal.py:712 app/routes/teacher.py:212
+#: app/routes/portal.py:723 app/routes/teacher.py:212
 #, python-format
 msgid "Error updating profile: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی پرۆفایلدا: %(error)s"
 
-#: app/routes/portal.py:752 app/routes/teacher.py:910
+#: app/routes/portal.py:763 app/routes/teacher.py:910
 msgid "All notifications marked as read."
 msgstr "هەموو ئاگادارکردنەوەکان وەک خوێندراوە نیشانکران."
 
-#: app/routes/portal.py:791
+#: app/routes/portal.py:802
 msgid "Please enter both a subject and message."
 msgstr "تکایە هەردوو سەردێڕ و پەیامەکە بنووسە."
 
-#: app/routes/portal.py:845
+#: app/routes/portal.py:870
 msgid "Your message was delivered to both the selected Teacher and the Administrators."
 msgstr "پەیامەکەت لە هەمان کاتدا گەیشتە هەردوو مامۆستا هەڵبژێردراوەکە و بەڕێوەبەران."
 
-#: app/routes/portal.py:848 app/routes/teacher.py:307 app/routes/teacher.py:866
+#: app/routes/portal.py:873 app/routes/teacher.py:307 app/routes/teacher.py:866
 #, python-format
 msgid "Error sending message: %(error)s"
 msgstr "هەڵە لە ناردنی پەیامدا: %(error)s"
 
-#: app/routes/portal.py:903
+#: app/routes/portal.py:928
 msgid "Both a subject title and message body are required."
 msgstr "هەردوو سەردێڕ و ناوەڕۆکی پەیام پێویستن."
 
-#: app/routes/portal.py:906 app/routes/teacher.py:518
+#: app/routes/portal.py:931 app/routes/teacher.py:518
 msgid "Administrator"
 msgstr "بەڕێوەبەر"
 
-#: app/routes/portal.py:906 app/routes/teacher.py:518 app/templates/admin/stats.html:41
+#: app/routes/portal.py:931 app/routes/teacher.py:518 app/templates/admin/stats.html:41
 msgid "Teacher"
 msgstr "مامۆستا"
 
-#: app/routes/portal.py:927
+#: app/routes/portal.py:952
 #, python-format
 msgid "Message sent to %(name)s."
 msgstr "پەیامەکە نێردرا بۆ %(name)s."
 
-#: app/routes/portal.py:1028
+#: app/routes/portal.py:1053
 msgid "Admin Reply to Your Feedback"
 msgstr "وەڵامی بەڕێوەبەر بۆ فیدباکەکەت"
 
-#: app/routes/portal.py:1041
+#: app/routes/portal.py:1066
 msgid "Feedback reply sent successfully."
 msgstr "وەڵامی فیدباک بە سەرکەوتوویی نێردرا."
 
@@ -1459,177 +1500,178 @@ msgstr "زمانێکی نادروست هەڵبژێردراوە."
 msgid "Language changed successfully."
 msgstr "زمانەکە بە سەرکەوتوویی گۆڕدرا."
 
-#: app/routes/public.py:448 app/routes/public.py:489
+#: app/routes/public.py:448 app/routes/public.py:504
 msgid "Comment text cannot be empty."
 msgstr "دەقی لێدوان ناتوانێت بەتاڵ بێت."
 
-#: app/routes/public.py:465 app/routes/public.py:612
+#: app/routes/public.py:480 app/routes/public.py:653
 msgid "Your comment has been posted!"
 msgstr "لێدوانەکەت بە سەرکەوتوویی بڵاوکرایەوە!"
 
-#: app/routes/public.py:468 app/routes/public.py:615
+#: app/routes/public.py:483 app/routes/public.py:656
 #, python-format
 msgid "Error posting comment: %(error)s"
 msgstr "هەڵە لە بڵاوکردنەوەی لێدواندا: %(error)s"
 
-#: app/routes/public.py:493 app/routes/public.py:869 app/routes/public.py:1070
+#: app/routes/public.py:508 app/routes/public.py:927 app/routes/public.py:1164
 msgid "Invalid Guest Code. Please check your 8-character code."
 msgstr "کۆدی میوان هەڵەیە. تکایە کۆدە ٨ پیتییەکەت بپشکنە."
 
-#: app/routes/public.py:522 app/routes/public.py:911 app/routes/public.py:1119
+#: app/routes/public.py:537 app/routes/public.py:969 app/routes/public.py:1213
 msgid "This email has been used before. Please use your 8-character Guest Code instead, or click \"Resend My Code\"."
 msgstr "ئەم ئیمەیڵە پێشتر بەکارهاتووە. تکایە کۆدە ٨ پیتییەکەت بەکاربهێنە، یان کرتە لە \"ناردنەوەی کۆدەکەم\" بکە."
 
-#: app/routes/public.py:610
+#: app/routes/public.py:651
 #, python-format
 msgid "Your comment has been posted! Your 8-character Guest Code (%(code)s) has been sent to %(email)s."
 msgstr "لێدوانەکەت بڵاوکرایەوە! کۆدە ٨ پیتییەکەت (%(code)s) نێردرا بۆ %(email)s."
 
-#: app/routes/public.py:654
+#: app/routes/public.py:695
 msgid "Please enter your Student Code."
 msgstr "تکایە کۆدی خوێندکاری خۆت بنووسە."
 
-#: app/routes/public.py:659
+#: app/routes/public.py:700
 msgid "Invalid or unauthorized Student Code for this teacher/subject."
 msgstr "کۆدی خوێندکار هەڵەیە یان مۆڵەتی نییە بۆ ئەم مامۆستا/بابەتە."
 
-#: app/routes/public.py:663
+#: app/routes/public.py:704
 #, python-format
 msgid "Exam unlocked for %(name)s."
 msgstr "تاقیکردنەوە کرایەوە بۆ %(name)s."
 
-#: app/routes/public.py:698
+#: app/routes/public.py:739
 #, python-format
 msgid "Quiz: %(title)s"
 msgstr "کویز: %(title)s"
 
-#: app/routes/public.py:702
+#: app/routes/public.py:743
 #, python-format
 msgid "%(name)s Final Examination"
 msgstr "تاقیکردنەوەی کۆتایی %(name)s"
 
-#: app/routes/public.py:777 app/routes/public.py:860
+#: app/routes/public.py:818 app/routes/public.py:918
 msgid "Invalid or missing Student Code."
 msgstr "کۆدی خوێندکار هەڵەیە یان ون بووە."
 
-#: app/routes/public.py:780 app/routes/public.py:863
+#: app/routes/public.py:821 app/routes/public.py:921
 msgid "This student code is not authorized for this teacher/subject exam."
 msgstr "ئەم کۆدی خوێندکارە مۆڵەتی نییە بۆ تاقیکردنەوەی ئەم مامۆستا/بابەتە."
 
-#: app/routes/public.py:800 app/routes/public.py:960
+#: app/routes/public.py:858 app/routes/public.py:1054
 #, python-format
 msgid "Error saving exam result: %(error)s"
 msgstr "هەڵە لە پاشەکەوتکردنی ئەنجامی تاقیکردنەوە: %(error)s"
 
-#: app/routes/public.py:804 app/routes/public.py:964
+#: app/routes/public.py:862 app/routes/public.py:1058
 #, python-format
 msgid "Examination Submitted. Score: %(correct)s/%(total)s (%(grade)s%%)"
 msgstr "تاقیکردنەوە نێردرا. نمرە: %(correct)s/%(total)s (%(grade)s%%)"
 
-#: app/routes/public.py:894
+#: app/routes/public.py:952
 msgid "Please provide your email, birth date, and gender before submitting."
 msgstr "تکایە ئیمەیڵ، بەرواری لەدایکبوون و ڕەگەز بنووسە پێش ناردن."
 
-#: app/routes/public.py:973 app/routes/public.py:1282 app/templates/admin/feedback.html:39
+#: app/routes/public.py:1067 app/routes/public.py:1398 app/templates/admin/feedback.html:39
 #: app/templates/admin/guests.html:30 app/templates/admin/stats.html:206 app/templates/admin/stats.html:208
 #: app/templates/portal/dashboard.html:14 app/templates/teacher/stats.html:164
 msgid "Guest"
 msgstr "میوان"
 
-#: app/routes/public.py:980
+#: app/routes/public.py:1074
 #, python-format
 msgid "Your 8-character Guest Code (%(code)s) has been sent to %(email)s."
 msgstr "کۆدە ٨ پیتییەکەت (%(code)s) نێردرا بۆ %(email)s."
 
-#: app/routes/public.py:1013
+#: app/routes/public.py:1107
 msgid "Feedback message cannot be empty."
 msgstr "پەیامی فیدباک ناتوانێت بەتاڵ بێت."
 
-#: app/routes/public.py:1016
+#: app/routes/public.py:1110
 msgid "Feedback message must be 2000 characters or fewer."
 msgstr "پەیامی فیدباک نابێت لە ٢٠٠٠ پیت زیاتر بێت."
 
-#: app/routes/public.py:1100
+#: app/routes/public.py:1194
 msgid "Your birth date is required."
 msgstr "بەرواری لەدایکبوونت داواکراوە."
 
-#: app/routes/public.py:1105
+#: app/routes/public.py:1199
 msgid "Please enter a valid birth date (YYYY-MM-DD)."
 msgstr "تکایە بەرواری لەدایکبوونی دروست بنووسە (YYYY-MM-DD)."
 
-#: app/routes/public.py:1200
+#: app/routes/public.py:1316
 #, python-format
 msgid "Thank you for your feedback! Your 8-character Guest Code (%(code)s) has been sent to %(email)s."
 msgstr "سوپاس بۆ فیدباکەکەت! کۆدە ٨ پیتییەکەت (%(code)s) نێردرا بۆ %(email)s."
 
-#: app/routes/public.py:1202
+#: app/routes/public.py:1318
 msgid "Thank you! Your feedback has been sent to the administrators."
 msgstr "سوپاس! فیدباکەکەت نێردرا بۆ بەڕێوەبەران."
 
-#: app/routes/public.py:1205
+#: app/routes/public.py:1321
 #, python-format
 msgid "Error sending feedback: %(error)s"
 msgstr "هەڵە لە ناردنی فیدباکدا: %(error)s"
 
-#: app/routes/public.py:1221
+#: app/routes/public.py:1337
 msgid "Invalid verification purpose."
 msgstr "مەبەستی دڵنیاکردنەوە نادروستە."
 
-#: app/routes/public.py:1231
+#: app/routes/public.py:1347
 msgid "This email has been used before. Please use your 8-character Guest Code instead, or resend it to your email."
 msgstr "ئەم ئیمەیڵە پێشتر بەکارهاتووە. تکایە کۆدە ٨ پیتییەکەت بەکاربهێنە، یان بینێرەوە بۆ ئیمەیڵەکەت."
 
-#: app/routes/public.py:1241
+#: app/routes/public.py:1357
 msgid "Authentication required."
 msgstr "چوونەژوورەوە داواکراوە."
 
-#: app/routes/public.py:1246
+#: app/routes/public.py:1362
 msgid "Another staff account is already using this email."
 msgstr "هەژمارێکی تری ستاف ئەم ئیمەیڵە بەکاردەهێنێت."
 
-#: app/routes/public.py:1253
+#: app/routes/public.py:1369
 #, python-format
 msgid "Could not send verification email: %(error)s"
 msgstr "نەتوانرا ئیمەیڵی دڵنیاکردنەوە بنێردرێت: %(error)s"
 
-#: app/routes/public.py:1258
+#: app/routes/public.py:1374
 #, python-format
 msgid "A 6-digit verification code has been sent to %(email)s."
 msgstr "کۆدێکی ٦ ژمارەیی دڵنیاکردنەوە نێردرا بۆ %(email)s."
 
-#: app/routes/public.py:1275
+#: app/routes/public.py:1391
 msgid "No Guest Code was found for this email address."
 msgstr "هیچ کۆدێکی میوان بۆ ئەم ئیمەیڵە نەدۆزرایەوە."
 
-#: app/routes/public.py:1292
+#: app/routes/public.py:1408
 #, python-format
 msgid "Could not resend Guest Code: %(error)s"
 msgstr "نەتوانرا کۆدی میوان بنێردرێتەوە: %(error)s"
 
-#: app/routes/public.py:1297
+#: app/routes/public.py:1413
 #, python-format
 msgid "Your 8-character Guest Code has been resent to %(email)s."
 msgstr "کۆدە ٨ پیتییەکەت نێردرایەوە بۆ %(email)s."
 
-#: app/routes/public.py:1308
+#: app/routes/public.py:1424
 msgid "Please describe what you were doing when the error happened."
 msgstr "تکایە باسی ئەوە بکە کاتێک هەڵەکە ڕوویدا خەریکی چی بوویت."
 
-#: app/routes/public.py:1333
+#: app/routes/public.py:1449
 msgid "Visitor"
 msgstr "سەردانیکەر"
 
-#: app/routes/public.py:1342
+#: app/routes/public.py:1458
 #, python-format
 msgid "Thank you! Your report (%(code)s) has been sent to our administrators."
 msgstr "سوپاس! ڕاپۆرتەکەت (%(code)s) بۆ بەڕێوەبەرەکانمان نێردرا."
 
-#: app/routes/public.py:1345
+#: app/routes/public.py:1461
 #, python-format
 msgid "Could not save error feedback: %(error)s"
 msgstr "نەتوانرا فیدباکی هەڵەکە پاشەکەوت بکرێت: %(error)s"
 
-#: app/routes/teacher.py:109 app/routes/teacher.py:272 app/templates/admin/stats.html:43
+#: app/routes/teacher.py:109 app/routes/teacher.py:272 app/templates/admin/emails.html:571
+#: app/templates/admin/emails.html:746 app/templates/admin/stats.html:43
 msgid "All Teachers"
 msgstr "هەموو مامۆستایان"
 
@@ -1817,7 +1859,7 @@ msgstr "کویزی وانە ئێستا شاردراوەتەوە و تەنها ب
 msgid "Lecture quiz is now public."
 msgstr "کویزی وانە ئێستا گشتییە."
 
-#: app/routes/teacher.py:976 app/routes/teacher.py:1092
+#: app/routes/teacher.py:976 app/routes/teacher.py:1106
 #, python-format
 msgid "A student with email \"%(email)s\" already exists."
 msgstr "قوتابییەک بە ئیمەیڵی \"%(email)s\" پێشتر هەیە."
@@ -1827,82 +1869,82 @@ msgstr "قوتابییەک بە ئیمەیڵی \"%(email)s\" پێشتر هەیە
 msgid "Student \"%(name)s\" created with code %(code)s."
 msgstr "خوێندکار \"%(name)s\" دروستکرا بە کۆدی %(code)s."
 
-#: app/routes/teacher.py:1037
+#: app/routes/teacher.py:1051
 #, python-format
 msgid "Error creating student: %(error)s"
 msgstr "هەڵە لە دروستکردنی خوێندکار: %(error)s"
 
-#: app/routes/teacher.py:1110
+#: app/routes/teacher.py:1124
 msgid "Student information updated."
 msgstr "زانیاری خوێندکار نوێکرایەوە."
 
-#: app/routes/teacher.py:1114
+#: app/routes/teacher.py:1128
 #, python-format
 msgid "Error updating student: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی خوێندکار: %(error)s"
 
-#: app/routes/teacher.py:1131
+#: app/routes/teacher.py:1145
 #, python-format
 msgid "New student code generated: %(code)s"
 msgstr "کۆدی نوێی خوێندکار دروستکرا: %(code)s"
 
-#: app/routes/teacher.py:1134
+#: app/routes/teacher.py:1148
 #, python-format
 msgid "Error regenerating code: %(error)s"
 msgstr "هەڵە لە دووبارە دروستکردنەوەی کۆد: %(error)s"
 
-#: app/routes/teacher.py:1152
+#: app/routes/teacher.py:1166
 msgid "Student deleted permanently."
 msgstr "خوێندکار بۆ هەمیشە سڕایەوە."
 
-#: app/routes/teacher.py:1159
+#: app/routes/teacher.py:1173
 msgid "Student removed from your roster."
 msgstr "خوێندکار لە لیستەکەت لابرا."
 
-#: app/routes/teacher.py:1163
+#: app/routes/teacher.py:1177
 #, python-format
 msgid "Error deleting student: %(error)s"
 msgstr "هەڵە لە سڕینەوەی خوێندکار: %(error)s"
 
-#: app/routes/teacher.py:1185
+#: app/routes/teacher.py:1199
 msgid "Please select at least one teacher."
 msgstr "تکایە لانیکەم یەک مامۆستا هەڵبژێرە."
 
-#: app/routes/teacher.py:1198
+#: app/routes/teacher.py:1212
 #, python-format
 msgid "Teacher assignments updated for \"%(name)s\"."
 msgstr "دیاریکردنی مامۆستایان نوێکرایەوە بۆ \"%(name)s\"."
 
-#: app/routes/teacher.py:1201
+#: app/routes/teacher.py:1215
 #, python-format
 msgid "Error updating student teachers: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی مامۆستایانی خوێندکار: %(error)s"
 
-#: app/routes/teacher.py:1216
+#: app/routes/teacher.py:1230
 msgid "Select at least one student and a target teacher."
 msgstr "لانیکەم خوێندکارێک و مامۆستایەکی مەبەست هەڵبژێرە."
 
-#: app/routes/teacher.py:1231
+#: app/routes/teacher.py:1245
 #, python-format
 msgid "Shared %(count)s student(s) with %(teacher)s."
 msgstr "%(count)s خوێندکار هاوبەشکران لەگەڵ %(teacher)s."
 
-#: app/routes/teacher.py:1234
+#: app/routes/teacher.py:1248
 #, python-format
 msgid "Error sharing students: %(error)s"
 msgstr "هەڵە لە هاوبەشکردنی خوێندکاران: %(error)s"
 
-#: app/routes/teacher.py:1251
+#: app/routes/teacher.py:1265
 #, python-format
 msgid "Guest account unlinked from student \"%(name)s\"."
 msgstr "هەژماری میوان لە قوتابی \"%(name)s\" جیاکرایەوە."
 
-#: app/routes/teacher.py:1256
+#: app/routes/teacher.py:1270
 #, python-format
 msgid "No GuestAccount found matching \"%(ident)s\"."
 msgstr "هیچ هەژمارێکی میوان نەدۆزرایەوە کە لەگەڵ \"%(ident)s\" بگونجێت."
 
-#: app/routes/teacher.py:1261
+#: app/routes/teacher.py:1275
 #, python-format
 msgid "Linked Guest history (%(email)s) to student \"%(name)s\"."
 msgstr "مێژووی میوان (%(email)s) بەسترایەوە بە قوتابی \"%(name)s\"."
@@ -1965,7 +2007,7 @@ msgstr "هەموو ئامرازەکان سڕدرانەوە! (%(count)s سڕدر�
 msgid "Error deleting all tools: %(error)s"
 msgstr "هەڵە لە سڕینەوەی هەموو ئامرازەکان: %(error)s"
 
-#: app/templates/about.html:18 app/templates/admin_dashboard.html:322
+#: app/templates/about.html:18 app/templates/admin_dashboard.html:325
 msgid "Edit About Us & Help"
 msgstr "دەستکاریکردنی دەربارەی ئێمە و یارمەتی"
 
@@ -2065,367 +2107,372 @@ msgstr "%(count)s داواکاری چاوەڕوانکراو"
 msgid "Review"
 msgstr "پێداچوونەوە"
 
-#: app/templates/admin/notifications.html:68 app/templates/admin_dashboard.html:64
+#: app/templates/admin/notifications.html:70 app/templates/admin_dashboard.html:65
 msgid "Error 500"
 msgstr "هەڵەی 500"
 
-#: app/templates/admin/notifications.html:70 app/templates/admin_dashboard.html:66
+#: app/templates/admin/notifications.html:72 app/templates/admin_dashboard.html:67
+msgid "Automation Rule"
+msgstr "یاسای خۆکار"
+
+#: app/templates/admin/notifications.html:74 app/templates/admin_dashboard.html:69
 msgid "Change Request"
 msgstr "داواکاری گۆڕانکاری"
 
-#: app/templates/admin/notifications.html:72 app/templates/admin_dashboard.html:68
+#: app/templates/admin/notifications.html:76 app/templates/admin_dashboard.html:71
 msgid "Portal Message"
 msgstr "پەیامی پۆرتاڵ"
 
-#: app/templates/admin/notifications.html:74 app/templates/admin_dashboard.html:70
+#: app/templates/admin/notifications.html:78 app/templates/admin_dashboard.html:73
 msgid "Teacher Message"
 msgstr "پەیامی مامۆستا"
 
-#: app/templates/admin/notifications.html:76 app/templates/admin_dashboard.html:72
+#: app/templates/admin/notifications.html:80 app/templates/admin_dashboard.html:75
 msgid "Signup Request"
 msgstr "داواکاری تۆماربوون"
 
-#: app/templates/admin/notifications.html:39 app/templates/admin/notifications.html:78
-#: app/templates/admin_dashboard.html:74 app/templates/admin_dashboard.html:231
+#: app/templates/admin/notifications.html:39 app/templates/admin/notifications.html:82
+#: app/templates/admin_dashboard.html:77 app/templates/admin_dashboard.html:234
 msgid "User Feedback"
 msgstr "فیدباکی بەکارهێنەران"
 
-#: app/templates/admin_dashboard.html:76
+#: app/templates/admin_dashboard.html:79
 msgid "New Comment"
 msgstr "لێدوانی نوێ"
 
-#: app/templates/admin/comments.html:106 app/templates/admin/notifications.html:95 app/templates/admin_dashboard.html:85
-#: app/templates/portal/dashboard.html:171 app/templates/teacher/dashboard.html:319
+#: app/templates/admin/comments.html:106 app/templates/admin/notifications.html:99 app/templates/admin_dashboard.html:88
+#: app/templates/portal/dashboard.html:173 app/templates/teacher/dashboard.html:319
 #: app/templates/teacher/dashboard.html:348 app/templates/teacher/dashboard.html:377
+#: app/templates/teacher/dashboard.html:406
 msgid "Mark as Read"
 msgstr "نیشانکردن وەک خوێندراوە"
 
-#: app/templates/admin_dashboard.html:91 app/templates/teacher/dashboard.html:325 app/templates/teacher/dashboard.html:354
-#: app/templates/teacher/dashboard.html:383
+#: app/templates/admin_dashboard.html:94 app/templates/teacher/dashboard.html:325 app/templates/teacher/dashboard.html:354
+#: app/templates/teacher/dashboard.html:383 app/templates/teacher/dashboard.html:412
 msgid "Dismiss"
 msgstr "لابردن"
 
-#: app/templates/admin/notifications.html:84 app/templates/admin_dashboard.html:98 app/templates/teacher/dashboard.html:311
-#: app/templates/teacher/notifications.html:40
+#: app/templates/admin/notifications.html:88 app/templates/admin_dashboard.html:101
+#: app/templates/teacher/dashboard.html:311 app/templates/teacher/notifications.html:40
 msgid "From"
 msgstr "لە لایەن"
 
-#: app/templates/admin_dashboard.html:106
+#: app/templates/admin_dashboard.html:109
 msgid "Review Request"
 msgstr "پێداچوونەوەی داواکاری"
 
-#: app/templates/admin/comments.html:99 app/templates/admin/notifications.html:113 app/templates/admin_dashboard.html:111
-#: app/templates/index.html:114 app/templates/teacher/dashboard.html:394 app/templates/teacher/notifications.html:110
+#: app/templates/admin/comments.html:99 app/templates/admin/notifications.html:117 app/templates/admin_dashboard.html:114
+#: app/templates/index.html:114 app/templates/teacher/dashboard.html:423 app/templates/teacher/notifications.html:134
 msgid "View Lesson"
 msgstr "بینینی وانە"
 
-#: app/templates/admin/notifications.html:124 app/templates/admin_dashboard.html:119
-#: app/templates/teacher/notifications.html:120
+#: app/templates/admin/notifications.html:128 app/templates/admin_dashboard.html:122
+#: app/templates/teacher/notifications.html:144
 msgid "No new notifications"
 msgstr "هیچ ئاگادارکردنەوەیەکی نوێ نییە"
 
-#: app/templates/admin_dashboard.html:126
+#: app/templates/admin_dashboard.html:129
 msgid "Open Notifications Center"
 msgstr "کردنەوەی سەنتەری ئاگادارکردنەوەکان"
 
-#: app/templates/admin_dashboard.html:135
+#: app/templates/admin_dashboard.html:138
 msgid "Message Teachers"
 msgstr "پەیام ناردن بۆ مامۆستایان"
 
-#: app/templates/admin_dashboard.html:146
+#: app/templates/admin_dashboard.html:149
 msgid "e.g., Schedule Update"
 msgstr "نموونە: نوێکردنەوەی خشتە"
 
-#: app/templates/admin_dashboard.html:150
+#: app/templates/admin_dashboard.html:153
 msgid "Write your message to the teacher(s)..."
 msgstr "پەیامەکەت بۆ مامۆستا(یان) بنووسە..."
 
-#: app/templates/admin_dashboard.html:166 app/templates/teacher/dashboard.html:109
+#: app/templates/admin_dashboard.html:169 app/templates/teacher/dashboard.html:109
 msgid "Edit My Profile"
 msgstr "دەستکاریکردنی پرۆفایلەکەم"
 
-#: app/templates/admin/edit_teacher.html:56 app/templates/admin_dashboard.html:191 app/templates/admin_dashboard.html:637
+#: app/templates/admin/edit_teacher.html:56 app/templates/admin_dashboard.html:194 app/templates/admin_dashboard.html:640
 #: app/templates/teacher/dashboard.html:152
 msgid "Optional short bio..."
 msgstr "ژیاننامەیەکی کورت (ئارەزوومەندانە)..."
 
-#: app/templates/admin_dashboard.html:194 app/templates/teacher/dashboard.html:157
+#: app/templates/admin_dashboard.html:197 app/templates/teacher/dashboard.html:157
 msgid "Public Profile Privacy"
 msgstr "تایبەتمەندی پرۆفایلی گشتی"
 
-#: app/templates/admin_dashboard.html:219
+#: app/templates/admin_dashboard.html:222
 msgid "Admin Email Alerts"
 msgstr "ئاگادارکردنەوەکانی ئیمەیڵی بەڕێوەبەر"
 
-#: app/templates/admin/edit_teacher.html:138 app/templates/admin_dashboard.html:225
+#: app/templates/admin/edit_teacher.html:138 app/templates/admin_dashboard.html:228
 #: app/templates/teacher/dashboard.html:188
 msgid "Delivery Mode"
 msgstr "شێوازی ناردن"
 
-#: app/templates/admin_dashboard.html:230
+#: app/templates/admin_dashboard.html:233
 msgid "Server Errors (500)"
 msgstr "هەڵەکانی سێرڤەر (500)"
 
-#: app/templates/admin/teacher_requests.html:8 app/templates/admin_dashboard.html:232
+#: app/templates/admin/teacher_requests.html:8 app/templates/admin_dashboard.html:235
 msgid "Teacher Signup Requests"
 msgstr "داواکارییەکانی تۆماربوونی مامۆستایان"
 
-#: app/templates/admin/notifications.html:42 app/templates/admin_dashboard.html:233
+#: app/templates/admin/notifications.html:43 app/templates/admin_dashboard.html:236
 msgid "Teacher Messages"
 msgstr "پەیامەکانی مامۆستایان"
 
-#: app/templates/admin_dashboard.html:234 app/templates/admin_dashboard.html:293
+#: app/templates/admin_dashboard.html:237 app/templates/admin_dashboard.html:296
 msgid "Lecture Comments"
 msgstr "لێدوانەکانی وانەکان"
 
-#: app/templates/admin_dashboard.html:235
+#: app/templates/admin_dashboard.html:238
 msgid "Account Change Requests"
 msgstr "داواکاری گۆڕینی هەژمار"
 
-#: app/templates/admin/notifications.html:41 app/templates/admin_dashboard.html:236
+#: app/templates/admin/notifications.html:41 app/templates/admin_dashboard.html:239
 msgid "Portal Messages"
 msgstr "پەیامەکانی پۆرتاڵ"
 
-#: app/templates/admin_dashboard.html:237
+#: app/templates/admin_dashboard.html:240
 msgid "Backup Alerts"
 msgstr "ئاگادارکردنەوەکانی پاشەکەوت"
 
-#: app/templates/admin_dashboard.html:238
+#: app/templates/admin_dashboard.html:241
 msgid "Lectures Added"
 msgstr "وانە زیادکراوەکان"
 
-#: app/templates/admin_dashboard.html:239
+#: app/templates/admin_dashboard.html:242
 msgid "Lectures Edited"
 msgstr "وانە دەستکاریکراوەکان"
 
-#: app/templates/admin/notifications.html:46 app/templates/admin_dashboard.html:240
+#: app/templates/admin/notifications.html:47 app/templates/admin_dashboard.html:243
 msgid "Questions Added"
 msgstr "پرسیارە زیادکراوەکان"
 
-#: app/templates/admin/notifications.html:47 app/templates/admin_dashboard.html:241
+#: app/templates/admin/notifications.html:48 app/templates/admin_dashboard.html:244
 msgid "Questions Edited"
 msgstr "پرسیارە دەستکاریکراوەکان"
 
-#: app/templates/admin_dashboard.html:243
+#: app/templates/admin_dashboard.html:246
 msgid "Email me when:"
 msgstr "ئیمەیڵم بۆ بنێرە کاتێک:"
 
-#: app/templates/admin_dashboard.html:257 app/templates/teacher/dashboard.html:195
+#: app/templates/admin_dashboard.html:260 app/templates/teacher/dashboard.html:195
 msgid "Leave empty to keep current"
 msgstr "بە بەتاڵی جێیبهێڵە بۆ هێشتنەوەی ئێستا"
 
-#: app/templates/admin/edit_teacher.html:123 app/templates/admin_dashboard.html:266
+#: app/templates/admin/edit_teacher.html:123 app/templates/admin_dashboard.html:269
 msgid "View Public Profile"
 msgstr "بینینی پرۆفایلی گشتی"
 
-#: app/templates/admin_dashboard.html:277
+#: app/templates/admin_dashboard.html:280
 msgid "System Management"
 msgstr "بەڕێوەبردنی سیستەم"
 
-#: app/templates/admin_dashboard.html:281
+#: app/templates/admin_dashboard.html:284
 msgid "Detailed Statistics"
 msgstr "ئامارە وردەکان"
 
-#: app/templates/admin_dashboard.html:284 app/templates/teacher/students.html:3
+#: app/templates/admin_dashboard.html:287 app/templates/teacher/students.html:3
 msgid "Manage Students"
 msgstr "بەڕێوەبردنی خوێندکاران"
 
-#: app/templates/admin_dashboard.html:287
+#: app/templates/admin_dashboard.html:290
 msgid "Guest Accounts"
 msgstr "هەژمارەکانی میوان"
 
-#: app/templates/admin/feedback.html:3 app/templates/admin_dashboard.html:290
+#: app/templates/admin/feedback.html:3 app/templates/admin_dashboard.html:293
 msgid "User Feedback & Replies"
 msgstr "فیدباکی بەکارهێنەران و وەڵامەکان"
 
-#: app/templates/admin/teacher_requests.html:3 app/templates/admin_dashboard.html:297
+#: app/templates/admin/teacher_requests.html:3 app/templates/admin_dashboard.html:300
 msgid "Teacher Requests"
 msgstr "داواکارییەکانی مامۆستایان"
 
-#: app/templates/admin_dashboard.html:301
+#: app/templates/admin_dashboard.html:304
 msgid "Notifications Hub"
 msgstr "ناوەندی ئاگادارکردنەوەکان"
 
-#: app/templates/admin_dashboard.html:305
+#: app/templates/admin_dashboard.html:308
 msgid "Automated Emails & Settings"
 msgstr "ئیمەیڵە خۆکارەکان و ڕێکخستنەکان"
 
-#: app/templates/admin_dashboard.html:308
+#: app/templates/admin_dashboard.html:311
 msgid "Error Tracker (500)"
 msgstr "شوێنکەوتنی هەڵەکان (500)"
 
-#: app/templates/admin/security.html:3 app/templates/admin/security.html:9 app/templates/admin_dashboard.html:312
+#: app/templates/admin/security.html:3 app/templates/admin/security.html:9 app/templates/admin_dashboard.html:315
 msgid "Security & Audit Log"
 msgstr "تۆماری ئاسایش و پشکنین"
 
-#: app/templates/admin_dashboard.html:316
+#: app/templates/admin_dashboard.html:319
 msgid "System Commands"
 msgstr "فەرمانەکانی سیستەم"
 
-#: app/templates/admin_dashboard.html:319 app/templates/toolbase.html:3 app/templates/toolbase.html:17
+#: app/templates/admin_dashboard.html:322 app/templates/toolbase.html:3 app/templates/toolbase.html:17
 msgid "Tool Base"
 msgstr "بنکەی ئامرازەکان"
 
-#: app/templates/admin_dashboard.html:329
+#: app/templates/admin_dashboard.html:332
 msgid "Download Full Backup (.zip)"
 msgstr "داگرتنی پاڵپشتی تەواو (.zip)"
 
-#: app/templates/admin_dashboard.html:336
+#: app/templates/admin_dashboard.html:339
 msgid "Restore System"
 msgstr "گەڕاندنەوەی سیستەم"
 
-#: app/templates/admin_dashboard.html:345
+#: app/templates/admin_dashboard.html:348
 msgid "Create New Subject"
 msgstr "دروستکردنی بابەتی نوێ"
 
-#: app/templates/admin_dashboard.html:358
+#: app/templates/admin_dashboard.html:361
 msgid "URL Slug"
 msgstr "سلەگی بەستەر (URL)"
 
-#: app/templates/admin_dashboard.html:363
+#: app/templates/admin_dashboard.html:366
 msgid "Primary Teacher"
 msgstr "مامۆستای سەرەکی"
 
-#: app/templates/admin_dashboard.html:367
+#: app/templates/admin_dashboard.html:370
 msgid "Additional Teachers (Optional)"
 msgstr "مامۆستایانی تر (ئارەزوومەندانە)"
 
-#: app/templates/admin_dashboard.html:388
+#: app/templates/admin_dashboard.html:391
 msgid "Initialize Subject"
 msgstr "ئامادەکردنی بابەت"
 
-#: app/templates/admin_dashboard.html:403
+#: app/templates/admin_dashboard.html:406
 msgid "Global Subject Control"
 msgstr "کۆنتڕۆڵکردنی بابەتی گشتی"
 
-#: app/templates/admin_dashboard.html:405
+#: app/templates/admin_dashboard.html:408
 msgid "My Teacher View"
 msgstr "بینینی مامۆستاییم"
 
-#: app/templates/admin_dashboard.html:436 app/templates/teacher/dashboard.html:458
+#: app/templates/admin_dashboard.html:439 app/templates/teacher/dashboard.html:487
 msgid "Public"
 msgstr "گشتی"
 
-#: app/templates/admin/stats.html:192 app/templates/admin_dashboard.html:438 app/templates/page.html:33
-#: app/templates/teacher/dashboard.html:460 app/templates/teacher/dashboard.html:543 app/templates/teacher/stats.html:151
+#: app/templates/admin/stats.html:192 app/templates/admin_dashboard.html:441 app/templates/page.html:33
+#: app/templates/teacher/dashboard.html:489 app/templates/teacher/dashboard.html:572 app/templates/teacher/stats.html:151
 msgid "Hidden"
 msgstr "شاراوە"
 
-#: app/templates/admin_dashboard.html:444 app/templates/portal/dashboard.html:500 app/templates/teacher/dashboard.html:466
+#: app/templates/admin_dashboard.html:447 app/templates/portal/dashboard.html:502 app/templates/teacher/dashboard.html:495
 msgid "Hide"
 msgstr "شاردنەوە"
 
-#: app/templates/admin_dashboard.html:446 app/templates/portal/dashboard.html:66 app/templates/portal/dashboard.html:504
-#: app/templates/teacher/dashboard.html:468
+#: app/templates/admin_dashboard.html:449 app/templates/portal/dashboard.html:66 app/templates/portal/dashboard.html:506
+#: app/templates/teacher/dashboard.html:497
 msgid "Show"
 msgstr "پیشاندان"
 
-#: app/templates/admin_dashboard.html:457
+#: app/templates/admin_dashboard.html:460
 msgid "Assign Teachers"
 msgstr "دیاریکردنی مامۆستایان"
 
-#: app/templates/admin_dashboard.html:476
+#: app/templates/admin_dashboard.html:479
 msgid "Save Teachers"
 msgstr "پاشەکەوتکردنی مامۆستایان"
 
-#: app/templates/admin_dashboard.html:487
+#: app/templates/admin_dashboard.html:490
 msgid "Transfer to..."
 msgstr "گواستنەوە بۆ..."
 
-#: app/templates/admin_dashboard.html:495
+#: app/templates/admin_dashboard.html:498
 msgid "Transfer this subject to another teacher?"
 msgstr "ئەم بابەتە دەگوازیتەوە بۆ مامۆستایەکی تر؟"
 
 #: app/templates/admin/errors.html:11 app/templates/admin/errors.html:27 app/templates/admin/errors.html:44
-#: app/templates/admin/errors.html:95 app/templates/admin_dashboard.html:503 app/templates/portal/dashboard.html:189
+#: app/templates/admin/errors.html:95 app/templates/admin_dashboard.html:506 app/templates/portal/dashboard.html:191
 msgid "Open"
 msgstr "کردنەوە"
 
 # Feature 1: Pinned Subjects
-#: app/templates/admin_dashboard.html:506
+#: app/templates/admin_dashboard.html:509
 msgid "Edit Subject"
 msgstr "دەستکاریکردنی بابەت"
 
-#: app/templates/admin/emails.html:221 app/templates/admin_dashboard.html:507 app/templates/subject.html:103
+#: app/templates/admin/emails.html:228 app/templates/admin_dashboard.html:510 app/templates/subject.html:103
 #: app/templates/teacher/students.html:213
 msgid "Edit"
 msgstr "دەستکاریکردن"
 
-#: app/templates/admin_dashboard.html:518
+#: app/templates/admin_dashboard.html:521
 msgid "Admin Headquarters"
 msgstr "بنکەی سەرەکی بەڕێوەبەر"
 
-#: app/templates/admin_dashboard.html:522
+#: app/templates/admin_dashboard.html:525
 msgid "Print Staff Roster"
 msgstr "چاپکردنی لیستی ستاف"
 
-#: app/templates/admin_dashboard.html:530
+#: app/templates/admin_dashboard.html:533
 msgid "Teaching Staff"
 msgstr "ستافی وانەوتنەوە"
 
-#: app/templates/admin_dashboard.html:537 app/templates/teacher/stats.html:104
+#: app/templates/admin_dashboard.html:540 app/templates/teacher/stats.html:104
 msgid "Name"
 msgstr "ناو"
 
-#: app/templates/admin_dashboard.html:539 app/templates/teacher/dashboard.html:277
+#: app/templates/admin_dashboard.html:542 app/templates/teacher/dashboard.html:277
 msgid "Subjects Assigned"
 msgstr "بابەتە دیاریکراوەکان"
 
-#: app/templates/admin_dashboard.html:542
+#: app/templates/admin_dashboard.html:545
 msgid "Manual Password"
 msgstr "وشەی نهێنی دەستی"
 
-#: app/templates/admin/guests.html:34 app/templates/admin_dashboard.html:545 app/templates/teacher/private_builder.html:66
+#: app/templates/admin/guests.html:34 app/templates/admin_dashboard.html:548 app/templates/teacher/private_builder.html:66
 #: app/templates/teacher/students.html:129
 msgid "Actions"
 msgstr "کردارەکان"
 
-#: app/templates/admin_dashboard.html:556
+#: app/templates/admin_dashboard.html:559
 msgid "ADMIN"
 msgstr "بەڕێوەبەر"
 
-#: app/templates/admin_dashboard.html:566
+#: app/templates/admin_dashboard.html:569
 msgid "None"
 msgstr "هیچیان"
 
-#: app/templates/admin_dashboard.html:580
+#: app/templates/admin_dashboard.html:583
 msgid "Edit Profile"
 msgstr "دەستکاریکردنی پرۆفایل"
 
-#: app/templates/admin_dashboard.html:585
+#: app/templates/admin_dashboard.html:588
 msgid "View Dashboard As..."
 msgstr "بینینی داشبۆرد وەک..."
 
-#: app/templates/admin/errors.html:121 app/templates/admin/notifications.html:102
-#: app/templates/admin/teacher_requests.html:78 app/templates/admin_dashboard.html:590
-#: app/templates/portal/dashboard.html:178 app/templates/subject.html:105 app/templates/teacher/dashboard.html:438
+#: app/templates/admin/errors.html:121 app/templates/admin/notifications.html:106
+#: app/templates/admin/teacher_requests.html:78 app/templates/admin_dashboard.html:593
+#: app/templates/portal/dashboard.html:180 app/templates/subject.html:105 app/templates/teacher/dashboard.html:467
 #: app/templates/teacher/private_builder.html:106 app/templates/teacher/students.html:224
 msgid "Delete"
 msgstr "سڕینەوە"
 
-#: app/templates/admin_dashboard.html:590
+#: app/templates/admin_dashboard.html:593
 msgid "This removes all their subjects and questions!"
 msgstr "ئەمە هەموو بابەت و پرسیارەکانیان دەسڕێتەوە!"
 
-#: app/templates/admin_dashboard.html:591
+#: app/templates/admin_dashboard.html:594
 msgid "Delete Account"
 msgstr "سڕینەوەی هەژمار"
 
-#: app/templates/admin_dashboard.html:599
+#: app/templates/admin_dashboard.html:602
 msgid ""
 "No staff members found. Use the\n"
 "                                form below to add the first teacher."
 msgstr "هیچ ئەندامێکی ستاف نەدۆزرایەوە. فۆڕمەکەی خوارەوە بەکاربهێنە بۆ زیادکردنی یەکەم مامۆستا."
 
-#: app/templates/admin_dashboard.html:611
+#: app/templates/admin_dashboard.html:614
 msgid "Quick Register Staff"
 msgstr "تۆمارکردنی خێرای ستاف"
 
-#: app/templates/admin_dashboard.html:619
+#: app/templates/admin_dashboard.html:622
 msgid "Kurdish Name"
 msgstr "ناوی کوردی"
 
-#: app/templates/admin_dashboard.html:643
+#: app/templates/admin_dashboard.html:646
 msgid "Admin?"
 msgstr "بەڕێوەبەرە؟"
 
@@ -2497,7 +2544,7 @@ msgid "Enter the 6-digit code sent to your email"
 msgstr "ئەو کۆدە ٦ ژمارەییە بنووسە کە بۆ ئیمەیڵەکەت نێردراوە"
 
 #: app/templates/base.html:337 app/templates/page.html:395 app/templates/portal/access.html:134
-#: app/templates/portal/dashboard.html:403
+#: app/templates/portal/dashboard.html:405
 msgid "About You / Personality"
 msgstr "دەربارەی خۆت / کەسایەتی"
 
@@ -2676,7 +2723,7 @@ msgstr ""
 msgid "e.g., K7M4P9X2"
 msgstr "نموونە: K7M4P9X2"
 
-#: app/templates/exam_gate.html:28 app/templates/teacher/dashboard.html:487
+#: app/templates/exam_gate.html:28 app/templates/teacher/dashboard.html:516
 msgid "Unlock Exam"
 msgstr "کردنەوەی تاقیکردنەوە"
 
@@ -3056,7 +3103,7 @@ msgstr "زیاتر"
 msgid "Manage Questions (Bulk Editor)"
 msgstr "بەڕێوەبردنی پرسیارەکان (دەستکاریکردنی بەکۆمەڵ)"
 
-#: app/templates/subject.html:205 app/templates/teacher/builder.html:25 app/templates/teacher/dashboard.html:542
+#: app/templates/subject.html:205 app/templates/teacher/builder.html:25 app/templates/teacher/dashboard.html:571
 #: app/templates/teacher/private_builder.html:3
 msgid "Hidden Exams & Links"
 msgstr "تاقیکردنەوە شاردراوەکان و لینکەکان"
@@ -3141,7 +3188,7 @@ msgstr "تکایە هەڵەکانی خوارەوە چاک بکە:"
 msgid "URL / Link"
 msgstr "بەستەر / URL"
 
-#: app/templates/toolbase.html:62 app/templates/toolbase.html:210
+#: app/templates/admin/emails.html:512 app/templates/toolbase.html:62 app/templates/toolbase.html:210
 msgid "Description (Optional)"
 msgstr "وەسف (ئارەزوومەندانە)"
 
@@ -3197,8 +3244,8 @@ msgstr "ئەم ئامرازە دەسڕیتەوە؟"
 msgid "Delete Tool"
 msgstr "سڕینەوەی ئامراز"
 
-#: app/templates/admin/edit_about.html:133 app/templates/admin/edit_about.html:269 app/templates/admin/emails.html:285
-#: app/templates/portal/dashboard.html:428 app/templates/toolbase.html:223
+#: app/templates/admin/edit_about.html:133 app/templates/admin/edit_about.html:269 app/templates/admin/emails.html:292
+#: app/templates/portal/dashboard.html:430 app/templates/toolbase.html:223
 msgid "Save Changes"
 msgstr "پاشەکەوتکردنی گۆڕانکارییەکان"
 
@@ -3320,10 +3367,11 @@ msgstr "ناوەندی لێدوانەکانی وانە"
 msgid "All Lecture Comments"
 msgstr "هەموو لێدوانەکانی وانەکان"
 
-#: app/templates/admin/comments.html:12 app/templates/admin/comments.html:75 app/templates/portal/dashboard.html:162
+#: app/templates/admin/comments.html:12 app/templates/admin/comments.html:75 app/templates/portal/dashboard.html:164
 #: app/templates/teacher/dashboard.html:313 app/templates/teacher/dashboard.html:342
-#: app/templates/teacher/dashboard.html:371 app/templates/teacher/notifications.html:41
-#: app/templates/teacher/notifications.html:65 app/templates/teacher/notifications.html:89
+#: app/templates/teacher/dashboard.html:371 app/templates/teacher/dashboard.html:400
+#: app/templates/teacher/notifications.html:41 app/templates/teacher/notifications.html:65
+#: app/templates/teacher/notifications.html:89 app/templates/teacher/notifications.html:113
 msgid "New"
 msgstr "نوێ"
 
@@ -3339,7 +3387,7 @@ msgstr "نیشانکردنی هەمووی وەک خوێندراوە"
 msgid "All Subjects"
 msgstr "هەموو بابەتەکان"
 
-#: app/templates/admin/comments.html:45 app/templates/admin/emails.html:511 app/templates/admin/errors.html:93
+#: app/templates/admin/comments.html:45 app/templates/admin/emails.html:902 app/templates/admin/errors.html:93
 #: app/templates/admin/restore_center.html:55
 msgid "Status"
 msgstr "دۆخ"
@@ -3547,144 +3595,148 @@ msgid "Automated Email Templates"
 msgstr "قاڵبەکانی ئیمەیڵی خۆکار"
 
 #: app/templates/admin/emails.html:39
+msgid "Automation Rules (IF-THEN)"
+msgstr "یاسا خۆکارەکان (IF-THEN)"
+
+#: app/templates/admin/emails.html:46
 msgid "Delivery Logs"
 msgstr "تۆمارەکانی ناردن"
 
-#: app/templates/admin/emails.html:52
+#: app/templates/admin/emails.html:59
 msgid "Combined Daily Email Pool Quota"
 msgstr "پشکی ڕۆژانەی کۆی هەموو نێرەرەکانی ئیمەیڵ"
 
-#: app/templates/admin/emails.html:61
+#: app/templates/admin/emails.html:68
 msgid "Non-essential notification emails paused to protect quota!"
 msgstr "ئیمەیڵی ئاگادارکردنەوە ناپێویستەکان وەستێنران بۆ پاراستنی پشک!"
 
-#: app/templates/admin/emails.html:63
+#: app/templates/admin/emails.html:70
 msgid "Healthy quota — essential + notification emails active"
 msgstr "پشکی تەندروست — ئیمەیڵە گرنگەکان و ئاگادارکردنەوەکان چالاکن"
 
-#: app/templates/admin/emails.html:72
+#: app/templates/admin/emails.html:79
 #, python-format
 msgid "Remaining today across %(cnt)s active sender(s): %(rem)s"
 msgstr "ماوەی ئەمڕۆ لەسەر %(cnt)s نێرەری چالاک: %(rem)s"
 
-#: app/templates/admin/emails.html:75
+#: app/templates/admin/emails.html:82
 #, python-format
 msgid "Auto-backup interval auto-extended to %(hrs)sh to save quota"
 msgstr "ماوەی پاشەکەوتی خۆکار درێژکرایەوە بۆ %(hrs)s کاتژمێر بۆ پاراستنی پشک"
 
-#: app/templates/admin/emails.html:86
+#: app/templates/admin/emails.html:93
 msgid "Primary Sender Email & Delivery Provider"
 msgstr "ئیمەیڵی نێرەری سەرەکی و دابینکەری ناردن"
 
-#: app/templates/admin/emails.html:113 app/templates/admin/emails.html:140
+#: app/templates/admin/emails.html:120 app/templates/admin/emails.html:147
 msgid "Saved"
 msgstr "پاشەکەوتکراوە"
 
-#: app/templates/admin/emails.html:116
+#: app/templates/admin/emails.html:123
 msgid "Paste API Key (optional to change)..."
 msgstr "کلیلی API دابنێ (ئارەزوومەندانەیە بۆ گۆڕین)..."
 
-#: app/templates/admin/emails.html:161
+#: app/templates/admin/emails.html:168
 msgid "Anti-Spam & Verification Rules"
 msgstr "یاساکانی دژە-سپام و دڵنیاکردنەوە"
 
-#: app/templates/admin/emails.html:173
+#: app/templates/admin/emails.html:180
 msgid "Pause Notifications At Quota"
 msgstr "وەستاندنی ئاگادارکردنەوەکان لە ئاستی پشک"
 
-#: app/templates/admin/emails.html:191
+#: app/templates/admin/emails.html:198
 msgid "Multi-Sender Failover Pool"
 msgstr "کۆمەڵەی نێرەرە یەدەگەکان"
 
-#: app/templates/admin/emails.html:192
+#: app/templates/admin/emails.html:199
 msgid "Automatically switches to Priority 2+ when Priority 1 hits its limit or fails"
 msgstr "خۆکارانە دەگۆڕێت بۆ نێرەری ٢+ کاتێک نێرەری ١ سنوورەکەی پڕ دەبێت یان شکست دەهێنێت"
 
-#: app/templates/admin/emails.html:206
+#: app/templates/admin/emails.html:213
 msgid "Disabled"
 msgstr "ناچالاککراوە"
 
-#: app/templates/admin/emails.html:208
+#: app/templates/admin/emails.html:215
 msgid "Cooldown"
 msgstr "کاتییەن وەستاوە"
 
-#: app/templates/admin/emails.html:212
+#: app/templates/admin/emails.html:219
 msgid "today"
 msgstr "ئەمڕۆ"
 
-#: app/templates/admin/emails.html:226
+#: app/templates/admin/emails.html:233
 msgid "Test This Sender"
 msgstr "تاقیکردنەوەی ئەم نێرەرە"
 
-#: app/templates/admin/emails.html:231
+#: app/templates/admin/emails.html:238
 msgid "Remove this sender account?"
 msgstr "ئەم هەژمارە نێرەرە بسڕێتەوە؟"
 
-#: app/templates/admin/emails.html:245
+#: app/templates/admin/emails.html:252
 msgid "Label"
 msgstr "ناو"
 
-#: app/templates/admin/emails.html:249 app/templates/admin/emails.html:306
+#: app/templates/admin/emails.html:256 app/templates/admin/emails.html:313
 msgid "Priority"
 msgstr "لەپێشینە"
 
-#: app/templates/admin/emails.html:253 app/templates/admin/emails.html:310 app/templates/admin/emails.html:510
+#: app/templates/admin/emails.html:260 app/templates/admin/emails.html:317 app/templates/admin/emails.html:901
 msgid "Provider"
 msgstr "دابینکەر"
 
-#: app/templates/admin/emails.html:262 app/templates/admin/emails.html:314
+#: app/templates/admin/emails.html:269 app/templates/admin/emails.html:321
 msgid "Daily Limit"
 msgstr "سنووری ڕۆژانە"
 
-#: app/templates/admin/emails.html:268 app/templates/admin/emails.html:320
+#: app/templates/admin/emails.html:275 app/templates/admin/emails.html:327
 msgid "Sender Email"
 msgstr "ئیمەیڵی نێرەر"
 
-#: app/templates/admin/emails.html:272 app/templates/admin/emails.html:324
+#: app/templates/admin/emails.html:279 app/templates/admin/emails.html:331
 msgid "Display Name"
 msgstr "ناوی نیشاندراو"
 
-#: app/templates/admin/emails.html:276
+#: app/templates/admin/emails.html:283
 msgid "API Key (blank keeps current)"
 msgstr "کلیلی API (بەتاڵ ئێستاکە دەهێڵێتەوە)"
 
-#: app/templates/admin/emails.html:295
+#: app/templates/admin/emails.html:302
 msgid "Add Backup / Secondary Sender Account"
 msgstr "زیادکردنی هەژماری نێرەری یەدەگ / لاوەکی"
 
-#: app/templates/admin/emails.html:303
+#: app/templates/admin/emails.html:310
 msgid "e.g., Admin 2 Brevo"
 msgstr "نموونە: بریڤۆی بەڕێوەبەری ٢"
 
-#: app/templates/admin/emails.html:328
+#: app/templates/admin/emails.html:335
 msgid "API Key (Brevo / SendGrid)"
 msgstr "کلیلی API (Brevo / SendGrid)"
 
-#: app/templates/admin/emails.html:334
+#: app/templates/admin/emails.html:341
 msgid "SMTP Host (if SMTP)"
 msgstr "سێرڤەری SMTP (ئەگەر SMTP بێت)"
 
-#: app/templates/admin/emails.html:356
+#: app/templates/admin/emails.html:363
 msgid "Add Sender to Pool"
 msgstr "زیادکردنی نێرەر بۆ کۆمەڵە"
 
-#: app/templates/admin/emails.html:369 app/templates/admin/emails.html:381
+#: app/templates/admin/emails.html:376 app/templates/admin/emails.html:388
 msgid "Send Test Email"
 msgstr "ناردنی ئیمەیڵی تاقیکردنەوە"
 
-#: app/templates/admin/emails.html:375
+#: app/templates/admin/emails.html:382
 msgid "Recipient Email"
 msgstr "ئیمەیڵی وەرگر"
 
-#: app/templates/admin/emails.html:392
+#: app/templates/admin/emails.html:399
 msgid "Free & Reliable Setup Guide (PythonAnywhere)"
 msgstr "ڕێنمایی ڕێکخستنی خۆڕایی و جێگیر (PythonAnywhere)"
 
-#: app/templates/admin/emails.html:396
+#: app/templates/admin/emails.html:403
 msgid "Free, Works on Free PythonAnywhere"
 msgstr "خۆڕاییە، لەسەر PythonAnywhere Free کاردەکات"
 
-#: app/templates/admin/emails.html:398
+#: app/templates/admin/emails.html:405
 msgid ""
 "Free tier allows 300 real emails/day via HTTPS api.brevo.com (not blocked on Free PythonAnywhere). Verify your sender"
 " email in Brevo -> Senders, paste your API key above, and select Brevo HTTP API."
@@ -3692,11 +3744,11 @@ msgstr ""
 "ئاستی خۆڕایی ڕۆژانە ٣٠٠ ئیمەیڵی ڕاستەقینە لە ڕێگەی HTTPS api.brevo.com دەدات (لەسەر PythonAnywhere Free بلۆک "
 "نەکراوە). ئیمەیڵی نێرەرەکەت لە Brevo -> Senders دڵنیا بکەرەوە، کلیلی API لێرە دابنێ، و Brevo HTTP API هەڵبژێرە."
 
-#: app/templates/admin/emails.html:400
+#: app/templates/admin/emails.html:407
 msgid "Free, Paid PythonAnywhere / Local"
 msgstr "خۆڕاییە، لەسەر PythonAnywhere پارەدار / ناوخۆیی"
 
-#: app/templates/admin/emails.html:402
+#: app/templates/admin/emails.html:409
 msgid ""
 "Enable 2-Step Verification on Google, generate a 16-char App Password, set Host smtp.gmail.com, Port 587 (STARTTLS), "
 "Username & Sender Email to your Gmail."
@@ -3704,52 +3756,270 @@ msgstr ""
 "دڵنیاکردنەوەی دوو هەنگاو لە Google چالاک بکە، App Passwordی ١٦ پیتی دروست بکە، Host بکە بە smtp.gmail.com، پۆرت 587 "
 "(STARTTLS)، و ناوی بەکارهێنەر و ئیمەیڵی نێرەر بکە بە Gmailەکەت."
 
-#: app/templates/admin/emails.html:491
+#: app/templates/admin/emails.html:500
+msgid "Create IF-THEN Automation Rule"
+msgstr "دروستکردنی یاسای خۆکاری IF-THEN"
+
+#: app/templates/admin/emails.html:507 app/templates/admin/emails.html:719
+msgid "Rule Name"
+msgstr "ناوی یاسا"
+
+#: app/templates/admin/emails.html:509
+msgid "e.g., Congratulate Top Scorers"
+msgstr "نموونە: پیرۆزبایی لە نمرە بەرزەکان"
+
+#: app/templates/admin/emails.html:514
+msgid "Optional note for other admins..."
+msgstr "تێبینی ئارەزوومەندانە بۆ بەڕێوەبەرانی تر..."
+
+#: app/templates/admin/emails.html:520
+msgid "Trigger & Conditions"
+msgstr "ڕووداو و مەرجەکان"
+
+#: app/templates/admin/emails.html:524
+msgid "When Event Occurs"
+msgstr "کاتێک ئەم ڕووداوە ڕوودەدات"
+
+#: app/templates/admin/emails.html:532
+msgid "Match Mode"
+msgstr "شێوازی گونجان"
+
+#: app/templates/admin/emails.html:534
+msgid "ALL conditions (AND)"
+msgstr "هەموو مەرجەکان (AND)"
+
+#: app/templates/admin/emails.html:535
+msgid "ANY condition (OR)"
+msgstr "هەر یەکێک لە مەرجەکان (OR)"
+
+# --- v0.5.0 NEW TRANSLATIONS ---
+# Feature 7: Conditional homepage
+#: app/templates/admin/emails.html:541
+msgid "Available Fields:"
+msgstr "خانە بەردەستەکان:"
+
+#: app/templates/admin/emails.html:547
+msgid "Add Condition"
+msgstr "زیادکردنی مەرج"
+
+#: app/templates/admin/emails.html:554
+msgid "Action & Recipients"
+msgstr "کردار و وەرگرەکان"
+
+#: app/templates/admin/emails.html:558
+msgid "Delivery Channels"
+msgstr "کەناڵەکانی ناردن"
+
+#: app/templates/admin/emails.html:560 app/templates/admin/emails.html:735
+msgid "Email + Dashboard Alert"
+msgstr "ئیمەیڵ + ئاگادارکردنەوەی داشبۆرد"
+
+#: app/templates/admin/emails.html:561 app/templates/admin/emails.html:736
+msgid "Email Only"
+msgstr "تەنها ئیمەیڵ"
+
+#: app/templates/admin/emails.html:562 app/templates/admin/emails.html:737
+msgid "Dashboard Alert Only"
+msgstr "تەنها ئاگادارکردنەوەی داشبۆرد"
+
+#: app/templates/admin/emails.html:566 app/templates/admin/emails.html:741
+msgid "Who Receives It"
+msgstr "کێ وەریبگرێت"
+
+#: app/templates/admin/emails.html:568 app/templates/admin/emails.html:743
+msgid "All Administrators"
+msgstr "هەموو بەڕێوەبەران"
+
+#: app/templates/admin/emails.html:569
+msgid "Triggering User (Guest / Student / Staff)"
+msgstr "بەکارهێنەری ئەنجامدەر (میوان / قوتابی / ستاف)"
+
+#: app/templates/admin/emails.html:570 app/templates/admin/emails.html:745
+msgid "Subject Teacher(s)"
+msgstr "مامۆستای بابەت"
+
+#: app/templates/admin/emails.html:572 app/templates/admin/emails.html:747
+msgid "Custom Email Addresses"
+msgstr "ئیمەیڵی تایبەت"
+
+#: app/templates/admin/emails.html:585 app/templates/admin/emails.html:751
+msgid "Cooldown (Minutes)"
+msgstr "ماوەی چاوەڕوانی (خولەک)"
+
+#: app/templates/admin/emails.html:592
+msgid "Critical (Override Mute & Quota)"
+msgstr "گرنگ و بەپەلە (تێپەڕاندنی بێدەنگکردن و سنوور)"
+
+#: app/templates/admin/emails.html:601
+msgid "Placeholders:"
+msgstr "گۆڕاوەکان:"
+
+#: app/templates/admin/emails.html:610
+msgid "Message Body (English)"
+msgstr "دەقی پەیام (ئینگلیزی)"
+
+#: app/templates/admin/emails.html:614
+msgid "Subject (Kurdish — Optional)"
+msgstr "ناونیشان (کوردی — ئارەزوومەندانە)"
+
+#: app/templates/admin/emails.html:618
+msgid "Message Body (Kurdish — Optional)"
+msgstr "دەقی پەیام (کوردی — ئارەزوومەندانە)"
+
+#: app/templates/admin/emails.html:624
+msgid "Enable rule immediately"
+msgstr "یاساکە دەستبەجێ کارا بکە"
+
+#: app/templates/admin/emails.html:628
+msgid "Create Automation Rule"
+msgstr "دروستکردنی یاسای خۆکار"
+
+#: app/templates/admin/emails.html:649
+msgid "Paused"
+msgstr "ڕاگیراوە"
+
+#: app/templates/admin/emails.html:652
+msgid "Preset"
+msgstr "ئامادەکراو"
+
+#: app/templates/admin/emails.html:655
+msgid "Critical"
+msgstr "گرنگ"
+
+#: app/templates/admin/emails.html:664
+msgid "Times Triggered"
+msgstr "ژمارەی کارپێکردن"
+
+#: app/templates/admin/emails.html:665
+msgid "Fired:"
+msgstr "کارپێکراو:"
+
+#: app/templates/admin/emails.html:668
+msgid "Dry-Run Test"
+msgstr "تاقیکردنەوەی ئەزموونی"
+
+#: app/templates/admin/emails.html:673
+msgid "Pause"
+msgstr "ڕاگرتن"
+
+#: app/templates/admin/emails.html:673
+msgid "Enable"
+msgstr "کاراکردن"
+
+#: app/templates/admin/emails.html:680
+msgid "Delete this automation rule?"
+msgstr "ئەم یاسا خۆکارە دەسڕیتەوە؟"
+
+#: app/templates/admin/emails.html:693
+msgid "AND"
+msgstr "وە"
+
+#: app/templates/admin/emails.html:693
+msgid "OR"
+msgstr "یان"
+
+#: app/templates/admin/emails.html:698
+msgid "always when triggered"
+msgstr "هەمیشە لە کاتی ڕووداندا"
+
+#: app/templates/admin/emails.html:705
+msgid "Cooldown:"
+msgstr "چاوەڕوانی:"
+
+#: app/templates/admin/emails.html:723
+msgid "Trigger Event"
+msgstr "ڕووداو"
+
+#: app/templates/admin/emails.html:733
+msgid "Channels"
+msgstr "کەناڵەکان"
+
+#: app/templates/admin/emails.html:744
+msgid "Triggering User"
+msgstr "بەکارهێنەری ئەنجامدەر"
+
+#: app/templates/admin/emails.html:756
+msgid "Conditions JSON"
+msgstr "مەرجەکان (JSON)"
+
+#: app/templates/admin/emails.html:760
+msgid "Custom Recipient Emails"
+msgstr "ئیمەیڵەکانی وەرگری تایبەت"
+
+#: app/templates/admin/emails.html:785
+msgid "Critical Override"
+msgstr "تێپەڕاندنی گرنگ"
+
+#: app/templates/admin/emails.html:788
+msgid "Save Rule"
+msgstr "پاشەکەوتکردنی یاسا"
+
+#: app/templates/admin/emails.html:858
+msgid "Dry-Run Match: WOULD FIRE"
+msgstr "ئەنجامی ئەزموونی: کار دەکات"
+
+#: app/templates/admin/emails.html:859
+msgid "Dry-Run Result: WOULD NOT FIRE"
+msgstr "ئەنجامی ئەزموونی: کار ناکات"
+
+#: app/templates/admin/emails.html:863
+msgid "Recipients"
+msgstr "وەرگرەکان"
+
+#: app/templates/admin/emails.html:869
+msgid "Simulation failed."
+msgstr "تاقیکردنەوە سەرکەوتوو نەبوو."
+
+#: app/templates/admin/emails.html:882
 msgid "Recent Outbound Emails"
 msgstr "دوایین ئیمەیڵە نێردراوەکان"
 
-#: app/templates/admin/emails.html:494
+#: app/templates/admin/emails.html:885
 msgid "Clear all email logs?"
 msgstr "هەموو تۆمارەکانی ئیمەیڵ دەسڕیتەوە؟"
 
-#: app/templates/admin/emails.html:497 app/templates/admin/security.html:19
+#: app/templates/admin/emails.html:888 app/templates/admin/security.html:19
 msgid "Clear Logs"
 msgstr "پاککردنەوەی تۆمارەکان"
 
-#: app/templates/admin/emails.html:506 app/templates/admin/stats.html:175 app/templates/portal/dashboard.html:221
+#: app/templates/admin/emails.html:897 app/templates/admin/stats.html:175 app/templates/portal/dashboard.html:223
 #: app/templates/teacher/stats.html:137
 msgid "Date"
 msgstr "بەروار"
 
-#: app/templates/admin/emails.html:507
+#: app/templates/admin/emails.html:898
 msgid "Recipient"
 msgstr "وەرگر"
 
-#: app/templates/admin/emails.html:508
+#: app/templates/admin/emails.html:899
 msgid "Sender"
 msgstr "نێرەر"
 
-#: app/templates/admin/emails.html:509
+#: app/templates/admin/emails.html:900
 msgid "Template"
 msgstr "قاڵب"
 
-#: app/templates/admin/emails.html:512
+#: app/templates/admin/emails.html:903
 msgid "Subject / Details"
 msgstr "ناونیشان / وردەکاری"
 
-#: app/templates/admin/emails.html:525
+#: app/templates/admin/emails.html:916
 msgid "Sent"
 msgstr "نێردراو"
 
-#: app/templates/admin/emails.html:527
+#: app/templates/admin/emails.html:918
 msgid "Simulated"
 msgstr "تاقیکراو"
 
-#: app/templates/admin/emails.html:529 app/templates/teacher/stats.html:192
+#: app/templates/admin/emails.html:920
+msgid "Paused (Quota Guard)"
+msgstr "ڕاگیراوە (پاراستنی سنووری ناردن)"
+
+#: app/templates/admin/emails.html:922 app/templates/teacher/stats.html:192
 msgid "Failed"
 msgstr "کەوتوو"
 
-#: app/templates/admin/emails.html:540
+#: app/templates/admin/emails.html:933
 msgid "No emails logged yet."
 msgstr "هێشتا هیچ ئیمەیڵێک تۆمار نەکراوە."
 
@@ -4038,28 +4308,32 @@ msgstr "ڕاپۆرتەکانی هەڵە"
 msgid "Change Requests"
 msgstr "داواکاری گۆڕانکاری"
 
-#: app/templates/admin/notifications.html:43
+#: app/templates/admin/notifications.html:42
+msgid "Automation Rules"
+msgstr "یاسا خۆکارەکان"
+
+#: app/templates/admin/notifications.html:44
 msgid "Signup Requests"
 msgstr "داواکارییەکانی تۆماربوون"
 
-#: app/templates/admin/notifications.html:44
+#: app/templates/admin/notifications.html:45
 msgid "Pages Added"
 msgstr "پەڕە زیادکراوەکان"
 
-#: app/templates/admin/notifications.html:45
+#: app/templates/admin/notifications.html:46
 msgid "Pages Edited"
 msgstr "پەڕە دەستکاریکراوەکان"
 
-#: app/templates/admin/notifications.html:87 app/templates/teacher/dashboard.html:290
+#: app/templates/admin/notifications.html:91 app/templates/teacher/dashboard.html:290
 msgid "Unread"
 msgstr "نەخوێندراوە"
 
-#: app/templates/admin/notifications.html:111
+#: app/templates/admin/notifications.html:115
 msgid "Review Application"
 msgstr "پێداچوونەوەی داواکاری"
 
 # Feature 1: Pinned Subjects
-#: app/templates/admin/notifications.html:115 app/templates/teacher/private_builder.html:26
+#: app/templates/admin/notifications.html:119 app/templates/teacher/private_builder.html:26
 msgid "Open Subject"
 msgstr "کردنەوەی بابەت"
 
@@ -4283,7 +4557,7 @@ msgstr "سڕینەوەی هەموو فلتەرەکان"
 msgid "Exam Type"
 msgstr "جۆری تاقیکردنەوە"
 
-#: app/templates/admin/stats.html:53 app/templates/admin/stats.html:194 app/templates/portal/dashboard.html:234
+#: app/templates/admin/stats.html:53 app/templates/admin/stats.html:194 app/templates/portal/dashboard.html:236
 #: app/templates/teacher/stats.html:153
 msgid "Final Exam"
 msgstr "تاقیکردنەوەی کۆتایی"
@@ -4393,12 +4667,12 @@ msgstr "لەدایکبوون / تەمەن / ڕەگەز"
 msgid "Correct / Total"
 msgstr "دروست / کۆ"
 
-#: app/templates/admin/stats.html:182 app/templates/portal/dashboard.html:220 app/templates/portal/dashboard.html:520
+#: app/templates/admin/stats.html:182 app/templates/portal/dashboard.html:222 app/templates/portal/dashboard.html:522
 #: app/templates/teacher/stats.html:142
 msgid "Score"
 msgstr "نمرە"
 
-#: app/templates/admin/stats.html:193 app/templates/teacher/dashboard.html:537 app/templates/teacher/stats.html:152
+#: app/templates/admin/stats.html:193 app/templates/teacher/dashboard.html:566 app/templates/teacher/stats.html:152
 msgid "Quiz"
 msgstr "کویز"
 
@@ -4558,7 +4832,7 @@ msgstr "میوانی دڵنیاکراو"
 msgid "No Email"
 msgstr "بێ ئیمەیڵ"
 
-#: app/templates/portal/dashboard.html:48 app/templates/portal/dashboard.html:394
+#: app/templates/portal/dashboard.html:48 app/templates/portal/dashboard.html:396
 msgid "Unspecified"
 msgstr "دیاری نەکراو"
 
@@ -4603,148 +4877,152 @@ msgid "Admin Feedback Reply"
 msgstr "وەڵامی بەڕێوەبەر بۆ فیدباک"
 
 #: app/templates/portal/dashboard.html:159
+msgid "Automated Alert"
+msgstr "ئاگادارکردنەوەی خۆکار"
+
+#: app/templates/portal/dashboard.html:161
 msgid "Staff Message"
 msgstr "پەیامی ستاف"
 
-#: app/templates/portal/dashboard.html:198
+#: app/templates/portal/dashboard.html:200
 msgid "No notifications yet."
 msgstr "هێشتا هیچ ئاگادارکردنەوەیەک نییە."
 
-#: app/templates/portal/dashboard.html:207
+#: app/templates/portal/dashboard.html:209
 msgid "My Exam & Quiz Results"
 msgstr "ئەنجامەکانی تاقیکردنەوە و کویزەکانم"
 
-#: app/templates/portal/dashboard.html:219
+#: app/templates/portal/dashboard.html:221
 msgid "Assessment"
 msgstr "هەڵسەنگاندن"
 
-#: app/templates/portal/dashboard.html:232
+#: app/templates/portal/dashboard.html:234
 msgid "Quiz:"
 msgstr "کویز:"
 
-#: app/templates/portal/dashboard.html:237
+#: app/templates/portal/dashboard.html:239
 msgid "Prior Guest Score"
 msgstr "نمرەی پێشووی میوان"
 
-#: app/templates/portal/dashboard.html:253
+#: app/templates/portal/dashboard.html:255
 msgid "You have not taken any exams or quizzes yet."
 msgstr "هێشتا هیچ تاقیکردنەوە یان کویزێکت ئەنجام نەداوە."
 
-#: app/templates/portal/dashboard.html:261
+#: app/templates/portal/dashboard.html:263
 msgid "My Lecture Comments"
 msgstr "لێدوانەکانم لە وانەکاندا"
 
-#: app/templates/portal/dashboard.html:275
+#: app/templates/portal/dashboard.html:277
 msgid "Lesson Comment"
 msgstr "لێدوانی وانە"
 
-#: app/templates/portal/dashboard.html:298
+#: app/templates/portal/dashboard.html:300
 msgid "No comments posted yet."
 msgstr "هێشتا هیچ لێدوانێکت بڵاونەکردووەتەوە."
 
-#: app/templates/portal/dashboard.html:306
+#: app/templates/portal/dashboard.html:308
 msgid "My Feedback & Admin Replies"
 msgstr "فیدباکەکانم و وەڵامی بەڕێوەبەر"
 
-#: app/templates/portal/dashboard.html:314
+#: app/templates/portal/dashboard.html:316
 msgid "Page:"
 msgstr "پەڕە:"
 
-#: app/templates/portal/dashboard.html:321
+#: app/templates/portal/dashboard.html:323
 msgid "Administrator Reply"
 msgstr "وەڵامی بەڕێوەبەر"
 
-#: app/templates/portal/dashboard.html:327
+#: app/templates/portal/dashboard.html:329
 msgid "Awaiting Admin Reply"
 msgstr "چاوەڕوانی وەڵامی بەڕێوەبەرە"
 
-#: app/templates/portal/dashboard.html:333
+#: app/templates/portal/dashboard.html:335
 msgid "You have not sent any feedback from the footer yet."
 msgstr "هێشتا هیچ فیدباکێکت لە خوارەوەی پەڕەکەوە نەناردووە."
 
-#: app/templates/portal/dashboard.html:344
+#: app/templates/portal/dashboard.html:346
 msgid "My Account Settings"
 msgstr "ڕێکخستنەکانی هەژمارەکەم"
 
-#: app/templates/portal/dashboard.html:348
+#: app/templates/portal/dashboard.html:350
 msgid "Admins can edit students from the Student Roster or message this account directly."
 msgstr "بەڕێوەبەران دەتوانن لە لیستی قوتابیان زانیاری بگۆڕن یان ڕاستەوخۆ پەیام بۆ ئەم هەژمارە بنێرن."
 
-#: app/templates/portal/dashboard.html:358
+#: app/templates/portal/dashboard.html:360
 msgid "Direct Message"
 msgstr "پەیامی ڕاستەوخۆ"
 
-#: app/templates/portal/dashboard.html:362
+#: app/templates/portal/dashboard.html:364
 msgid "Send Message to User"
 msgstr "ناردنی پەیام بۆ بەکارهێنەر"
 
-#: app/templates/portal/dashboard.html:376
+#: app/templates/portal/dashboard.html:378
 msgid "Name (English)"
 msgstr "ناو (ئینگلیزی)"
 
-#: app/templates/portal/dashboard.html:380
+#: app/templates/portal/dashboard.html:382
 msgid "Name (Kurdish)"
 msgstr "ناو (کوردی)"
 
-#: app/templates/portal/dashboard.html:409
+#: app/templates/portal/dashboard.html:411
 msgid "Preferred Language"
 msgstr "زمانی دڵخواز"
 
-#: app/templates/portal/dashboard.html:420
+#: app/templates/portal/dashboard.html:422
 msgid "Email Notification Alerts"
 msgstr "ئاگادارکردنەوەی ئیمەیڵ"
 
-#: app/templates/portal/dashboard.html:423
+#: app/templates/portal/dashboard.html:425
 msgid "Turns off reply/message emails while keeping security and OTP emails active."
 msgstr "ئیمەیڵەکانی وەڵام و پەیام دەوەستێنێت بەڵام ئیمەیڵە ئەمنییەکان و OTP بە کارایی دەمێننەوە."
 
-#: app/templates/portal/dashboard.html:439
+#: app/templates/portal/dashboard.html:441
 msgid "Ask Teacher or Request Change"
 msgstr "پرسیار لە مامۆستا یان داوای گۆڕانکاری"
 
-#: app/templates/portal/dashboard.html:443
+#: app/templates/portal/dashboard.html:445
 msgid ""
 "Every message or department/email change request is automatically delivered to BOTH your selected Teacher and the "
 "Site Administrators."
 msgstr "هەموو پەیامێک یان داواکاری گۆڕینی بەش/ئیمەیڵ خۆکارانە دەگاتە هەردوو مامۆستا هەڵبژێردراوەکە و بەڕێوەبەرانی ماڵپەڕ."
 
-#: app/templates/portal/dashboard.html:449
+#: app/templates/portal/dashboard.html:451
 msgid "Request Type"
 msgstr "جۆری داواکاری"
 
-#: app/templates/portal/dashboard.html:451
+#: app/templates/portal/dashboard.html:453
 msgid "General Message / Question"
 msgstr "پەیامی گشتی / پرسیار"
 
-#: app/templates/portal/dashboard.html:452
+#: app/templates/portal/dashboard.html:454
 msgid "Account / Department / Email Change Request"
 msgstr "داواکاری گۆڕینی هەژمار / بەش / ئیمەیڵ"
 
-#: app/templates/portal/dashboard.html:457
+#: app/templates/portal/dashboard.html:459
 msgid "Choose Teacher"
 msgstr "مامۆستا هەڵبژێرە"
 
-#: app/templates/portal/dashboard.html:459
+#: app/templates/portal/dashboard.html:461
 msgid "All Assigned Teachers & Admins"
 msgstr "هەموو مامۆستایانی دیاریکراو و بەڕێوەبەران"
 
-#: app/templates/portal/dashboard.html:462
+#: app/templates/portal/dashboard.html:464
 msgid "Your Teacher"
 msgstr "مامۆستاکەت"
 
-#: app/templates/portal/dashboard.html:471
+#: app/templates/portal/dashboard.html:473
 msgid "Brief subject..."
 msgstr "سەردێڕێکی کورت..."
 
-#: app/templates/portal/dashboard.html:475
+#: app/templates/portal/dashboard.html:477
 msgid "Message Details"
 msgstr "وردەکاری پەیام"
 
-#: app/templates/portal/dashboard.html:477
+#: app/templates/portal/dashboard.html:479
 msgid "Write your question or requested change..."
 msgstr "پرسیارەکەت یان داواکاری گۆڕانکارییەکە بنووسە..."
 
-#: app/templates/portal/dashboard.html:481
+#: app/templates/portal/dashboard.html:483
 msgid "Send to Teacher & Admins"
 msgstr "ناردن بۆ مامۆستا و بەڕێوەبەران"
 
@@ -5045,78 +5323,82 @@ msgid "Portal Message / Change Request"
 msgstr "پەیامی پۆرتاڵ / داواکاری گۆڕانکاری"
 
 #: app/templates/teacher/dashboard.html:369 app/templates/teacher/notifications.html:88
+msgid "Automation Alert"
+msgstr "ئاگادارکردنەوەی خۆکار"
+
+#: app/templates/teacher/dashboard.html:398 app/templates/teacher/notifications.html:112
 msgid "Lecture Comment"
 msgstr "لێدوانی وانە"
 
-#: app/templates/teacher/dashboard.html:403
+#: app/templates/teacher/dashboard.html:432
 msgid "No unread notifications"
 msgstr "هیچ ئاگادارکردنەوەیەکی نەخوێندراوە نییە"
 
-#: app/templates/teacher/dashboard.html:429
+#: app/templates/teacher/dashboard.html:458
 msgid "Settings"
 msgstr "ڕێکخستنەکان"
 
-#: app/templates/teacher/dashboard.html:432
+#: app/templates/teacher/dashboard.html:461
 msgid "Edit Name"
 msgstr "دەستکاریکردنی ناو"
 
-#: app/templates/teacher/dashboard.html:438
+#: app/templates/teacher/dashboard.html:467
 msgid "This cannot be undone."
 msgstr "ئەمە پاشگەزبوونەوەی بۆ نییە."
 
-#: app/templates/teacher/dashboard.html:439
+#: app/templates/teacher/dashboard.html:468
 msgid "Delete Subject"
 msgstr "سڕینەوەی بابەت"
 
-#: app/templates/teacher/dashboard.html:481
+#: app/templates/teacher/dashboard.html:510
 msgid "Exam: Student-Only"
 msgstr "تاقیکردنەوە: تەنها خوێندکار"
 
-#: app/templates/teacher/dashboard.html:483
+#: app/templates/teacher/dashboard.html:512
 msgid "Exam: Public"
 msgstr "تاقیکردنەوە: گشتی"
 
-#: app/templates/teacher/dashboard.html:487
+#: app/templates/teacher/dashboard.html:516
 msgid "Student-Only"
 msgstr "تەنها خوێندکار"
 
-#: app/templates/teacher/dashboard.html:502
+#: app/templates/teacher/dashboard.html:531
 msgid "My Name: Shown"
 msgstr "ناوم: پیشاندراوە"
 
-#: app/templates/teacher/dashboard.html:504
+#: app/templates/teacher/dashboard.html:533
 msgid "My Name: Hidden"
 msgstr "ناوم: شاردراوەتەوە"
 
-#: app/templates/teacher/dashboard.html:510
+#: app/templates/teacher/dashboard.html:539
 msgid "Hide Name"
 msgstr "شاردنەوەی ناو"
 
-#: app/templates/teacher/dashboard.html:512
+#: app/templates/teacher/dashboard.html:541
 msgid "Show Name"
 msgstr "پیشاندانی ناو"
 
-#: app/templates/teacher/dashboard.html:522
+#: app/templates/teacher/dashboard.html:551
 msgid "Manage Content"
 msgstr "بەڕێوەبردنی ناوەڕۆک"
 
-#: app/templates/teacher/dashboard.html:530
+#: app/templates/teacher/dashboard.html:559
 msgid "Add Study Page"
 msgstr "زیادکردنی پەڕەی خوێندن"
 
-#: app/templates/teacher/dashboard.html:531
+#: app/templates/teacher/dashboard.html:560
 msgid "Page"
 msgstr "پەڕە"
 
-#: app/templates/teacher/dashboard.html:536
+#: app/templates/teacher/dashboard.html:565
 msgid "Add Quiz Question"
 msgstr "زیادکردنی پرسیاری کویز"
 
-#: app/templates/teacher/dashboard.html:559
+#: app/templates/teacher/dashboard.html:588
 msgid "No Subjects Assigned"
 msgstr "هیچ بابەتێک دیاری نەکراوە"
 
-#: app/templates/teacher/dashboard.html:560
+#: app/templates/teacher/dashboard.html:589
 msgid ""
 "Please contact the Headmaster to have a subject assigned to your\n"
 "                account."

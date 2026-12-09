@@ -380,7 +380,7 @@ class AdminNotification(db.Model):
         'teacher_message', 'teacher_request',
         'comment_added', 'user_feedback',
         'error_report', 'account_change_request',
-        'portal_message', 'backup_alert',
+        'portal_message', 'backup_alert', 'automation_rule',
     ]
 
     id = db.Column(db.Integer, primary_key=True)
@@ -1115,3 +1115,56 @@ class PortalNotification(db.Model):
 
     def __repr__(self):
         return f"PortalNotification({self.notification_type} -> {self.recipient_type}:{self.guest_account_id or self.student_record_id})"
+
+
+# ==========================================
+# 22. MODULAR IF-THEN AUTOMATION RULE ENGINE (v0.9.6)
+# ==========================================
+class AutomationRule(db.Model):
+    """
+    Admin-configured visual IF-This-Then-Notify/Email rule.
+    Evaluates safe structured conditions (no eval) on application events and dispatches
+    localized Email and/or In-App Dashboard notifications.
+    """
+    __tablename__ = 'automation_rule'
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    trigger_event = db.Column(db.String(60), nullable=False, index=True)
+    match_mode = db.Column(db.String(10), nullable=False, default='all')  # 'all' (AND) | 'any' (OR)
+    conditions_json = db.Column(db.Text, nullable=False, default='[]')
+
+    action_channels = db.Column(db.String(40), nullable=False, default='both')  # 'email' | 'in_app' | 'both'
+    recipient_target = db.Column(db.String(40), nullable=False, default='all_admins')  # 'actor' | 'subject_teachers' | 'all_admins' | 'all_teachers' | 'custom_email'
+    custom_recipients = db.Column(db.Text, nullable=True)
+
+    subject_en = db.Column(db.String(200), nullable=False)
+    subject_ku = db.Column(db.String(200), nullable=True)
+    body_en = db.Column(db.Text, nullable=False)
+    body_ku = db.Column(db.Text, nullable=True)
+
+    is_critical = db.Column(db.Boolean, default=False)  # Overrides recipient email mute & quota guard
+    cooldown_minutes = db.Column(db.Integer, nullable=False, default=0)
+    is_enabled = db.Column(db.Boolean, default=True, index=True)
+    is_preset = db.Column(db.Boolean, default=False)
+    preset_key = db.Column(db.String(50), unique=True, nullable=True)
+
+    trigger_count = db.Column(db.Integer, nullable=False, default=0)
+    last_triggered_at = db.Column(db.DateTime, nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    created_by = db.relationship('User', foreign_keys=[created_by_id])
+
+    def parsed_conditions(self):
+        import json
+        try:
+            data = json.loads(self.conditions_json or '[]')
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def __repr__(self):
+        return f"AutomationRule('{self.name}', Trigger: {self.trigger_event}, Enabled: {self.is_enabled})"

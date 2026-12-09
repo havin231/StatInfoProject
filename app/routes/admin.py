@@ -1,5 +1,6 @@
+import json
 from datetime import datetime
-from flask import Blueprint, render_template, url_for, flash, redirect, abort, request
+from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify
 from flask_babel import gettext as _
 from flask_login import login_required, current_user
 from sqlalchemy import or_
@@ -10,7 +11,7 @@ from app import db
 from app.models import (
     SystemCommand, AdminNotification, PageComment, Subject, Page,
     TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog,
-    EmailSenderAccount, ErrorReport, SecurityLog
+    EmailSenderAccount, ErrorReport, SecurityLog, AutomationRule
 )
 from app.forms import (
     BulkImportForm, CommandForm, CommentReplyForm,
@@ -21,6 +22,10 @@ from app.email_service import (
     sync_primary_sender_from_settings, sync_settings_from_primary_sender,
     get_email_pool_status, validate_real_email, send_email, send_templated_email,
     log_security_event
+)
+from app.automation_engine import (
+    TRIGGER_DEFINITIONS, OPERATOR_DEFINITIONS, emit_event,
+    ensure_starter_automation_rules
 )
 
 admin = Blueprint('admin', __name__)
@@ -429,13 +434,14 @@ def admin_emails():
     settings = get_email_settings()
     ensure_primary_sender_account(settings)
     templates_list = ensure_default_email_templates()
+    rules_list = ensure_starter_automation_rules()
     logs = EmailLog.query.order_by(EmailLog.created_at.desc(), EmailLog.id.desc()).limit(50).all()
     pool_status = get_email_pool_status()
 
     settings_form = EmailSettingsForm(obj=settings)
     sender_form = EmailSenderAccountForm()
     active_tab = request.args.get('tab', 'settings').strip().lower()
-    if active_tab not in ('settings', 'templates', 'logs'):
+    if active_tab not in ('settings', 'templates', 'rules', 'logs'):
         active_tab = 'settings'
 
     return render_template(
@@ -445,6 +451,9 @@ def admin_emails():
         sender_form=sender_form,
         pool_status=pool_status,
         templates=templates_list,
+        rules=rules_list,
+        trigger_defs=TRIGGER_DEFINITIONS,
+        operator_defs=OPERATOR_DEFINITIONS,
         logs=logs,
         active_tab=active_tab,
         template_form=EmailTemplateForm()
@@ -728,6 +737,211 @@ def clear_email_logs():
         flash(_('Error clearing logs: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('admin.admin_emails', tab='logs'))
+
+
+def _parse_conditions_from_form(form_data):
+    """Parse structured IF conditions from dynamic arrays or JSON input safely."""
+    valid_ops = {op[0] for op in OPERATOR_DEFINITIONS}
+    raw_json = (form_data.get('conditions_json') or '').strip()
+    if raw_json:
+        try:
+            loaded = json.loads(raw_json)
+            if isinstance(loaded, list):
+                cleaned = []
+                for item in loaded:
+                    if not isinstance(item, dict):
+                        continue
+                    f_name = (item.get('field') or '').strip()[:60]
+                    op = (item.get('op') or 'eq').strip()
+                    if op not in valid_ops:
+                        op = 'eq'
+                    val = str(item.get('value') if item.get('value') is not None else '')[:200]
+                    if f_name:
+                        cleaned.append({'field': f_name, 'op': op, 'value': val})
+                return cleaned
+        except Exception:
+            pass
+
+    fields = form_data.getlist('cond_field')
+    ops = form_data.getlist('cond_op')
+    vals = form_data.getlist('cond_value')
+    conditions = []
+    for idx, f_raw in enumerate(fields):
+        f_name = (f_raw or '').strip()[:60]
+        if not f_name:
+            continue
+        op = (ops[idx] if idx < len(ops) else 'eq').strip()
+        if op not in valid_ops:
+            op = 'eq'
+        val = (vals[idx] if idx < len(vals) else '').strip()[:200]
+        conditions.append({'field': f_name, 'op': op, 'value': val})
+    return conditions
+
+
+@admin.route('/admin/emails/rules/create', methods=['POST'])
+@login_required
+def create_automation_rule():
+    """Create a custom Admin IF-This-Then-Notify/Email AutomationRule."""
+    if not current_user.is_admin:
+        abort(403)
+
+    name = (request.form.get('name') or '').strip()[:150]
+    trigger_event = (request.form.get('trigger_event') or '').strip()
+    match_mode = (request.form.get('match_mode') or 'all').strip().lower()
+    if match_mode not in ('all', 'any'):
+        match_mode = 'all'
+
+    action_channels = (request.form.get('action_channels') or 'both').strip().lower()
+    if action_channels not in ('email', 'in_app', 'both'):
+        action_channels = 'both'
+
+    recipient_target = (request.form.get('recipient_target') or 'all_admins').strip().lower()
+    if recipient_target not in ('actor', 'subject_teachers', 'all_admins', 'all_teachers', 'custom_email'):
+        recipient_target = 'all_admins'
+
+    subject_en = (request.form.get('subject_en') or '').strip()[:200]
+    body_en = (request.form.get('body_en') or '').strip()[:5000]
+    subject_ku = (request.form.get('subject_ku') or '').strip()[:200] or None
+    body_ku = (request.form.get('body_ku') or '').strip()[:5000] or None
+
+    if not name or trigger_event not in TRIGGER_DEFINITIONS or not subject_en or not body_en:
+        flash(_('Rule name, valid trigger, English subject, and English body are required.'), 'danger')
+        return redirect(url_for('admin.admin_emails', tab='rules'))
+
+    conditions = _parse_conditions_from_form(request.form)
+    cooldown_raw = request.form.get('cooldown_minutes', type=int) or 0
+
+    rule = AutomationRule(
+        name=name,
+        description=(request.form.get('description') or '').strip()[:500] or None,
+        trigger_event=trigger_event,
+        match_mode=match_mode,
+        conditions_json=json.dumps(conditions),
+        action_channels=action_channels,
+        recipient_target=recipient_target,
+        custom_recipients=(request.form.get('custom_recipients') or '').strip()[:1000] or None,
+        subject_en=subject_en,
+        subject_ku=subject_ku,
+        body_en=body_en,
+        body_ku=body_ku,
+        is_critical=bool(request.form.get('is_critical')),
+        cooldown_minutes=max(0, min(10080, cooldown_raw)),
+        is_enabled=bool(request.form.get('is_enabled')),
+        is_preset=False,
+        created_by_id=current_user.id,
+    )
+    try:
+        db.session.add(rule)
+        db.session.commit()
+        flash(_('Automation rule "%(name)s" created.', name=rule.name), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error creating rule: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='rules'))
+
+
+@admin.route('/admin/emails/rules/<int:rule_id>/update', methods=['POST'])
+@login_required
+def update_automation_rule(rule_id):
+    """Edit an existing AutomationRule cleanly."""
+    if not current_user.is_admin:
+        abort(403)
+
+    rule = AutomationRule.query.get_or_404(rule_id)
+    name = (request.form.get('name') or rule.name).strip()[:150]
+    trigger_event = (request.form.get('trigger_event') or rule.trigger_event).strip()
+    match_mode = (request.form.get('match_mode') or rule.match_mode).strip().lower()
+    action_channels = (request.form.get('action_channels') or rule.action_channels).strip().lower()
+    recipient_target = (request.form.get('recipient_target') or rule.recipient_target).strip().lower()
+    subject_en = (request.form.get('subject_en') or '').strip()[:200]
+    body_en = (request.form.get('body_en') or '').strip()[:5000]
+
+    if not name or trigger_event not in TRIGGER_DEFINITIONS or not subject_en or not body_en:
+        flash(_('Rule name, valid trigger, English subject, and English body are required.'), 'danger')
+        return redirect(url_for('admin.admin_emails', tab='rules'))
+
+    rule.name = name
+    rule.description = (request.form.get('description') or '').strip()[:500] or None
+    rule.trigger_event = trigger_event
+    rule.match_mode = match_mode if match_mode in ('all', 'any') else 'all'
+    if 'cond_field' in request.form or 'conditions_json' in request.form:
+        rule.conditions_json = json.dumps(_parse_conditions_from_form(request.form))
+    rule.action_channels = action_channels if action_channels in ('email', 'in_app', 'both') else 'both'
+    rule.recipient_target = (
+        recipient_target if recipient_target in ('actor', 'subject_teachers', 'all_admins', 'all_teachers', 'custom_email')
+        else 'all_admins'
+    )
+    rule.custom_recipients = (request.form.get('custom_recipients') or '').strip()[:1000] or None
+    rule.subject_en = subject_en
+    rule.subject_ku = (request.form.get('subject_ku') or '').strip()[:200] or None
+    rule.body_en = body_en
+    rule.body_ku = (request.form.get('body_ku') or '').strip()[:5000] or None
+    rule.is_critical = bool(request.form.get('is_critical'))
+    rule.cooldown_minutes = max(0, min(10080, request.form.get('cooldown_minutes', type=int) or 0))
+    rule.is_enabled = bool(request.form.get('is_enabled'))
+
+    try:
+        db.session.commit()
+        flash(_('Updated rule "%(name)s".', name=rule.name), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating rule: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='rules'))
+
+
+@admin.route('/admin/emails/rules/<int:rule_id>/toggle', methods=['POST'])
+@login_required
+def toggle_automation_rule(rule_id):
+    """Enable or disable an AutomationRule in one click."""
+    if not current_user.is_admin:
+        abort(403)
+
+    rule = AutomationRule.query.get_or_404(rule_id)
+    rule.is_enabled = not bool(rule.is_enabled)
+    db.session.commit()
+    flash(
+        _('Rule "%(name)s" enabled.', name=rule.name) if rule.is_enabled
+        else _('Rule "%(name)s" paused.', name=rule.name),
+        'info'
+    )
+    return redirect(url_for('admin.admin_emails', tab='rules'))
+
+
+@admin.route('/admin/emails/rules/<int:rule_id>/delete', methods=['POST'])
+@login_required
+def delete_automation_rule(rule_id):
+    """Delete an AutomationRule permanently."""
+    if not current_user.is_admin:
+        abort(403)
+
+    rule = AutomationRule.query.get_or_404(rule_id)
+    r_name = rule.name
+    db.session.delete(rule)
+    db.session.commit()
+    flash(_('Deleted rule "%(name)s".', name=r_name), 'info')
+    return redirect(url_for('admin.admin_emails', tab='rules'))
+
+
+@admin.route('/admin/emails/rules/<int:rule_id>/simulate', methods=['POST'])
+@login_required
+def simulate_automation_rule(rule_id):
+    """Dry-run simulator: evaluate conditions & preview messages WITHOUT sending or logging."""
+    if not current_user.is_admin:
+        abort(403)
+
+    rule = AutomationRule.query.get_or_404(rule_id)
+    trig_def = TRIGGER_DEFINITIONS.get(rule.trigger_event, {})
+    sample_payload = dict(trig_def.get('sample_payload') or {})
+
+    body_data = request.get_json(silent=True) or {}
+    if isinstance(body_data, dict):
+        override = body_data.get('payload') if isinstance(body_data.get('payload'), dict) else body_data
+        sample_payload.update(override)
+
+    result = emit_event(rule.trigger_event, payload=sample_payload, dry_run_rule=rule)
+    return jsonify(status='ok', rule_name=rule.name, simulation=result)
 
 
 # ==============================================================================

@@ -462,6 +462,21 @@ def add_page_comment(slug, page_id):
         try:
             db.session.add(staff_comment)
             db.session.commit()
+            from app.automation_engine import emit_event
+            emit_event('comment_posted', {
+                'author_name': current_user.username,
+                'actor_name': current_user.username,
+                'actor_type': 'user',
+                'actor_id': current_user.id,
+                'actor_email': current_user.email,
+                'author_email': current_user.email,
+                'author_type': 'admin' if current_user.is_admin else 'teacher',
+                'subject_id': target_subject.id,
+                'page_id': target_lecture.id,
+                'subject_name': target_subject.name,
+                'lesson_title': target_lecture.title,
+                'comment_text': comment_text,
+            })
             flash(_('Your comment has been posted!'), 'success')
         except Exception as e:
             db.session.rollback()
@@ -595,6 +610,32 @@ def add_page_comment(slug, page_id):
 
         db.session.commit()
         mirror_comment_email_to_admins(new_comment, target_subject, target_lecture)
+        from app.automation_engine import emit_event
+        emit_event('comment_posted', {
+            'author_name': author_name,
+            'actor_name': author_name,
+            'actor_type': 'guest' if guest_account_id else '',
+            'actor_id': guest_account_id,
+            'actor_email': author_email,
+            'author_email': author_email,
+            'author_type': 'guest',
+            'subject_id': target_subject.id,
+            'page_id': target_lecture.id,
+            'subject_name': target_subject.name,
+            'lesson_title': target_lecture.title,
+            'comment_text': comment_text,
+        })
+        if generated_code and new_guest_obj:
+            emit_event('guest_registered', {
+                'name': author_name,
+                'actor_name': author_name,
+                'actor_type': 'guest',
+                'actor_id': new_guest_obj.id,
+                'actor_email': author_email,
+                'email': author_email,
+                'guest_code': generated_code,
+                'source': 'comment',
+            })
         if generated_code and new_guest_obj:
             send_templated_email(
                 'guest_unified_code',
@@ -795,6 +836,23 @@ def submit_private_exam(token):
             student_record_id=student.id
         ))
         db.session.commit()
+        from app.automation_engine import emit_event
+        emit_event('exam_submitted', {
+            'score': final_percentage,
+            'correct_count': correct_choices_count,
+            'total_questions': total_exam_questions,
+            'subject_id': target_subject.id,
+            'subject_name': target_subject.name,
+            'exam_type': 'private',
+            'taker_type': 'student',
+            'actor_type': 'student',
+            'actor_id': student.id,
+            'actor_name': student.name_en,
+            'taker_name': student.name_en,
+            'actor_email': student.email,
+            'taker_email': student.email,
+            'taker_gender': student.gender,
+        })
     except Exception as e:
         db.session.rollback()
         flash(_('Error saving exam result: %(error)s', error=str(e)), 'danger')
@@ -955,6 +1013,42 @@ def submit_exam(slug):
             taker_gender=taker_gender
         ))
         db.session.commit()
+        from app.automation_engine import emit_event
+        ev_student = Student.query.get(student_record_id) if student_record_id else None
+        ev_taker_type = 'student' if ev_student else ('guest' if guest_account_id else 'legacy_guest')
+        ev_actor_type = 'student' if ev_student else ('guest' if guest_account_id else '')
+        ev_actor_id = student_record_id or guest_account_id
+        ev_actor_name = (ev_student.name_en if ev_student else (taker_name or 'Guest'))
+        ev_actor_email = (ev_student.email if ev_student else taker_email) or ''
+        ev_gender = (ev_student.gender if ev_student else taker_gender) or ''
+        emit_event('exam_submitted', {
+            'score': final_percentage,
+            'correct_count': correct_choices_count,
+            'total_questions': total_exam_questions,
+            'subject_id': target_subject.id,
+            'page_id': page_id,
+            'subject_name': target_subject.name,
+            'exam_type': 'quiz' if page_id else 'final',
+            'taker_type': ev_taker_type,
+            'actor_type': ev_actor_type,
+            'actor_id': ev_actor_id,
+            'actor_name': ev_actor_name,
+            'taker_name': ev_actor_name,
+            'actor_email': ev_actor_email,
+            'taker_email': ev_actor_email,
+            'taker_gender': ev_gender,
+        })
+        if generated_guest_code and taker_email and guest_account_id:
+            emit_event('guest_registered', {
+                'name': taker_name or 'Guest',
+                'actor_name': taker_name or 'Guest',
+                'actor_type': 'guest',
+                'actor_id': guest_account_id,
+                'actor_email': taker_email,
+                'email': taker_email,
+                'guest_code': generated_guest_code,
+                'source': 'exam',
+            })
     except Exception as e:
         db.session.rollback()
         flash(_('Error saving exam result: %(error)s', error=str(e)), 'danger')
@@ -1186,6 +1280,28 @@ def submit_feedback():
         db.session.add(notif)
         db.session.commit()
         mirror_admin_notification_emails(notif, action_url=url_for('portal.admin_feedback', _external=True))
+        from app.automation_engine import emit_event
+        emit_event('feedback_submitted', {
+            'author_name': actor_name,
+            'actor_name': actor_name,
+            'actor_type': 'guest' if fb_guest_id else ('student' if fb_student_id else ('user' if fb_user_id else actor_type)),
+            'actor_id': fb_guest_id or fb_student_id or fb_user_id,
+            'actor_email': fb_author_email,
+            'author_email': fb_author_email,
+            'source_page': source_page,
+            'feedback_text': feedback_text,
+        })
+        if generated_code and guest_email_for_mail and fb_guest_id:
+            emit_event('guest_registered', {
+                'name': guest_name_for_mail,
+                'actor_name': guest_name_for_mail,
+                'actor_type': 'guest',
+                'actor_id': fb_guest_id,
+                'actor_email': guest_email_for_mail,
+                'email': guest_email_for_mail,
+                'guest_code': generated_code,
+                'source': 'feedback',
+            })
         if generated_code and guest_email_for_mail:
             send_templated_email(
                 'guest_unified_code',

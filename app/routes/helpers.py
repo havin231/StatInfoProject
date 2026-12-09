@@ -73,6 +73,21 @@ def generate_exam_guest_code(length=8):
     return _generate_unique_8char_code(length)
 
 
+def generate_unique_portal_code():
+    """
+    Generate a unique 6-digit numeric portal confirmation code guaranteed unique
+    across both GuestAccount.portal_code and Student.portal_code.
+    """
+    from app.models import GuestAccount, Student
+    while True:
+        code = f"{secrets.randbelow(1000000):06d}"
+        if (
+            not GuestAccount.query.filter_by(portal_code=code).first()
+            and not Student.query.filter_by(portal_code=code).first()
+        ):
+            return code
+
+
 def find_guest_by_email(raw_email):
     """
     Return the first Guest record matching a normalized email address across

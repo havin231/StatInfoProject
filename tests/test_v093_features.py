@@ -539,8 +539,8 @@ def test_26csv_backup_and_restore_preserves_guest_accounts_and_email_center(app,
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
-        assert len(names) == 26
-        for expected in ('23_guest_accounts.csv', '24_email_settings.csv', '25_email_templates.csv', '26_email_logs.csv'):
+        assert len(names) == 29
+        for expected in ('23_guest_accounts.csv', '24_email_settings.csv', '25_email_templates.csv', '26_email_logs.csv', '27_email_senders.csv', '28_error_reports.csv', '29_security_logs.csv'):
             assert expected in names
 
     # Wipe clean, re-setup temp admin, and restore from 26-CSV zip

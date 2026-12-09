@@ -1,4 +1,5 @@
-from flask import Flask
+from datetime import timedelta
+from flask import Flask, render_template, session
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
 from flask_login import LoginManager
@@ -7,7 +8,6 @@ from flask_wtf.csrf import CSRFProtect
 from flask_babel import Babel, get_locale as babel_get_locale
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from flask import session
 from config import Config
 
 def select_locale():
@@ -76,6 +76,7 @@ def create_app(config_class=Config):
     """
     app = Flask(__name__)
     app.config.from_object(config_class)
+    app.config.setdefault('PERMANENT_SESSION_LIFETIME', timedelta(days=7))
 
     @app.context_processor
     def inject_locale():
@@ -174,6 +175,31 @@ def create_app(config_class=Config):
             "ALTER TABLE tool ADD COLUMN description_kurdish TEXT",
             "ALTER TABLE site_info ADD COLUMN content_kurdish TEXT",
             "ALTER TABLE user ADD COLUMN email_verified BOOLEAN DEFAULT 1",
+            "ALTER TABLE user ADD COLUMN email_notifications_enabled BOOLEAN DEFAULT 1",
+            "ALTER TABLE user ADD COLUMN admin_email_notif_types TEXT",
+            "ALTER TABLE user ADD COLUMN email_digest_mode VARCHAR(20) DEFAULT 'instant'",
+            "ALTER TABLE student_record ADD COLUMN email VARCHAR(120)",
+            "ALTER TABLE student_record ADD COLUMN email_verified BOOLEAN DEFAULT 1",
+            "ALTER TABLE student_record ADD COLUMN email_notifications_enabled BOOLEAN DEFAULT 1",
+            "ALTER TABLE student_record ADD COLUMN preferred_lang VARCHAR(10) DEFAULT 'en'",
+            "ALTER TABLE student_record ADD COLUMN portal_code VARCHAR(16)",
+            "ALTER TABLE student_record ADD COLUMN linked_guest_account_id INTEGER",
+            "ALTER TABLE guest_account ADD COLUMN email_notifications_enabled BOOLEAN DEFAULT 1",
+            "ALTER TABLE guest_account ADD COLUMN preferred_lang VARCHAR(10) DEFAULT 'en'",
+            "ALTER TABLE guest_account ADD COLUMN portal_code VARCHAR(16)",
+            "ALTER TABLE email_settings ADD COLUMN auto_backup_enabled BOOLEAN DEFAULT 1",
+            "ALTER TABLE email_settings ADD COLUMN backup_interval_hours INTEGER DEFAULT 6",
+            "ALTER TABLE email_settings ADD COLUMN backup_recipient_mode VARCHAR(20) DEFAULT 'first_admin'",
+            "ALTER TABLE email_settings ADD COLUMN backup_custom_emails TEXT",
+            "ALTER TABLE email_settings ADD COLUMN backup_cron_token VARCHAR(64)",
+            "ALTER TABLE email_settings ADD COLUMN last_auto_backup_at DATETIME",
+            "ALTER TABLE email_settings ADD COLUMN last_backup_filename VARCHAR(200)",
+            "ALTER TABLE email_settings ADD COLUMN last_backup_size_kb INTEGER",
+            "ALTER TABLE email_settings ADD COLUMN last_backup_status VARCHAR(120)",
+            "ALTER TABLE email_settings ADD COLUMN quota_pause_threshold_pct INTEGER DEFAULT 85",
+            "ALTER TABLE email_settings ADD COLUMN last_digest_sent_at DATETIME",
+            "ALTER TABLE email_log ADD COLUMN sender_account_id INTEGER",
+            "ALTER TABLE email_log ADD COLUMN email_category VARCHAR(20) DEFAULT 'essential'",
             "ALTER TABLE exam_result ADD COLUMN guest_account_id INTEGER",
             "ALTER TABLE exam_result ADD COLUMN taker_email VARCHAR(120)",
             "ALTER TABLE page_comment ADD COLUMN guest_account_id INTEGER",
@@ -187,5 +213,19 @@ def create_app(config_class=Config):
                     conn.commit()
             except Exception:
                 pass
+
+    @app.errorhandler(500)
+    def handle_internal_error(err):
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        report = None
+        try:
+            from app.email_service import record_server_error
+            report = record_server_error(err, status_code=500)
+        except Exception as log_exc:
+            app.logger.error(f"Failed to record 500 error report: {log_exc}")
+        return render_template('errors/500.html', error_report=report), 500
 
     return app

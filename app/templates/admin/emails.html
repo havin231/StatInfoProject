@@ -43,11 +43,47 @@
 </ul>
 
 {% if active_tab == 'settings' %}
+<!-- COMBINED DAILY EMAIL QUOTA METER -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div>
+                <span class="fw-bold small text-uppercase text-muted">
+                    <i class="fas fa-tachometer-alt me-1 text-primary"></i>{{ _('Combined Daily Email Pool Quota') }}
+                </span>
+                <span class="badge bg-secondary ms-2 font-monospace">{{ pool_status.total_sent }} / {{ pool_status.total_limit }}</span>
+                <span class="badge {{ 'bg-danger' if pool_status.notifications_paused else 'bg-success-subtle text-success-emphasis border border-success-subtle' }} ms-1">
+                    {{ pool_status.used_pct }}%
+                </span>
+            </div>
+            <div class="small text-muted">
+                {% if pool_status.notifications_paused %}
+                <span class="text-danger fw-bold"><i class="fas fa-pause-circle me-1"></i>{{ _('Non-essential notification emails paused to protect quota!') }}</span>
+                {% else %}
+                <span class="text-success"><i class="fas fa-check-circle me-1"></i>{{ _('Healthy quota — essential + notification emails active') }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="progress" style="height: 10px;">
+            <div class="progress-bar {{ 'bg-danger' if pool_status.used_pct >= pool_status.threshold_pct else ('bg-warning' if pool_status.used_pct >= 60 else 'bg-success') }}"
+                style="width: {{ [pool_status.used_pct, 100]|min }}%;"></div>
+        </div>
+        <div class="d-flex justify-content-between small text-muted mt-1">
+            <span>{{ _('Remaining today across %(cnt)s active sender(s): %(rem)s', cnt=(pool_status.senders|selectattr('is_active')|list|length), rem=pool_status.remaining) }}</span>
+            {% if pool_status.backup_extended %}
+            <span class="text-warning-emphasis fw-semibold">
+                <i class="fas fa-clock me-1"></i>{{ _('Auto-backup interval auto-extended to %(hrs)sh to save quota', hrs=pool_status.effective_backup_hours) }}
+            </span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
 <div class="row g-4">
     <div class="col-lg-8">
         <div class="card shadow-sm card-accent border-0 mb-4">
             <div class="card-header bg-transparent fw-bold border-bottom">
-                <i class="fas fa-paper-plane me-2 text-primary"></i>{{ _('Sender Email & Delivery Provider') }}
+                <i class="fas fa-paper-plane me-2 text-primary"></i>{{ _('Primary Sender Email & Delivery Provider') }}
             </div>
             <div class="card-body p-4">
                 <form method="POST" action="{{ url_for('admin.update_email_settings') }}">
@@ -128,9 +164,17 @@
                             {{ settings_form.check_mx_records(class="form-check-input", role="switch") }}
                             {{ settings_form.check_mx_records.label(class="form-check-label fw-semibold small") }}
                         </div>
-                        <div class="form-check form-switch">
+                        <div class="form-check form-switch mb-2">
                             {{ settings_form.require_email_verification(class="form-check-input", role="switch") }}
                             {{ settings_form.require_email_verification.label(class="form-check-label fw-semibold small") }}
+                        </div>
+                        <div class="row g-2 align-items-center mt-2">
+                            <div class="col-auto">
+                                <label class="form-label small fw-bold mb-0">{{ _('Pause Notifications At Quota') }} (%):</label>
+                            </div>
+                            <div class="col-3 col-md-2">
+                                {{ settings_form.quota_pause_threshold_pct(class="form-control form-control-sm", type="number", min=10, max=100) }}
+                            </div>
                         </div>
                     </div>
 
@@ -138,6 +182,182 @@
                         <i class="fas fa-save me-2"></i>{{ _('Save Email Settings') }}
                     </button>
                 </form>
+            </div>
+        </div>
+
+        <!-- MULTI-SENDER FAILOVER POOL CARD -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-transparent d-flex justify-content-between align-items-center border-bottom">
+                <span class="fw-bold"><i class="fas fa-layer-group me-2 text-success"></i>{{ _('Multi-Sender Failover Pool') }}</span>
+                <span class="small text-muted">{{ _('Automatically switches to Priority 2+ when Priority 1 hits its limit or fails') }}</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="d-flex flex-column gap-3 mb-4">
+                    {% for snd in pool_status.senders %}
+                    {% set snd_stat = pool_status.per_sender.get(snd.id, {}) %}
+                    <div class="p-3 rounded border bg-body-tertiary">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <div>
+                                <span class="badge bg-primary me-1">#{{ snd.priority }}</span>
+                                <strong>{{ snd.label }}</strong>
+                                <span class="small text-muted font-monospace ms-1">&lt;{{ snd.sender_email }}&gt;</span>
+                                <span class="badge bg-info-subtle text-info-emphasis border ms-1">{{ snd.provider }}</span>
+                                {% if not snd.is_active %}
+                                <span class="badge bg-secondary ms-1">{{ _('Disabled') }}</span>
+                                {% elif snd_stat.get('in_cooldown') %}
+                                <span class="badge bg-warning text-dark ms-1">{{ _('Cooldown') }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="small font-monospace">
+                                {{ snd_stat.get('sent_today', 0) }} / {{ snd.daily_limit }} {{ _('today') }}
+                            </div>
+                        </div>
+                        {% if snd.last_error %}
+                        <div class="alert alert-danger py-1 px-2 small mb-2 text-break">{{ snd.last_error }}</div>
+                        {% endif %}
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#editSnd{{ snd.id }}">
+                                <i class="fas fa-edit me-1"></i>{{ _('Edit') }}
+                            </button>
+                            <form method="POST" action="{{ url_for('admin.test_email_sender', sender_id=snd.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-vial me-1"></i>{{ _('Test This Sender') }}
+                                </button>
+                            </form>
+                            {% if pool_status.senders|length > 1 %}
+                            <form method="POST" action="{{ url_for('admin.delete_email_sender', sender_id=snd.id) }}" class="d-inline"
+                                onsubmit="return confirm('{{ _('Remove this sender account?') }}');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+
+                        <div class="collapse mt-3" id="editSnd{{ snd.id }}">
+                            <form method="POST" action="{{ url_for('admin.update_email_sender', sender_id=snd.id) }}" class="border-top pt-2">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="row g-2 mb-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold">{{ _('Label') }}</label>
+                                        <input type="text" name="label" class="form-control form-control-sm" value="{{ snd.label }}" required>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold">{{ _('Priority') }}</label>
+                                        <input type="number" name="priority" class="form-control form-control-sm" value="{{ snd.priority }}" min="1" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">{{ _('Provider') }}</label>
+                                        <select name="provider" class="form-select form-select-sm">
+                                            <option value="brevo_api" {% if snd.provider == 'brevo_api' %}selected{% endif %}>Brevo API</option>
+                                            <option value="sendgrid_api" {% if snd.provider == 'sendgrid_api' %}selected{% endif %}>SendGrid API</option>
+                                            <option value="smtp" {% if snd.provider == 'smtp' %}selected{% endif %}>SMTP</option>
+                                            <option value="console" {% if snd.provider == 'console' %}selected{% endif %}>Console</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">{{ _('Daily Limit') }}</label>
+                                        <input type="number" name="daily_limit" class="form-control form-control-sm" value="{{ snd.daily_limit }}" min="1" required>
+                                    </div>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-md-5">
+                                        <label class="form-label small fw-bold">{{ _('Sender Email') }}</label>
+                                        <input type="email" name="sender_email" class="form-control form-control-sm" value="{{ snd.sender_email }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">{{ _('Display Name') }}</label>
+                                        <input type="text" name="sender_name" class="form-control form-control-sm" value="{{ snd.sender_name }}">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold">{{ _('API Key (blank keeps current)') }}</label>
+                                        <input type="password" name="api_key" class="form-control form-control-sm" autocomplete="new-password">
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="form-check form-switch small">
+                                        <input class="form-check-input" type="checkbox" role="switch" name="is_active" id="sndActive_{{ snd.id }}" {% if snd.is_active %}checked{% endif %}>
+                                        <label class="form-check-label" for="sndActive_{{ snd.id }}">{{ _('Active') }}</label>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm">{{ _('Save Changes') }}</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- ADD BACKUP SENDER FORM -->
+                <button class="btn btn-outline-success btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#addBackupSenderCollapse">
+                    <i class="fas fa-plus me-1"></i>{{ _('Add Backup / Secondary Sender Account') }}
+                </button>
+                <div class="collapse mt-3" id="addBackupSenderCollapse">
+                    <form method="POST" action="{{ url_for('admin.add_email_sender') }}" class="p-3 border rounded bg-body-tertiary">
+                        {{ sender_form.hidden_tag() }}
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('Account Label') }}</label>
+                                {{ sender_form.label(class="form-control form-control-sm", placeholder=_('e.g., Admin 2 Brevo')) }}
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold">{{ _('Priority') }}</label>
+                                {{ sender_form.priority(class="form-control form-control-sm", type="number", min=1) }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">{{ _('Provider') }}</label>
+                                {{ sender_form.provider(class="form-select form-select-sm") }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">{{ _('Daily Limit') }}</label>
+                                {{ sender_form.daily_limit(class="form-control form-control-sm", type="number", min=1) }}
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('Sender Email') }}</label>
+                                {{ sender_form.sender_email(class="form-control form-control-sm", placeholder="admin2@example.com") }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('Display Name') }}</label>
+                                {{ sender_form.sender_name(class="form-control form-control-sm") }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('API Key (Brevo / SendGrid)') }}</label>
+                                {{ sender_form.api_key(class="form-control form-control-sm", autocomplete="new-password") }}
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('SMTP Host (if SMTP)') }}</label>
+                                {{ sender_form.smtp_host(class="form-control form-control-sm", placeholder="smtp.gmail.com") }}
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold">{{ _('SMTP Port') }}</label>
+                                {{ sender_form.smtp_port(class="form-control form-control-sm", type="number") }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">{{ _('SMTP Username') }}</label>
+                                {{ sender_form.smtp_username(class="form-control form-control-sm") }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">{{ _('SMTP Password') }}</label>
+                                {{ sender_form.smtp_password(class="form-control form-control-sm", autocomplete="new-password") }}
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <div class="form-check form-switch small">
+                                {{ sender_form.is_active(class="form-check-input", role="switch") }}
+                                {{ sender_form.is_active.label(class="form-check-label") }}
+                            </div>
+                            <button type="submit" class="btn btn-success btn-sm px-3">
+                                <i class="fas fa-plus-circle me-1"></i>{{ _('Add Sender to Pool') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

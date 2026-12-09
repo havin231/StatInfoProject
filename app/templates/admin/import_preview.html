@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Preview Import{% endblock %}
+{% block title %}{{ _('Preview Import') }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -47,7 +47,7 @@
                             <select name="bulk_lecture_id" class="form-select">
                                 <option value="">{{ _('(None - General Subject Exam)') }}</option>
                                 {% for lec in lectures %}
-                                <option value="{{ lec.id }}">{{ lec.title }}</option>
+                                <option value="{{ lec.id }}">{{ lec.display_title(get_locale().language) }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -58,7 +58,7 @@
                             <select name="bulk_private_exam_id" class="form-select">
                                 <option value="">{{ _('(None - Assign Later)') }}</option>
                                 {% for pe in private_exams %}
-                                <option value="{{ pe.id }}">{{ pe.title }}</option>
+                                <option value="{{ pe.id }}">{{ pe.display_title(get_locale().language) }}</option>
                                 {% endfor %}
                             </select>
                         </div>

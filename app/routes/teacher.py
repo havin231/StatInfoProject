@@ -7,7 +7,7 @@ from app import db, bcrypt
 from app.models import (
     User, Subject, Page, Question, Resource, ExamResult,
     SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
-    Student, StudentTeacher, TeacherRequest,
+    Student, StudentTeacher, TeacherRequest, GuestAccount, ErrorReport,
     PrivateExam, PrivateQuestion, PrivateExamQuestion
 )
 from app.forms import (
@@ -15,8 +15,13 @@ from app.forms import (
     TeacherProfileForm, AdminMessageForm, TeacherToAdminMessageForm,
     StudentManageForm
 )
-from app.routes.helpers import can_edit_subject, generate_student_code
-from app.email_service import validate_real_email, verify_email_otp, send_templated_email
+from app.routes.helpers import (
+    can_edit_subject, generate_student_code, generate_unique_portal_code, find_guest_by_email
+)
+from app.email_service import (
+    validate_real_email, verify_email_otp, send_templated_email,
+    mirror_admin_notification_emails
+)
 
 teacher = Blueprint('teacher', __name__)
 
@@ -81,6 +86,7 @@ def teacher_dashboard():
             is_teacher_reply=False
         ).count()
         pending_requests_count = TeacherRequest.query.filter_by(status='pending').count()
+        open_errors_count = ErrorReport.query.filter(ErrorReport.status.in_(['open', 'investigating'])).count()
 
         # Fetch the complete subject roster
         all_global_subjects = Subject.query.all()
@@ -117,7 +123,9 @@ def teacher_dashboard():
             notifications=notifications,
             total_notifications_count=total_notifications_count,
             unread_comments_count=unread_comments_count,
-            pending_requests_count=pending_requests_count
+            pending_requests_count=pending_requests_count,
+            open_errors_count=open_errors_count,
+            admin_notif_types=AdminNotification.NOTIFICATION_TYPES
         )
 
     # 2. Standard Teacher Context
@@ -173,6 +181,18 @@ def update_own_profile():
         target_user.gender = form.gender.data or None
         target_user.birth_date = form.birth_date.data
         target_user.bio = form.bio.data.strip() if form.bio.data else None
+
+        # Email Preferences (guarded so existing profile partial POSTs keep defaults)
+        if request.form.get('email_prefs_submitted') == '1':
+            target_user.email_notifications_enabled = bool(form.email_notifications_enabled.data)
+            if form.email_digest_mode.data in ('instant', 'daily'):
+                target_user.email_digest_mode = form.email_digest_mode.data
+            if target_user.is_admin:
+                selected_types = [
+                    t for t in request.form.getlist('admin_email_notif_types')
+                    if t in AdminNotification.NOTIFICATION_TYPES
+                ]
+                target_user.admin_email_notif_types = ','.join(selected_types)
 
         # Profile Privacy Flags
         target_user.profile_public = bool(form.profile_public.data)
@@ -567,11 +587,16 @@ def edit_teacher(teacher_id):
         target_staff.profile_show_age = bool(form.profile_show_age.data)
         target_staff.profile_show_gender = bool(form.profile_show_gender.data)
 
-        # Security Logic: Prevent Admins from accidentally downgrading themselves
+        # Admin Privileges & Email Preferences
         if target_staff.id == current_user.id:
             target_staff.is_admin = True
         else:
             target_staff.is_admin = form.is_admin.data
+
+        if request.form.get('email_prefs_submitted') == '1':
+            target_staff.email_notifications_enabled = bool(form.email_notifications_enabled.data)
+            if form.email_digest_mode.data in ('instant', 'daily'):
+                target_staff.email_digest_mode = form.email_digest_mode.data
 
         # Optional Password Reset
         if form.password.data:
@@ -833,6 +858,8 @@ def send_admin_message():
         try:
             db.session.add(notif)
             db.session.commit()
+            from app.email_service import mirror_admin_notification_emails
+            mirror_admin_notification_emails(notif, action_url=url_for('admin.admin_notifications_page', _external=True))
             flash(_('Your message has been sent to the administrators.'), 'success')
         except Exception as e:
             db.session.rollback()
@@ -940,15 +967,31 @@ def manage_students():
     all_teachers = User.query.order_by(User.username.asc()).all()
 
     if form.validate_on_submit():
+        email_ok, clean_email, email_err = validate_real_email(form.email.data)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return redirect(url_for('teacher.manage_students'))
+
+        if Student.query.filter_by(email=clean_email).first():
+            flash(_('A student with email "%(email)s" already exists.', email=clean_email), 'danger')
+            return redirect(url_for('teacher.manage_students'))
+
         code = generate_student_code(8)
+        p_code = generate_unique_portal_code()
+        matching_guest = GuestAccount.query.filter_by(email=clean_email).first()
         new_student = Student(
             name_en=form.name_en.data.strip(),
             name_ku=form.name_ku.data.strip(),
+            email=clean_email,
+            email_verified=True,
+            email_notifications_enabled=True,
+            portal_code=p_code,
             birth_date=form.birth_date.data,
             gender=form.gender.data,
             department_en=form.department_en.data.strip(),
             department_ku=form.department_ku.data.strip(),
             student_code=code,
+            linked_guest_account_id=matching_guest.id if matching_guest else None,
             created_by_id=current_user.id
         )
         try:
@@ -973,11 +1016,29 @@ def manage_students():
                 db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=current_user.id))
 
             db.session.commit()
+            send_templated_email(
+                'student_account_welcome',
+                clean_email,
+                context={
+                    'name_en': new_student.name_en,
+                    'name_ku': new_student.name_ku,
+                    'email': clean_email,
+                    'student_code': code,
+                    'portal_code': p_code,
+                    'department_en': new_student.department_en,
+                    'portal_url': url_for('auth.login', _external=True),
+                },
+                category='essential',
+            )
             flash(_('Student "%(name)s" created with code %(code)s.', name=new_student.name_en, code=code), 'success')
             return redirect(url_for('teacher.manage_students'))
         except Exception as e:
             db.session.rollback()
             flash(_('Error creating student: %(error)s', error=str(e)), 'danger')
+    elif request.method == 'POST':
+        for errs in form.errors.values():
+            for err in errs:
+                flash(str(err), 'danger')
 
     q_str = (request.args.get('q') or '').strip()
     filter_tid = request.args.get('teacher_id', type=int)
@@ -1022,8 +1083,24 @@ def edit_student(student_id):
 
     form = StudentManageForm(obj=student)
     if form.validate_on_submit():
+        email_ok, clean_email, email_err = validate_real_email(form.email.data)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return render_template('teacher/edit_student.html', form=form, student=student)
+        dup_student = Student.query.filter_by(email=clean_email).first()
+        if dup_student and dup_student.id != student.id:
+            flash(_('A student with email "%(email)s" already exists.', email=clean_email), 'danger')
+            return render_template('teacher/edit_student.html', form=form, student=student)
+
         student.name_en = form.name_en.data.strip()
         student.name_ku = form.name_ku.data.strip()
+        student.email = clean_email
+        if not student.portal_code:
+            student.portal_code = generate_unique_portal_code()
+        if not student.linked_guest_account_id:
+            matching_guest = GuestAccount.query.filter_by(email=clean_email).first()
+            if matching_guest:
+                student.linked_guest_account_id = matching_guest.id
         student.birth_date = form.birth_date.data
         student.gender = form.gender.data
         student.department_en = form.department_en.data.strip()
@@ -1157,3 +1234,30 @@ def bulk_share_students():
         flash(_('Error sharing students: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('teacher.manage_students'))
+
+
+@teacher.route('/admin/students/<int:student_id>/link_guest', methods=['POST'])
+@login_required
+def assign_student_guest_link(student_id):
+    """Admin-only: Link or unlink a GuestAccount so a Student inherits prior Guest exam history."""
+    if not current_user.is_admin:
+        abort(403)
+
+    student = Student.query.get_or_404(student_id)
+    raw_ident = (request.form.get('guest_identifier') or '').strip()
+    if not raw_ident:
+        student.linked_guest_account_id = None
+        db.session.commit()
+        flash(_('Guest account unlinked from student "%(name)s".', name=student.name_en), 'info')
+        return redirect(url_for('teacher.manage_students'))
+
+    guest = GuestAccount.query.filter_by(email=raw_ident.lower()).first() or GuestAccount.query.filter_by(guest_code=raw_ident.upper()).first()
+    if not guest:
+        flash(_('No GuestAccount found matching "%(ident)s".', ident=raw_ident), 'warning')
+        return redirect(url_for('teacher.manage_students'))
+
+    student.linked_guest_account_id = guest.id
+    db.session.commit()
+    flash(_('Linked Guest history (%(email)s) to student "%(name)s".', email=guest.email, name=student.name_en), 'success')
+    return redirect(url_for('teacher.manage_students'))
+

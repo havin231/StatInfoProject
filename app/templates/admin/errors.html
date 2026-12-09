@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Error Tracker (500 Reports)') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="fas fa-bug me-2 text-danger"></i>{{ _('Error Tracker') }}
+            {% if open_count %}
+            <span class="badge bg-danger ms-1">{{ open_count }} {{ _('Open') }}</span>
+            {% endif %}
+        </h1>
+        <p class="text-muted small mb-0">{{ _('Captured 500 server crashes, deduplicated by fingerprint, with user explanations.') }}</p>
+    </div>
+    <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Dashboard') }}
+    </a>
+</div>
+
+<!-- Status Filters -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a href="{{ url_for('admin.admin_errors') }}" class="btn btn-sm {{ 'btn-primary' if not status_filter else 'btn-outline-secondary' }}">
+        {{ _('All Reports') }}
+    </a>
+    <a href="{{ url_for('admin.admin_errors', status='open') }}" class="btn btn-sm {{ 'btn-danger' if status_filter == 'open' else 'btn-outline-danger' }}">
+        {{ _('Open') }}
+    </a>
+    <a href="{{ url_for('admin.admin_errors', status='investigating') }}" class="btn btn-sm {{ 'btn-warning text-dark' if status_filter == 'investigating' else 'btn-outline-warning' }}">
+        {{ _('Investigating') }}
+    </a>
+    <a href="{{ url_for('admin.admin_errors', status='resolved') }}" class="btn btn-sm {{ 'btn-success' if status_filter == 'resolved' else 'btn-outline-success' }}">
+        {{ _('Resolved') }}
+    </a>
+</div>
+
+<div class="d-flex flex-column gap-3">
+    {% for rep in reports %}
+    <div class="card shadow-sm card-accent border-{{ 'danger' if rep.status == 'open' else ('warning' if rep.status == 'investigating' else 'success') }}">
+        <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-secondary font-monospace">{{ rep.ref_code }}</span>
+                <span class="badge bg-{{ 'danger' if rep.status == 'open' else ('warning text-dark' if rep.status == 'investigating' else 'success') }} text-uppercase">
+                    {% if rep.status == 'open' %}{{ _('Open') }}
+                    {% elif rep.status == 'investigating' %}{{ _('Investigating') }}
+                    {% else %}{{ _('Resolved') }}{% endif %}
+                </span>
+                <span class="badge bg-info-subtle text-info-emphasis border">{{ _('Hits') }}: {{ rep.hit_count }}</span>
+                <strong class="text-body-emphasis">{{ rep.error_type }}</strong>
+            </div>
+            <small class="text-muted">{{ rep.created_at.strftime('%Y-%m-%d %H:%M UTC') if rep.created_at else '' }}</small>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-7">
+                    <div class="small mb-1">
+                        <strong>{{ _('Route') }}:</strong>
+                        <code>{{ rep.request_method }} {{ rep.request_path }}</code>
+                    </div>
+                    <div class="small mb-2">
+                        <strong>{{ _('User') }}:</strong>
+                        {{ rep.user_role or _('Anonymous') }}
+                        {% if rep.reporter_email %}
+                        — <a href="mailto:{{ rep.reporter_email }}">{{ rep.reporter_email }}</a>
+                        {% endif %}
+                    </div>
+                    <div class="p-2 rounded bg-body-tertiary border small font-monospace mb-2 text-break">
+                        {{ rep.error_message }}
+                    </div>
+
+                    {% if rep.user_feedback %}
+                    <div class="alert alert-info py-2 px-3 small mb-2">
+                        <strong><i class="fas fa-comment-dots me-1"></i>{{ _('User Explanation') }}:</strong><br>
+                        {{ rep.user_feedback }}
+                    </div>
+                    {% endif %}
+
+                    {% if rep.traceback_text %}
+                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#tb_{{ rep.id }}">
+                        <i class="fas fa-code me-1"></i>{{ _('Toggle Traceback') }}
+                    </button>
+                    <div class="collapse mt-2" id="tb_{{ rep.id }}">
+                        <pre class="p-2 rounded bg-dark text-light small mb-0" style="max-height: 240px; overflow: auto;">{{ rep.traceback_text }}</pre>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-md-5 border-md-start">
+                    <form id="updErr{{ rep.id }}" method="POST" action="{{ url_for('admin.update_error_status', err_id=rep.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">{{ _('Status') }}</label>
+                            <select name="status" class="form-select form-select-sm">
+                                <option value="open" {% if rep.status == 'open' %}selected{% endif %}>{{ _('Open') }}</option>
+                                <option value="investigating" {% if rep.status == 'investigating' %}selected{% endif %}>{{ _('Investigating') }}</option>
+                                <option value="resolved" {% if rep.status == 'resolved' %}selected{% endif %}>{{ _('Resolved') }}</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">{{ _('Admin Resolution Note') }}</label>
+                            <textarea name="admin_note" class="form-control form-control-sm" rows="2"
+                                placeholder="{{ _('Optional note about the fix...') }}">{{ rep.admin_note or '' }}</textarea>
+                        </div>
+                        {% if rep.reporter_email %}
+                        <div class="form-check small mb-2">
+                            <input class="form-check-input" type="checkbox" name="notify_reporter" value="1" id="notifyRep_{{ rep.id }}" checked>
+                            <label class="form-check-label" for="notifyRep_{{ rep.id }}">
+                                {{ _('Email reporter when marked Resolved') }} ({{ rep.reporter_email }})
+                            </label>
+                        </div>
+                        {% endif %}
+                    </form>
+                    <div class="d-flex gap-2">
+                        <button type="submit" form="updErr{{ rep.id }}" class="btn btn-primary btn-sm flex-grow-1">
+                            <i class="fas fa-save me-1"></i>{{ _('Update Status') }}
+                        </button>
+                        <form method="POST" action="{{ url_for('admin.delete_error_report', err_id=rep.id) }}"
+                            onsubmit="return confirm('{{ _('Delete this error report?') }}');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" title="{{ _('Delete') }}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+            <p class="mb-0">{{ _('No server error reports matching this filter.') }}</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

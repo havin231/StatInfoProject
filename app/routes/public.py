@@ -9,16 +9,18 @@ from app.models import (
     User, Subject, ExamResult, SiteInfo, Page, Question,
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
     Student, PrivateExam, GuestAccount, CommentGuest, ExamGuest, FaqItem,
-    TeacherRequest, calculate_age
+    TeacherRequest, ErrorReport, calculate_age
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
     can_edit_subject, can_student_access_subject, get_reply_display_name,
     get_comment_author_profile_url, generate_unified_guest_code,
-    find_guest_by_email, resolve_guest_by_code
+    generate_unique_portal_code, find_guest_by_email, resolve_guest_by_code
 )
 from app.email_service import (
-    validate_real_email, create_and_send_otp, verify_email_otp, send_templated_email
+    validate_real_email, create_and_send_otp, verify_email_otp, send_templated_email,
+    mirror_admin_notification_emails, mirror_comment_email_to_admins,
+    parse_unsubscribe_token, log_security_event
 )
 
 public = Blueprint('public', __name__)
@@ -537,6 +539,7 @@ def add_page_comment(slug, page_id):
         generated_code = generate_unified_guest_code(8)
         new_guest_obj = GuestAccount(
             guest_code=generated_code,
+            portal_code=generate_unique_portal_code(),
             email=clean_email,
             email_verified=True,
             name=author_name,
@@ -591,6 +594,7 @@ def add_page_comment(slug, page_id):
             ))
 
         db.session.commit()
+        mirror_comment_email_to_admins(new_comment, target_subject, target_lecture)
         if generated_code and new_guest_obj:
             send_templated_email(
                 'guest_unified_code',
@@ -912,6 +916,7 @@ def submit_exam(slug):
         generated_guest_code = generate_unified_guest_code(8)
         new_guest = GuestAccount(
             guest_code=generated_guest_code,
+            portal_code=generate_unique_portal_code(),
             email=clean_email,
             email_verified=True,
             name=taker_name,
@@ -1084,6 +1089,7 @@ def submit_feedback():
             generated_code = generate_unified_guest_code(8)
             new_guest = GuestAccount(
                 guest_code=generated_code,
+                portal_code=generate_unique_portal_code(),
                 email=clean_email,
                 email_verified=True,
                 name=author_name,
@@ -1123,6 +1129,7 @@ def submit_feedback():
     try:
         db.session.add(notif)
         db.session.commit()
+        mirror_admin_notification_emails(notif, action_url=url_for('admin.admin_notifications_page', type='user_feedback', _external=True))
         if generated_code and guest_email_for_mail:
             send_templated_email(
                 'guest_unified_code',
@@ -1228,4 +1235,99 @@ def resend_guest_code_api():
         status='sent',
         message=_('Your 8-character Guest Code has been resent to %(email)s.', email=clean_email)
     ), 200
+
+
+@public.route('/error-report/<ref_code>/feedback', methods=['POST'])
+@limiter.limit("10/hour")
+def submit_error_feedback(ref_code):
+    """Attach the affected user's explanation and optional contact email to a captured 500 ErrorReport."""
+    report = ErrorReport.query.filter_by(ref_code=ref_code).first_or_404()
+    explanation = (request.form.get('user_feedback') or '').strip()
+    if not explanation:
+        flash(_('Please describe what you were doing when the error happened.'), 'warning')
+        return redirect(url_for('public.index'))
+
+    raw_email = (request.form.get('reporter_email') or '').strip()
+    if raw_email:
+        ok, clean_email, err = validate_real_email(raw_email, check_mx=False)
+        if ok:
+            report.reporter_email = clean_email
+        else:
+            flash(err, 'warning')
+            return redirect(url_for('public.index'))
+
+    report.user_feedback = explanation[:2000]
+    try:
+        db.session.commit()
+        notif = AdminNotification(
+            notification_type='error_report',
+            title=f"User Crash Explanation ({report.ref_code})"[:200],
+            message=(
+                f"Error Reference: {report.ref_code} ({report.error_type})\n"
+                f"Route: {report.request_method} {report.request_path}\n"
+                f"Contact Email: {report.reporter_email or 'Not provided'}\n"
+                f"What happened: {report.user_feedback}"
+            ),
+            actor_type='visitor',
+            actor_name=report.reporter_email or _('Visitor'),
+        )
+        db.session.add(notif)
+        db.session.commit()
+        mirror_admin_notification_emails(
+            notif,
+            action_url=url_for('admin.admin_errors', _external=True),
+            email_category='essential',
+        )
+        flash(_('Thank you! Your report (%(code)s) has been sent to our administrators.', code=report.ref_code), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Could not save error feedback: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('public.index'))
+
+
+@public.route('/email/unsubscribe/<token>', methods=['GET', 'POST'])
+def unsubscribe_email_notifications(token):
+    """Allow 1-click muting of non-essential notification emails via signed URL."""
+    parsed = parse_unsubscribe_token(token)
+    if not parsed:
+        return render_template('unsubscribe.html', valid=False, muted=False, target_email=None), 400
+
+    entity_type, entity_id = parsed
+    target = None
+    if entity_type == 'user':
+        target = User.query.get(entity_id)
+    elif entity_type == 'guest':
+        target = GuestAccount.query.get(entity_id)
+    elif entity_type == 'student':
+        target = Student.query.get(entity_id)
+
+    if not target:
+        return render_template('unsubscribe.html', valid=False, muted=False, target_email=None), 404
+
+    if request.method == 'POST':
+        target.email_notifications_enabled = False
+        db.session.commit()
+        log_security_event(
+            'email_notifications_muted',
+            getattr(target, 'username', None) or getattr(target, 'name', None) or getattr(target, 'name_en', 'Account'),
+            target.email,
+            f'Muted non-essential emails via 1-click link ({entity_type}:{entity_id})'
+        )
+        return render_template(
+            'unsubscribe.html',
+            valid=True,
+            muted=True,
+            target_email=target.email,
+            token=token,
+        )
+
+    return render_template(
+        'unsubscribe.html',
+        valid=True,
+        muted=not bool(target.email_notifications_enabled),
+        target_email=target.email,
+        token=token,
+    )
+
 

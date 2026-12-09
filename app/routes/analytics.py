@@ -1,13 +1,18 @@
 import csv
+import hmac
 import io
+import os
 import zipfile
 from datetime import datetime
-from flask import Blueprint, render_template, url_for, flash, redirect, request, abort, Response
+from flask import (
+    Blueprint, render_template, url_for, flash, redirect, request,
+    abort, Response, current_app, has_request_context, jsonify, send_file
+)
 from flask_babel import gettext as _, get_locale
 from flask_login import login_required, current_user
 from sqlalchemy import desc
 
-from app import db
+from app import db, csrf
 from app.models import (
     User, Subject, Page, Question, ExamResult,
     SiteInfo, Resource, SystemCommand, Tool,
@@ -15,9 +20,16 @@ from app.models import (
     Student, StudentTeacher, TeacherRequest,
     PrivateExam, PrivateQuestion, PrivateExamQuestion,
     GuestAccount, CommentGuest, ExamGuest, FaqItem,
-    EmailSettings, EmailTemplate, EmailVerification, EmailLog
+    EmailSettings, EmailTemplate, EmailVerification, EmailLog,
+    EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog
 )
-from app.forms import InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm
+from app.forms import (
+    InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
+)
+from app.email_service import (
+    get_email_settings, get_email_pool_status, send_templated_email,
+    validate_real_email, log_security_event, send_daily_digests
+)
 
 analytics = Blueprint('analytics', __name__)
 
@@ -104,15 +116,29 @@ def _compute_stats_payload(results_list, subjects_list, lang):
 
 
 def _student_stats_rows(students_list, results_list):
-    """Aggregate attempts and average scores per Student record."""
+    """Aggregate attempts and average scores per Student record (including linked Guest history)."""
     by_sid = {}
+    by_gid = {}
     for r in results_list:
         if r.student_record_id:
             by_sid.setdefault(r.student_record_id, []).append(r)
+        if r.guest_account_id:
+            by_gid.setdefault(r.guest_account_id, []).append(r)
 
     rows = []
     for stu in students_list:
-        stu_res = by_sid.get(stu.id, [])
+        seen_ids = set()
+        stu_res = []
+        for r in by_sid.get(stu.id, []):
+            if r.id not in seen_ids:
+                seen_ids.add(r.id)
+                stu_res.append(r)
+        if stu.linked_guest_account_id:
+            for r in by_gid.get(stu.linked_guest_account_id, []):
+                if r.id not in seen_ids:
+                    seen_ids.add(r.id)
+                    stu_res.append(r)
+        stu_res.sort(key=lambda x: x.date_submitted or datetime.min, reverse=True)
         attempts = len(stu_res)
         avg = round(sum(r.score for r in stu_res) / attempts, 1) if attempts else None
         rows.append({
@@ -340,19 +366,14 @@ def export_admin_stats():
 
 
 # ==============================================================================
-# ZERO-LOSS FULL SYSTEM BACKUP & RESTORE (ALL 19 DOMAIN TABLES / 21 CSV FILES)
+# ZERO-LOSS FULL SYSTEM BACKUP & RESTORE (ALL DOMAIN TABLES / 29 CSV FILES)
 # ==============================================================================
 
-@analytics.route('/admin/export/full_backup')
-@login_required
-def export_full_backup():
+def build_full_backup_zip_bytes():
     """
-    GENERATES COMPLETE ZERO-LOSS ZIP SYSTEM BACKUP (21 CSVs).
-    Exports every single table and every single column so nothing is lost on restore.
+    Generate the complete zero-loss 29-CSV ZIP backup strictly in memory.
+    Returns (zip_bytes, default_filename).
     """
-    if not current_user.is_admin:
-        abort(403)
-
     binary_stream = io.BytesIO()
 
     def write_csv(filename, headers, rows):
@@ -365,16 +386,20 @@ def export_full_backup():
         master_zip.writestr(filename, s_obj.getvalue())
 
     with zipfile.ZipFile(binary_stream, 'w', zipfile.ZIP_DEFLATED) as master_zip:
-        # 1. Users (includes v0.9.1 privacy flags & v0.9.3 email_verified)
+        # 1. Users (includes v0.9.1 privacy flags, v0.9.3 email_verified, v0.9.4 notif/digest prefs)
         write_csv(
             '1_users.csv',
             ['ID', 'Name', 'Name_KU', 'Email', 'Email_Verified', 'Password_Hash', 'Gender', 'Birth_Date', 'Bio',
              'Is_Admin', 'Show_Name_On_Subject', 'Preferred_Lang',
+             'Email_Notifications_Enabled', 'Admin_Email_Notif_Types', 'Email_Digest_Mode',
              'Profile_Public', 'Profile_Show_Name', 'Profile_Show_Bio',
              'Profile_Show_Age', 'Profile_Show_Gender'],
             [[u.id, u.username, u.username_kurdish or '', u.email, bool(u.email_verified), u.password_hash,
               u.gender or '', u.birth_date.isoformat() if u.birth_date else '',
               u.bio or '', u.is_admin, u.show_name_on_subject, u.preferred_lang or 'en',
+              bool(u.email_notifications_enabled),
+              '' if u.admin_email_notif_types is None else u.admin_email_notif_types,
+              u.email_digest_mode or 'instant',
               bool(u.profile_public), bool(u.profile_show_name), bool(u.profile_show_bio),
               bool(u.profile_show_age), bool(u.profile_show_gender)]
              for u in User.query.order_by(User.id.asc()).all()]
@@ -457,10 +482,14 @@ def export_full_backup():
         # 8. Students
         write_csv(
             '8_students.csv',
-            ['ID', 'Name_EN', 'Name_KU', 'Birth_Date', 'Gender', 'Department_EN',
-             'Department_KU', 'Student_Code', 'Created_By_ID', 'Created_At'],
-            [[s.id, s.name_en, s.name_ku, s.birth_date.isoformat(), s.gender,
+            ['ID', 'Name_EN', 'Name_KU', 'Email', 'Email_Verified', 'Email_Notifications_Enabled',
+             'Preferred_Lang', 'Portal_Code', 'Birth_Date', 'Gender', 'Department_EN',
+             'Department_KU', 'Student_Code', 'Linked_Guest_Account_ID', 'Created_By_ID', 'Created_At'],
+            [[s.id, s.name_en, s.name_ku, s.email or '', bool(s.email_verified),
+              bool(s.email_notifications_enabled), s.preferred_lang or 'en', s.portal_code or '',
+              s.birth_date.isoformat(), s.gender,
               s.department_en, s.department_ku, s.student_code,
+              s.linked_guest_account_id if s.linked_guest_account_id else '',
               s.created_by_id if s.created_by_id else '',
               s.created_at.isoformat(sep=' ') if s.created_at else '']
              for s in Student.query.order_by(Student.id.asc()).all()]
@@ -630,12 +659,14 @@ def export_full_backup():
              for fq in FaqItem.query.order_by(FaqItem.id.asc()).all()]
         )
 
-        # 23. GuestAccount (Unified v0.9.3)
+        # 23. GuestAccount (Unified v0.9.3 / v0.9.4)
         write_csv(
             '23_guest_accounts.csv',
-            ['ID', 'Guest_Code', 'Email', 'Email_Verified', 'Name', 'Birth_Date',
+            ['ID', 'Guest_Code', 'Portal_Code', 'Email', 'Email_Verified',
+             'Email_Notifications_Enabled', 'Preferred_Lang', 'Name', 'Birth_Date',
              'Gender', 'Personality_Info', 'Created_At'],
-            [[ga.id, ga.guest_code, ga.email, bool(ga.email_verified), ga.name or '',
+            [[ga.id, ga.guest_code, ga.portal_code or '', ga.email, bool(ga.email_verified),
+              bool(ga.email_notifications_enabled), ga.preferred_lang or 'en', ga.name or '',
               ga.birth_date.isoformat(), ga.gender or '', ga.personality_info or '',
               ga.created_at.isoformat(sep=' ') if ga.created_at else '']
              for ga in GuestAccount.query.order_by(GuestAccount.id.asc()).all()]
@@ -646,11 +677,16 @@ def export_full_backup():
             '24_email_settings.csv',
             ['ID', 'Provider', 'Sender_Email', 'Sender_Name', 'API_Key',
              'SMTP_Host', 'SMTP_Port', 'SMTP_Username', 'SMTP_Password',
-             'SMTP_Use_TLS', 'SMTP_Use_SSL', 'Check_MX_Records', 'Require_Email_Verification'],
+             'SMTP_Use_TLS', 'SMTP_Use_SSL', 'Check_MX_Records', 'Require_Email_Verification',
+             'Auto_Backup_Enabled', 'Backup_Interval_Hours', 'Backup_Recipient_Mode',
+             'Backup_Custom_Emails', 'Backup_Cron_Token', 'Quota_Pause_Threshold_Pct'],
             [[es.id, es.provider, es.sender_email, es.sender_name, es.api_key or '',
               es.smtp_host or '', es.smtp_port, es.smtp_username or '', es.smtp_password or '',
               bool(es.smtp_use_tls), bool(es.smtp_use_ssl),
-              bool(es.check_mx_records), bool(es.require_email_verification)]
+              bool(es.check_mx_records), bool(es.require_email_verification),
+              bool(es.auto_backup_enabled), int(es.backup_interval_hours or 6),
+              es.backup_recipient_mode or 'first_admin', es.backup_custom_emails or '',
+              es.backup_cron_token or '', int(es.quota_pause_threshold_pct or 85)]
              for es in EmailSettings.query.order_by(EmailSettings.id.asc()).all()]
         )
 
@@ -669,20 +705,197 @@ def export_full_backup():
         # 26. EmailLog
         write_csv(
             '26_email_logs.csv',
-            ['ID', 'Recipient_Email', 'Sender_Email', 'Template_Key', 'Subject',
-             'Body_Preview', 'Provider', 'Status', 'Error_Message', 'Created_At'],
-            [[el.id, el.recipient_email, el.sender_email or '', el.template_key or '',
+            ['ID', 'Recipient_Email', 'Sender_Email', 'Sender_Account_ID', 'Template_Key',
+             'Email_Category', 'Subject', 'Body_Preview', 'Provider', 'Status',
+             'Error_Message', 'Created_At'],
+            [[el.id, el.recipient_email, el.sender_email or '',
+              el.sender_account_id if el.sender_account_id else '',
+              el.template_key or '', el.email_category or 'essential',
               el.subject, el.body_preview or '', el.provider or '', el.status,
               el.error_message or '', el.created_at.isoformat(sep=' ') if el.created_at else '']
              for el in EmailLog.query.order_by(EmailLog.id.asc()).all()]
         )
 
+        # 27. EmailSenderAccount (Multi-sender pool v0.9.4)
+        write_csv(
+            '27_email_senders.csv',
+            ['ID', 'Label', 'Priority', 'Provider', 'Sender_Email', 'Sender_Name',
+             'API_Key', 'SMTP_Host', 'SMTP_Port', 'SMTP_Username', 'SMTP_Password',
+             'SMTP_Use_TLS', 'SMTP_Use_SSL', 'Daily_Limit', 'Is_Active', 'Last_Error', 'Created_At'],
+            [[sa.id, sa.label, sa.priority, sa.provider, sa.sender_email, sa.sender_name,
+              sa.api_key or '', sa.smtp_host or '', sa.smtp_port, sa.smtp_username or '',
+              sa.smtp_password or '', bool(sa.smtp_use_tls), bool(sa.smtp_use_ssl),
+              sa.daily_limit, bool(sa.is_active), sa.last_error or '',
+              sa.created_at.isoformat(sep=' ') if sa.created_at else '']
+             for sa in EmailSenderAccount.query.order_by(EmailSenderAccount.id.asc()).all()]
+        )
+
+        # 28. ErrorReport (500 tracker v0.9.4)
+        write_csv(
+            '28_error_reports.csv',
+            ['ID', 'Ref_Code', 'Fingerprint', 'Status_Code', 'Request_Path', 'Request_Method',
+             'Error_Type', 'Error_Message', 'Traceback_Text', 'User_Role', 'User_ID',
+             'Reporter_Email', 'User_Feedback', 'Hit_Count', 'Status', 'Admin_Note',
+             'Resolved_By_ID', 'Resolved_At', 'Created_At'],
+            [[er.id, er.ref_code, er.fingerprint, er.status_code, er.request_path or '',
+              er.request_method or '', er.error_type, er.error_message or '', er.traceback_text or '',
+              er.user_role or '', er.user_id if er.user_id else '',
+              er.reporter_email or '', er.user_feedback or '', er.hit_count, er.status,
+              er.admin_note or '', er.resolved_by_id if er.resolved_by_id else '',
+              er.resolved_at.isoformat(sep=' ') if er.resolved_at else '',
+              er.created_at.isoformat(sep=' ') if er.created_at else '']
+             for er in ErrorReport.query.order_by(ErrorReport.id.asc()).all()]
+        )
+
+        # 29. SecurityLog (Audit trail v0.9.4)
+        write_csv(
+            '29_security_logs.csv',
+            ['ID', 'Event_Type', 'Actor_Label', 'Actor_Email', 'IP_Address', 'Details', 'Created_At'],
+            [[sl.id, sl.event_type, sl.actor_label or '', sl.actor_email or '',
+              sl.ip_address or '', sl.details or '',
+              sl.created_at.isoformat(sep=' ') if sl.created_at else '']
+             for sl in SecurityLog.query.order_by(SecurityLog.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.now().strftime("%Y_%m_%d_%H%M")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
+    return binary_stream.getvalue(), backup_file_name
 
+
+def _get_auto_backup_dir():
+    return os.path.join(current_app.instance_path, 'auto_backups')
+
+
+def _get_latest_disk_backup_path():
+    bdir = _get_auto_backup_dir()
+    if not os.path.isdir(bdir):
+        return None
+    zips = sorted(
+        [os.path.join(bdir, f) for f in os.listdir(bdir) if f.lower().endswith('.zip')],
+        key=lambda p: os.path.getmtime(p),
+        reverse=True,
+    )
+    return zips[0] if zips else None
+
+
+def run_scheduled_backup(force=False):
+    """
+    Create the 29-CSV full backup ZIP, save ONLY the latest copy on disk (rotating out old copies),
+    and email it to the configured backup recipients respecting adaptive Quota Protection intervals.
+    """
+    settings = get_email_settings()
+    pool = get_email_pool_status()
+    effective_hours = pool['effective_backup_hours']
+
+    if not force:
+        if not settings.auto_backup_enabled:
+            return False, 'Auto-backup is paused.', None
+        if settings.last_auto_backup_at:
+            elapsed_hours = (datetime.utcnow() - settings.last_auto_backup_at).total_seconds() / 3600.0
+            if elapsed_hours < (effective_hours - 0.15):
+                return False, f'Not due yet (elapsed {elapsed_hours:.1f}h < {effective_hours}h).', None
+
+    zip_bytes, filename = build_full_backup_zip_bytes()
+    size_kb = max(1, (len(zip_bytes) + 1023) // 1024)
+
+    # Save latest ZIP on disk and delete older copies so only 1 ZIP remains
+    backup_dir = _get_auto_backup_dir()
+    os.makedirs(backup_dir, exist_ok=True)
+    new_disk_path = os.path.join(backup_dir, filename)
+    with open(new_disk_path, 'wb') as f:
+        f.write(zip_bytes)
+
+    for existing_name in os.listdir(backup_dir):
+        if existing_name.lower().endswith('.zip') and existing_name != filename:
+            try:
+                os.remove(os.path.join(backup_dir, existing_name))
+            except OSError:
+                pass
+
+    # Determine recipients (default: first Admin only)
+    mode = (settings.backup_recipient_mode or 'first_admin').strip().lower()
+    raw_recipients = []
+    if mode == 'all_admins':
+        raw_recipients = [u.email for u in User.query.filter_by(is_admin=True).order_by(User.id.asc()).all()]
+    elif mode == 'custom':
+        raw_text = (settings.backup_custom_emails or '').replace('\n', ',')
+        raw_recipients = [e.strip() for e in raw_text.split(',') if e.strip()]
+    else:
+        first_adm = User.query.filter_by(is_admin=True).order_by(User.id.asc()).first()
+        if first_adm:
+            raw_recipients = [first_adm.email]
+
+    recipients = []
+    seen = set()
+    for em in raw_recipients:
+        ok_em, clean_em, _err = validate_real_email(em, check_mx=False)
+        if ok_em and clean_em not in seen:
+            seen.add(clean_em)
+            recipients.append(clean_em)
+
+    try:
+        restore_url = url_for('analytics.restore_system', _external=True) if has_request_context() else '/admin/system/restore'
+        dl_url = url_for('analytics.download_latest_auto_backup', _external=True) if has_request_context() else '/admin/backup/download-latest'
+    except Exception:
+        restore_url = '/admin/system/restore'
+        dl_url = '/admin/backup/download-latest'
+
+    attachments = None
+    attach_note = ''
+    if len(zip_bytes) <= 8 * 1024 * 1024:
+        attachments = [{'filename': filename, 'content_bytes': zip_bytes, 'mime_type': 'application/zip'}]
+    else:
+        attach_note = f"\nNote: Archive exceeds 8 MB ({size_kb} KB). Download latest directly: {dl_url}"
+
+    backup_time_str = datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')
+    sent_count = 0
+    for rec in recipients:
+        ok, _err = send_templated_email(
+            'scheduled_backup_email',
+            rec,
+            context={
+                'backup_time': backup_time_str,
+                'filename': filename + attach_note,
+                'size_kb': size_kb,
+                'recipient_email': rec,
+                'interval_hours': effective_hours,
+                'restore_url': restore_url,
+            },
+            attachments=attachments,
+            category='essential',
+        )
+        if ok:
+            sent_count += 1
+
+    settings.last_auto_backup_at = datetime.utcnow()
+    settings.last_backup_filename = filename
+    settings.last_backup_size_kb = size_kb
+    if not recipients:
+        settings.last_backup_status = 'Saved to disk (no valid recipient emails)'
+    elif sent_count == len(recipients):
+        settings.last_backup_status = f'Sent to {sent_count} recipient(s)'
+    else:
+        settings.last_backup_status = f'Partial ({sent_count}/{len(recipients)} sent)'
+    db.session.commit()
+
+    log_security_event(
+        'auto_backup_sent',
+        'System Scheduler' if not (current_user and current_user.is_authenticated) else current_user.username,
+        details=f'{filename} ({size_kb} KB), Interval {effective_hours}h, Sent {sent_count}/{len(recipients)}'
+    )
+    return True, settings.last_backup_status, new_disk_path
+
+
+@analytics.route('/admin/export/full_backup')
+@login_required
+def export_full_backup():
+    """Download complete zero-loss 29-CSV backup ZIP."""
+    if not current_user.is_admin:
+        abort(403)
+    zip_bytes, backup_file_name = build_full_backup_zip_bytes()
     return Response(
-        binary_stream.getvalue(),
+        zip_bytes,
         mimetype='application/zip',
         headers={"Content-Disposition": f"attachment;filename={backup_file_name}"}
     )
@@ -691,9 +904,13 @@ def export_full_backup():
 def _wipe_all_non_user_tables():
     """Delete all domain tables in strict InnoDB bottom-up foreign-key order."""
     db.session.query(EmailVerification).delete()
+    db.session.query(PasswordResetToken).delete()
     db.session.query(EmailLog).delete()
+    db.session.query(EmailSenderAccount).delete()
     db.session.query(EmailTemplate).delete()
     db.session.query(EmailSettings).delete()
+    db.session.query(ErrorReport).delete()
+    db.session.query(SecurityLog).delete()
     db.session.query(TeacherNotification).delete()
     db.session.query(AdminNotification).delete()
     PageComment.query.filter(PageComment.parent_id.isnot(None)).delete(synchronize_session=False)
@@ -701,7 +918,6 @@ def _wipe_all_non_user_tables():
     db.session.query(CommentGuest).delete()
     db.session.query(ExamResult).delete()
     db.session.query(ExamGuest).delete()
-    db.session.query(GuestAccount).delete()
     db.session.query(PrivateExamQuestion).delete()
     db.session.query(PrivateQuestion).delete()
     db.session.query(PrivateExam).delete()
@@ -710,6 +926,7 @@ def _wipe_all_non_user_tables():
     db.session.query(Page).delete()
     db.session.query(StudentTeacher).delete()
     db.session.query(Student).delete()
+    db.session.query(GuestAccount).delete()
     db.session.query(SubjectTeacher).delete()
     db.session.query(Subject).delete()
     db.session.query(TeacherRequest).delete()
@@ -789,6 +1006,11 @@ def restore_system():
                     target.is_admin = (row.get('Is_Admin') == 'True')
                     target.show_name_on_subject = (row.get('Show_Name_On_Subject') == 'True')
                     target.preferred_lang = row.get('Preferred_Lang') or 'en'
+                    target.email_notifications_enabled = (row.get('Email_Notifications_Enabled', 'True') == 'True')
+                    raw_types = row.get('Admin_Email_Notif_Types')
+                    if 'Admin_Email_Notif_Types' in row:
+                        target.admin_email_notif_types = raw_types if raw_types != '' else None
+                    target.email_digest_mode = row.get('Email_Digest_Mode') or 'instant'
                     target.profile_public = (row.get('Profile_Public', 'True') == 'True')
                     target.profile_show_name = (row.get('Profile_Show_Name', 'True') == 'True')
                     target.profile_show_bio = (row.get('Profile_Show_Bio', 'True') == 'True')
@@ -858,17 +1080,41 @@ def restore_system():
                         ))
                 db.session.commit()
 
+                # E0. Unified GuestAccounts BEFORE Students (so Student.linked_guest_account_id FK succeeds!)
+                for row in stream_csv('23_guest_accounts.csv'):
+                    db.session.add(GuestAccount(
+                        id=int(row['ID']),
+                        guest_code=row['Guest_Code'],
+                        portal_code=row.get('Portal_Code') or None,
+                        email=row['Email'],
+                        email_verified=(row.get('Email_Verified', 'True') == 'True'),
+                        email_notifications_enabled=(row.get('Email_Notifications_Enabled', 'True') == 'True'),
+                        preferred_lang=row.get('Preferred_Lang') or 'en',
+                        name=row.get('Name') or None,
+                        birth_date=_parse_date(row['Birth_Date']),
+                        gender=row.get('Gender') or None,
+                        personality_info=row.get('Personality_Info') or None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
+                    ))
+                db.session.commit()
+
                 # E. Students
                 for row in stream_csv('8_students.csv'):
                     db.session.add(Student(
                         id=int(row['ID']),
                         name_en=row['Name_EN'],
                         name_ku=row['Name_KU'],
+                        email=row.get('Email') or None,
+                        email_verified=(row.get('Email_Verified', 'True') == 'True'),
+                        email_notifications_enabled=(row.get('Email_Notifications_Enabled', 'True') == 'True'),
+                        preferred_lang=row.get('Preferred_Lang') or 'en',
+                        portal_code=row.get('Portal_Code') or None,
                         birth_date=_parse_date(row['Birth_Date']),
                         gender=row['Gender'],
                         department_en=row['Department_EN'],
                         department_ku=row['Department_KU'],
                         student_code=row['Student_Code'],
+                        linked_guest_account_id=int(row['Linked_Guest_Account_ID']) if row.get('Linked_Guest_Account_ID') else None,
                         created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
@@ -1004,19 +1250,6 @@ def restore_system():
                         taker_name=row.get('Taker_Name') or None,
                         taker_birth_date=_parse_date(row['Taker_Birth_Date']),
                         taker_gender=row['Taker_Gender'],
-                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
-                    ))
-
-                for row in stream_csv('23_guest_accounts.csv'):
-                    db.session.add(GuestAccount(
-                        id=int(row['ID']),
-                        guest_code=row['Guest_Code'],
-                        email=row['Email'],
-                        email_verified=(row.get('Email_Verified', 'True') == 'True'),
-                        name=row.get('Name') or None,
-                        birth_date=_parse_date(row['Birth_Date']),
-                        gender=row.get('Gender') or None,
-                        personality_info=row.get('Personality_Info') or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
                 db.session.commit()
@@ -1179,7 +1412,7 @@ def restore_system():
                         faq_kwargs['id'] = int(row['ID'])
                     db.session.add(FaqItem(**faq_kwargs))
 
-                # O. EmailSettings, EmailTemplates & EmailLogs (v0.9.3)
+                # O. EmailSettings, EmailSenders, EmailTemplates, EmailLogs, ErrorReports & SecurityLogs (v0.9.3 / v0.9.4)
                 for row in stream_csv('24_email_settings.csv'):
                     db.session.add(EmailSettings(
                         id=int(row['ID']),
@@ -1195,7 +1428,35 @@ def restore_system():
                         smtp_use_ssl=(row.get('SMTP_Use_SSL', 'False') == 'True'),
                         check_mx_records=(row.get('Check_MX_Records', 'True') == 'True'),
                         require_email_verification=(row.get('Require_Email_Verification', 'True') == 'True'),
+                        auto_backup_enabled=(row.get('Auto_Backup_Enabled', 'True') == 'True'),
+                        backup_interval_hours=int(row['Backup_Interval_Hours']) if row.get('Backup_Interval_Hours') else 6,
+                        backup_recipient_mode=row.get('Backup_Recipient_Mode') or 'first_admin',
+                        backup_custom_emails=row.get('Backup_Custom_Emails') or None,
+                        backup_cron_token=row.get('Backup_Cron_Token') or None,
+                        quota_pause_threshold_pct=int(row['Quota_Pause_Threshold_Pct']) if row.get('Quota_Pause_Threshold_Pct') else 85,
                     ))
+
+                for row in stream_csv('27_email_senders.csv'):
+                    db.session.add(EmailSenderAccount(
+                        id=int(row['ID']),
+                        label=row['Label'],
+                        priority=int(row['Priority']) if row.get('Priority') else 1,
+                        provider=row.get('Provider') or 'console',
+                        sender_email=row['Sender_Email'],
+                        sender_name=row.get('Sender_Name') or 'StatInfoPRO',
+                        api_key=row.get('API_Key') or None,
+                        smtp_host=row.get('SMTP_Host') or None,
+                        smtp_port=int(row['SMTP_Port']) if row.get('SMTP_Port') else 587,
+                        smtp_username=row.get('SMTP_Username') or None,
+                        smtp_password=row.get('SMTP_Password') or None,
+                        smtp_use_tls=(row.get('SMTP_Use_TLS', 'True') == 'True'),
+                        smtp_use_ssl=(row.get('SMTP_Use_SSL', 'False') == 'True'),
+                        daily_limit=int(row['Daily_Limit']) if row.get('Daily_Limit') else 300,
+                        is_active=(row.get('Is_Active', 'True') == 'True'),
+                        last_error=clean_newlines(row.get('Last_Error', '')) or None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+                db.session.commit()
 
                 for row in stream_csv('25_email_templates.csv'):
                     db.session.add(EmailTemplate(
@@ -1218,7 +1479,9 @@ def restore_system():
                         id=int(row['ID']),
                         recipient_email=row['Recipient_Email'],
                         sender_email=row.get('Sender_Email') or None,
+                        sender_account_id=int(row['Sender_Account_ID']) if row.get('Sender_Account_ID') else None,
                         template_key=row.get('Template_Key') or None,
+                        email_category=row.get('Email_Category') or 'essential',
                         subject=row['Subject'],
                         body_preview=clean_newlines(row.get('Body_Preview', '')) or None,
                         provider=row.get('Provider') or None,
@@ -1227,7 +1490,42 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('28_error_reports.csv'):
+                    db.session.add(ErrorReport(
+                        id=int(row['ID']),
+                        ref_code=row['Ref_Code'],
+                        fingerprint=row['Fingerprint'],
+                        status_code=int(row['Status_Code']) if row.get('Status_Code') else 500,
+                        request_path=row.get('Request_Path') or None,
+                        request_method=row.get('Request_Method') or None,
+                        error_type=row['Error_Type'],
+                        error_message=clean_newlines(row.get('Error_Message', '')) or None,
+                        traceback_text=clean_newlines(row.get('Traceback_Text', '')) or None,
+                        user_role=row.get('User_Role') or None,
+                        user_id=int(row['User_ID']) if row.get('User_ID') else None,
+                        reporter_email=row.get('Reporter_Email') or None,
+                        user_feedback=clean_newlines(row.get('User_Feedback', '')) or None,
+                        hit_count=int(row['Hit_Count']) if row.get('Hit_Count') else 1,
+                        status=row.get('Status') or 'open',
+                        admin_note=clean_newlines(row.get('Admin_Note', '')) or None,
+                        resolved_by_id=int(row['Resolved_By_ID']) if row.get('Resolved_By_ID') else None,
+                        resolved_at=_parse_dt(row.get('Resolved_At', '')),
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
+                for row in stream_csv('29_security_logs.csv'):
+                    db.session.add(SecurityLog(
+                        id=int(row['ID']),
+                        event_type=row['Event_Type'],
+                        actor_label=row.get('Actor_Label') or None,
+                        actor_email=row.get('Actor_Email') or None,
+                        ip_address=row.get('IP_Address') or None,
+                        details=clean_newlines(row.get('Details', '')) or None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.commit()
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 29-CSV backup archive.')
                 flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
                 return redirect(url_for('teacher.teacher_dashboard'))
 
@@ -1236,7 +1534,101 @@ def restore_system():
             flash(_('CRITICAL RESTORE FAILURE: %(error)s', error=str(e)), 'danger')
             return redirect(request.url)
 
-    return render_template('admin/restore_center.html', form=form)
+    es = get_email_settings()
+    pool_status = get_email_pool_status()
+    auto_backup_form = AutoBackupSettingsForm(obj=es)
+    cron_url = url_for('analytics.cron_auto_backup', token=es.backup_cron_token, _external=True)
+    digest_url = url_for('analytics.cron_daily_digest', token=es.backup_cron_token, _external=True)
+    latest_disk = _get_latest_disk_backup_path()
+    return render_template(
+        'admin/restore_center.html',
+        form=form,
+        auto_backup_form=auto_backup_form,
+        email_settings=es,
+        pool_status=pool_status,
+        cron_url=cron_url,
+        digest_url=digest_url,
+        latest_disk_exists=bool(latest_disk),
+    )
+
+
+@analytics.route('/admin/backup/settings', methods=['POST'])
+@login_required
+def update_auto_backup_settings():
+    """Save Admin configuration for scheduled rotating 6-hour backups."""
+    if not current_user.is_admin:
+        abort(403)
+
+    es = get_email_settings()
+    form = AutoBackupSettingsForm()
+    if form.validate_on_submit():
+        es.auto_backup_enabled = bool(form.auto_backup_enabled.data)
+        es.backup_interval_hours = max(1, int(form.backup_interval_hours.data or 6))
+        es.backup_recipient_mode = form.backup_recipient_mode.data or 'first_admin'
+        es.backup_custom_emails = (form.backup_custom_emails.data or '').strip()[:500] or None
+        db.session.commit()
+        flash(_('Scheduled auto-backup settings saved.'), 'success')
+    else:
+        for errs in form.errors.values():
+            for err in errs:
+                flash(str(err), 'danger')
+    return redirect(url_for('analytics.restore_system'))
+
+
+@analytics.route('/admin/backup/send-now', methods=['POST'])
+@login_required
+def send_auto_backup_now():
+    """Trigger an immediate backup, save latest to disk (rotating out old), and email it."""
+    if not current_user.is_admin:
+        abort(403)
+
+    ok, msg, _path = run_scheduled_backup(force=True)
+    flash(
+        _('Backup generated, rotated on disk, and dispatched: %(status)s', status=msg),
+        'success' if ok else 'warning'
+    )
+    return redirect(url_for('analytics.restore_system'))
+
+
+@analytics.route('/admin/backup/download-latest')
+@login_required
+def download_latest_auto_backup():
+    """Download the single latest rotating backup ZIP stored on disk."""
+    if not current_user.is_admin:
+        abort(403)
+
+    latest_path = _get_latest_disk_backup_path()
+    if not latest_path or not os.path.isfile(latest_path):
+        flash(_('No auto-backup archive is currently saved on disk yet.'), 'info')
+        return redirect(url_for('analytics.restore_system'))
+    return send_file(latest_path, as_attachment=True, download_name=os.path.basename(latest_path))
+
+
+@analytics.route('/cron/auto-backup', methods=['GET', 'POST'])
+@csrf.exempt
+def cron_auto_backup():
+    """External cron endpoint (e.g. cron-job.org on PythonAnywhere Free) protected by secret token."""
+    es = get_email_settings()
+    token = (request.args.get('token') or request.form.get('token') or '').strip()
+    if not token or not es.backup_cron_token or not hmac.compare_digest(token, es.backup_cron_token):
+        return jsonify(status='forbidden', message='Invalid cron token'), 403
+
+    force = (request.args.get('force') == '1')
+    ran, msg, _path = run_scheduled_backup(force=force)
+    return jsonify(status=('ran' if ran else 'skipped'), message=msg), 200
+
+
+@analytics.route('/cron/daily-digest', methods=['GET', 'POST'])
+@csrf.exempt
+def cron_daily_digest():
+    """External cron endpoint triggering daily Admin notification digests."""
+    es = get_email_settings()
+    token = (request.args.get('token') or request.form.get('token') or '').strip()
+    if not token or not es.backup_cron_token or not hmac.compare_digest(token, es.backup_cron_token):
+        return jsonify(status='forbidden', message='Invalid cron token'), 403
+
+    count = send_daily_digests()
+    return jsonify(status='ok', digests_sent=count), 200
 
 
 @analytics.route('/admin/system/wipe_clean', methods=['POST'])

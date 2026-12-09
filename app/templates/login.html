@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Teacher Login{% endblock %}
+{% block title %}{{ _('Staff Login') }}{% endblock %}
 
 {% block content %}
 <!-- 
@@ -38,8 +38,13 @@
                     </div>
 
                     <!-- Password Field -->
-                    <div class="mb-4">
-                        <label class="form-label small fw-bold text-muted">{{ _('Password') }}</label>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold text-muted mb-0">{{ _('Password') }}</label>
+                            <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none">
+                                {{ _('Forgot Password?') }}
+                            </a>
+                        </div>
                         {% if form.password.errors %}
                         {{ form.password(class="form-control is-invalid") }}
                         <div class="invalid-feedback">{{ form.password.errors[0] }}</div>

@@ -9,15 +9,18 @@ import pandas as pd
 from app import db
 from app.models import (
     SystemCommand, AdminNotification, PageComment, Subject, Page,
-    TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog
+    TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog,
+    EmailSenderAccount, ErrorReport, SecurityLog
 )
 from app.forms import (
     BulkImportForm, CommandForm, CommentReplyForm,
-    EmailSettingsForm, EmailTemplateForm
+    EmailSettingsForm, EmailTemplateForm, EmailSenderAccountForm
 )
 from app.email_service import (
-    get_email_settings, ensure_default_email_templates,
-    validate_real_email, send_email, send_templated_email
+    get_email_settings, ensure_default_email_templates, ensure_primary_sender_account,
+    sync_primary_sender_from_settings, sync_settings_from_primary_sender,
+    get_email_pool_status, validate_real_email, send_email, send_templated_email,
+    log_security_event
 )
 
 admin = Blueprint('admin', __name__)
@@ -424,10 +427,13 @@ def admin_emails():
         abort(403)
 
     settings = get_email_settings()
+    ensure_primary_sender_account(settings)
     templates_list = ensure_default_email_templates()
     logs = EmailLog.query.order_by(EmailLog.created_at.desc(), EmailLog.id.desc()).limit(50).all()
+    pool_status = get_email_pool_status()
 
     settings_form = EmailSettingsForm(obj=settings)
+    sender_form = EmailSenderAccountForm()
     active_tab = request.args.get('tab', 'settings').strip().lower()
     if active_tab not in ('settings', 'templates', 'logs'):
         active_tab = 'settings'
@@ -436,6 +442,8 @@ def admin_emails():
         'admin/emails.html',
         settings=settings,
         settings_form=settings_form,
+        sender_form=sender_form,
+        pool_status=pool_status,
         templates=templates_list,
         logs=logs,
         active_tab=active_tab,
@@ -468,6 +476,8 @@ def update_email_settings():
         settings.smtp_use_ssl = bool(form.smtp_use_ssl.data)
         settings.check_mx_records = bool(form.check_mx_records.data)
         settings.require_email_verification = bool(form.require_email_verification.data)
+        if form.quota_pause_threshold_pct.data is not None:
+            settings.quota_pause_threshold_pct = max(10, min(100, int(form.quota_pause_threshold_pct.data)))
 
         if (form.api_key.data or '').strip():
             settings.api_key = form.api_key.data.strip()[:255]
@@ -476,6 +486,7 @@ def update_email_settings():
 
         try:
             db.session.commit()
+            sync_primary_sender_from_settings(settings)
             flash(_('Email sender and delivery settings saved successfully.'), 'success')
         except Exception as e:
             db.session.rollback()
@@ -484,6 +495,157 @@ def update_email_settings():
         for errs in form.errors.values():
             for err in errs:
                 flash(str(err), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='settings'))
+
+
+@admin.route('/admin/emails/senders/add', methods=['POST'])
+@login_required
+def add_email_sender():
+    """Add a secondary or backup sender account to the multi-sender failover pool."""
+    if not current_user.is_admin:
+        abort(403)
+
+    form = EmailSenderAccountForm()
+    if form.validate_on_submit():
+        email_ok, clean_sender, email_err = validate_real_email(form.sender_email.data, check_mx=False)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return redirect(url_for('admin.admin_emails', tab='settings'))
+
+        new_sender = EmailSenderAccount(
+            label=form.label.data.strip()[:100],
+            priority=max(1, int(form.priority.data or 2)),
+            provider=form.provider.data,
+            sender_email=clean_sender,
+            sender_name=(form.sender_name.data or '').strip()[:100] or 'StatInfoPRO',
+            api_key=(form.api_key.data or '').strip()[:255] or None,
+            smtp_host=(form.smtp_host.data or '').strip()[:150] or None,
+            smtp_port=int(form.smtp_port.data or 587),
+            smtp_username=(form.smtp_username.data or '').strip()[:120] or None,
+            smtp_password=(form.smtp_password.data or '').strip()[:255] or None,
+            smtp_use_tls=bool(form.smtp_use_tls.data),
+            smtp_use_ssl=bool(form.smtp_use_ssl.data),
+            daily_limit=max(1, int(form.daily_limit.data or 300)),
+            is_active=bool(form.is_active.data),
+        )
+        try:
+            db.session.add(new_sender)
+            db.session.commit()
+            if new_sender.priority == 1:
+                sync_settings_from_primary_sender(new_sender)
+            flash(_('Added sender "%(label)s" to failover pool.', label=new_sender.label), 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(_('Error adding sender account: %(error)s', error=str(e)), 'danger')
+    else:
+        for errs in form.errors.values():
+            for err in errs:
+                flash(str(err), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='settings'))
+
+
+@admin.route('/admin/emails/senders/<int:sender_id>/update', methods=['POST'])
+@login_required
+def update_email_sender(sender_id):
+    """Update a sender account in the failover pool (keeping secrets if blank)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    sender = EmailSenderAccount.query.get_or_404(sender_id)
+    email_ok, clean_sender, email_err = validate_real_email(request.form.get('sender_email'), check_mx=False)
+    if not email_ok:
+        flash(email_err, 'danger')
+        return redirect(url_for('admin.admin_emails', tab='settings'))
+
+    sender.label = (request.form.get('label') or sender.label).strip()[:100]
+    sender.priority = max(1, request.form.get('priority', type=int) or sender.priority or 1)
+    provider = (request.form.get('provider') or sender.provider).strip()
+    if provider in ('brevo_api', 'sendgrid_api', 'smtp', 'console'):
+        sender.provider = provider
+    sender.sender_email = clean_sender
+    sender.sender_name = (request.form.get('sender_name') or 'StatInfoPRO').strip()[:100]
+    sender.daily_limit = max(1, request.form.get('daily_limit', type=int) or sender.daily_limit or 300)
+    sender.is_active = bool(request.form.get('is_active'))
+    sender.smtp_host = (request.form.get('smtp_host') or '').strip()[:150] or None
+    sender.smtp_port = request.form.get('smtp_port', type=int) or sender.smtp_port or 587
+    sender.smtp_username = (request.form.get('smtp_username') or '').strip()[:120] or None
+    sender.cooldown_until = None
+    sender.last_error = None
+
+    new_api_key = (request.form.get('api_key') or '').strip()
+    if new_api_key:
+        sender.api_key = new_api_key[:255]
+    new_smtp_pw = (request.form.get('smtp_password') or '').strip()
+    if new_smtp_pw:
+        sender.smtp_password = new_smtp_pw[:255]
+
+    try:
+        db.session.commit()
+        first = EmailSenderAccount.query.order_by(EmailSenderAccount.priority.asc(), EmailSenderAccount.id.asc()).first()
+        if first and first.id == sender.id:
+            sync_settings_from_primary_sender(sender)
+        flash(_('Updated sender "%(label)s".', label=sender.label), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating sender account: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='settings'))
+
+
+@admin.route('/admin/emails/senders/<int:sender_id>/test', methods=['POST'])
+@login_required
+def test_email_sender(sender_id):
+    """Send a direct test email forced through one specific sender in the pool."""
+    if not current_user.is_admin:
+        abort(403)
+
+    sender = EmailSenderAccount.query.get_or_404(sender_id)
+    email_ok, recipient, email_err = validate_real_email(
+        request.form.get('test_recipient_email') or current_user.email,
+        check_mx=False,
+    )
+    if not email_ok:
+        flash(email_err, 'danger')
+        return redirect(url_for('admin.admin_emails', tab='settings'))
+
+    ok, err = send_email(
+        recipient,
+        f"{sender.sender_name or 'StatInfoPRO'} — Sender Test ({sender.label})",
+        f"Test email via pool sender #{sender.priority} ({sender.label} <{sender.sender_email}>, provider '{sender.provider}').",
+        template_key='test_email',
+        force_sender_id=sender.id,
+        category='essential',
+    )
+    if ok:
+        flash(_('Sender "%(label)s" test dispatched to %(email)s.', label=sender.label, email=recipient), 'success')
+    else:
+        flash(_('Sender "%(label)s" failed: %(error)s', label=sender.label, error=err or 'Unknown error'), 'danger')
+
+    return redirect(url_for('admin.admin_emails', tab='settings'))
+
+
+@admin.route('/admin/emails/senders/<int:sender_id>/delete', methods=['POST'])
+@login_required
+def delete_email_sender(sender_id):
+    """Remove a backup sender from the failover pool (never removes the last sender)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    if EmailSenderAccount.query.count() <= 1:
+        flash(_('You must keep at least one email sender account.'), 'warning')
+        return redirect(url_for('admin.admin_emails', tab='settings'))
+
+    sender = EmailSenderAccount.query.get_or_404(sender_id)
+    try:
+        EmailLog.query.filter_by(sender_account_id=sender.id).update({'sender_account_id': None}, synchronize_session=False)
+        db.session.delete(sender)
+        db.session.commit()
+        flash(_('Removed sender "%(label)s" from pool.', label=sender.label), 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error removing sender: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('admin.admin_emails', tab='settings'))
 
@@ -566,3 +728,136 @@ def clear_email_logs():
         flash(_('Error clearing logs: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('admin.admin_emails', tab='logs'))
+
+
+# ==============================================================================
+# SERVER ERROR TRACKER & SECURITY AUDIT LOGS (v0.9.4)
+# ==============================================================================
+
+@admin.route('/admin/errors')
+@login_required
+def admin_errors():
+    """Dedicated Admin bug tracker displaying captured 500 server crashes and user explanations."""
+    if not current_user.is_admin:
+        abort(403)
+
+    status_filter = (request.args.get('status') or '').strip().lower()
+    query = ErrorReport.query
+    if status_filter in ('open', 'investigating', 'resolved'):
+        query = query.filter_by(status=status_filter)
+
+    reports = query.order_by(ErrorReport.created_at.desc(), ErrorReport.id.desc()).limit(100).all()
+    open_count = ErrorReport.query.filter(ErrorReport.status.in_(['open', 'investigating'])).count()
+    return render_template(
+        'admin/errors.html',
+        reports=reports,
+        status_filter=status_filter,
+        open_count=open_count,
+    )
+
+
+@admin.route('/admin/errors/<int:err_id>/status', methods=['POST'])
+@login_required
+def update_error_status(err_id):
+    """Update status/admin note of an ErrorReport and optionally notify the user who reported it."""
+    if not current_user.is_admin:
+        abort(403)
+
+    report = ErrorReport.query.get_or_404(err_id)
+    new_status = (request.form.get('status') or 'open').strip().lower()
+    if new_status not in ('open', 'investigating', 'resolved'):
+        abort(400)
+
+    admin_note = (request.form.get('admin_note') or '').strip()[:2000] or None
+    notify_reporter = bool(request.form.get('notify_reporter'))
+
+    report.status = new_status
+    report.admin_note = admin_note
+    if new_status == 'resolved':
+        report.resolved_by_id = current_user.id
+        report.resolved_at = datetime.utcnow()
+
+    try:
+        db.session.commit()
+        if notify_reporter and new_status == 'resolved' and report.reporter_email:
+            ok_addr, clean_addr, _err = validate_real_email(report.reporter_email, check_mx=False)
+            if ok_addr:
+                note_line = f"\nNote from Admin: {admin_note}" if admin_note else ''
+                send_templated_email(
+                    'error_resolved_notice',
+                    clean_addr,
+                    context={
+                        'ref_code': report.ref_code,
+                        'error_type': report.error_type,
+                        'admin_note': note_line,
+                    },
+                    category='notification',
+                )
+        flash(_('Error report %(code)s updated to %(status)s.', code=report.ref_code, status=new_status), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating error report: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_errors'))
+
+
+@admin.route('/admin/errors/<int:err_id>/delete', methods=['POST'])
+@login_required
+def delete_error_report(err_id):
+    """Delete an ErrorReport entry."""
+    if not current_user.is_admin:
+        abort(403)
+
+    report = ErrorReport.query.get_or_404(err_id)
+    try:
+        db.session.delete(report)
+        db.session.commit()
+        flash(_('Error report deleted.'), 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error deleting report: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_errors'))
+
+
+@admin.route('/admin/security')
+@login_required
+def admin_security():
+    """Audit trail displaying security-sensitive logins, resets, backups, and restores."""
+    if not current_user.is_admin:
+        abort(403)
+
+    event_filter = (request.args.get('event') or '').strip()
+    query = SecurityLog.query
+    if event_filter:
+        query = query.filter_by(event_type=event_filter)
+    logs = query.order_by(SecurityLog.created_at.desc(), SecurityLog.id.desc()).limit(200).all()
+    event_types = sorted({
+        r[0] for r in db.session.query(SecurityLog.event_type).distinct().all() if r[0]
+    })
+    return render_template(
+        'admin/security.html',
+        logs=logs,
+        event_filter=event_filter,
+        event_types=event_types,
+    )
+
+
+@admin.route('/admin/security/clear', methods=['POST'])
+@login_required
+def clear_security_logs():
+    """Clear stored SecurityLog entries and record the purge."""
+    if not current_user.is_admin:
+        abort(403)
+
+    try:
+        deleted = db.session.query(SecurityLog).delete()
+        db.session.commit()
+        log_security_event('security_log_cleared', current_user.username, current_user.email, f'Cleared {deleted} log(s).')
+        flash(_('Cleared %(count)s security log entry(s).', count=deleted), 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error clearing security logs: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_security'))
+

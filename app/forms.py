@@ -84,6 +84,13 @@ class TeacherEditForm(FlaskForm):
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
     is_admin = BooleanField(_l('Grant Admin Access'))
     show_name_on_subject = BooleanField(_l('Show my name on subject pages'))
+    email_notifications_enabled = BooleanField(_l('Receive Email Notifications'), default=True)
+    email_digest_mode = SelectField(
+        _l('Email Delivery Mode'),
+        choices=[('instant', _l('Instant Emails')), ('daily', _l('Daily Digest Summary'))],
+        default='instant',
+        validators=[Optional()]
+    )
     profile_public = BooleanField(_l('Make my teacher profile public'), default=True)
     profile_show_name = BooleanField(_l('Show my name on profile'), default=True)
     profile_show_bio = BooleanField(_l('Show my bio on profile'), default=True)
@@ -101,6 +108,13 @@ class TeacherProfileForm(FlaskForm):
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
+    email_notifications_enabled = BooleanField(_l('Receive Notification Emails'), default=True)
+    email_digest_mode = SelectField(
+        _l('Email Delivery Mode'),
+        choices=[('instant', _l('Instant Emails')), ('daily', _l('Daily Digest Summary'))],
+        default='instant',
+        validators=[Optional()]
+    )
     profile_public = BooleanField(_l('Make my teacher profile public'), default=True)
     profile_show_name = BooleanField(_l('Show my name on profile'), default=True)
     profile_show_bio = BooleanField(_l('Show my bio on profile'), default=True)
@@ -360,6 +374,7 @@ class StudentManageForm(FlaskForm):
     """
     name_en = StringField(_l('Student Name (English)'), validators=[DataRequired(), Length(min=1, max=100)])
     name_ku = StringField(_l('Student Name (Kurdish)'), validators=[DataRequired(), Length(min=1, max=100)])
+    email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
     birth_date = DateField(_l('Birth Date'), format='%Y-%m-%d', validators=[DataRequired(), validate_birth_date])
     gender = SelectField(_l('Gender'), choices=GENDER_CHOICES_REQUIRED, validators=[DataRequired()])
     department_en = StringField(_l('Department (English)'), validators=[DataRequired(), Length(min=1, max=100)])
@@ -397,6 +412,7 @@ class EmailSettingsForm(FlaskForm):
     smtp_use_ssl = BooleanField(_l('Use SSL/TLS (Port 465)'), default=False)
     check_mx_records = BooleanField(_l('Verify Real Email Domain (DNS MX Check)'), default=True)
     require_email_verification = BooleanField(_l('Require 6-Digit Email Confirmation Code (OTP)'), default=True)
+    quota_pause_threshold_pct = IntegerField(_l('Quota Protection Pause Threshold'), default=85, validators=[Optional()])
     submit = SubmitField(_l('Save Email Settings'))
 
 
@@ -408,3 +424,74 @@ class EmailTemplateForm(FlaskForm):
     body_ku = TextAreaField(_l('Body (Kurdish)'), validators=[Optional(), Length(max=5000)])
     is_enabled = BooleanField(_l('Enable This Automated Email'), default=True)
     submit = SubmitField(_l('Save Template'))
+
+
+class EmailSenderAccountForm(FlaskForm):
+    """Admin form to add or edit a sender account in the failover pool."""
+    label = StringField(_l('Account Label'), validators=[DataRequired(), Length(max=100)])
+    priority = IntegerField(_l('Priority Order (1 = Primary)'), default=2, validators=[DataRequired()])
+    provider = SelectField(
+        _l('Email Delivery Provider'),
+        choices=[
+            ('brevo_api', _l('Brevo HTTP API (300/day Free)')),
+            ('sendgrid_api', _l('SendGrid HTTP API')),
+            ('smtp', _l('SMTP Server')),
+            ('console', _l('Console / Simulation')),
+        ],
+        validators=[DataRequired()]
+    )
+    sender_email = StringField(_l('Sender Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
+    sender_name = StringField(_l('Sender Display Name'), default='StatInfoPRO', validators=[DataRequired(), Length(max=100)])
+    api_key = PasswordField(_l('API Key'), validators=[Optional(), Length(max=255)])
+    smtp_host = StringField(_l('SMTP Host'), validators=[Optional(), Length(max=150)])
+    smtp_port = IntegerField(_l('SMTP Port'), default=587, validators=[Optional()])
+    smtp_username = StringField(_l('SMTP Username'), validators=[Optional(), Length(max=120)])
+    smtp_password = PasswordField(_l('SMTP Password'), validators=[Optional(), Length(max=255)])
+    smtp_use_tls = BooleanField(_l('Use STARTTLS'), default=True)
+    smtp_use_ssl = BooleanField(_l('Use SSL/TLS'), default=False)
+    daily_limit = IntegerField(_l('Daily Email Limit'), default=300, validators=[DataRequired()])
+    is_active = BooleanField(_l('Active'), default=True)
+    submit = SubmitField(_l('Save Sender Account'))
+
+
+class ForgotPasswordForm(FlaskForm):
+    """Request a staff password reset email."""
+    email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
+    submit = SubmitField(_l('Send Reset Link'))
+
+
+class ResetPasswordForm(FlaskForm):
+    """Choose a new password using a reset token."""
+    password = PasswordField(_l('New Password'), validators=[DataRequired(), Length(min=6)])
+    confirm_password = PasswordField(
+        _l('Confirm New Password'),
+        validators=[DataRequired(), EqualTo('password', message=_l('Passwords must match.'))]
+    )
+    submit = SubmitField(_l('Update Password'))
+
+
+class AutoBackupSettingsForm(FlaskForm):
+    """Configure scheduled automatic ZIP backup emails."""
+    auto_backup_enabled = BooleanField(_l('Enable Scheduled Automatic Backups'), default=True)
+    backup_interval_hours = SelectField(
+        _l('Base Backup Interval'),
+        coerce=int,
+        choices=[
+            (6, _l('Every 6 Hours')),
+            (12, _l('Every 12 Hours')),
+            (24, _l('Every 24 Hours')),
+            (48, _l('Every 48 Hours')),
+        ],
+        default=6
+    )
+    backup_recipient_mode = SelectField(
+        _l('Backup Email Recipients'),
+        choices=[
+            ('first_admin', _l('First Admin Only (Default)')),
+            ('all_admins', _l('All Admin Accounts')),
+            ('custom', _l('Custom Email Address(es)')),
+        ],
+        default='first_admin'
+    )
+    backup_custom_emails = StringField(_l('Custom Recipient Emails (comma-separated)'), validators=[Optional(), Length(max=500)])
+    submit = SubmitField(_l('Save Backup Schedule'))

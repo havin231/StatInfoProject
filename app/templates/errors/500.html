@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Something Went Wrong') }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-lg border-danger">
+            <div class="card-header bg-danger text-white fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-bug me-2"></i>{{ _('Unexpected Server Error') }} (500)</span>
+                {% if error_report %}
+                <span class="badge bg-light text-danger font-monospace">{{ error_report.ref_code }}</span>
+                {% endif %}
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    {{ _('Sorry, something went wrong on the server. Administrators have been notified automatically with the error details.') }}
+                </p>
+
+                {% if error_report %}
+                <div class="alert alert-info small">
+                    <i class="fas fa-info-circle me-1"></i>
+                    {{ _('Reference Code:') }} <strong class="font-monospace">{{ error_report.ref_code }}</strong>
+                </div>
+
+                <form method="POST" action="{{ url_for('public.submit_error_feedback', ref_code=error_report.ref_code) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">
+                            {{ _('What were you doing when this error happened?') }} <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="user_feedback" class="form-control" rows="4" required
+                            placeholder="{{ _('For example: I clicked Submit on the quiz in Statistics 101...') }}"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">
+                            {{ _('Your Email Address (Optional — so we can tell you when it is fixed)') }}
+                        </label>
+                        <input type="email" name="reporter_email" class="form-control"
+                            value="{{ error_report.reporter_email or '' }}"
+                            placeholder="name@example.com">
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Error Feedback') }}
+                        </button>
+                        <a href="{{ url_for('public.index') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-home me-1"></i>{{ _('Return Home') }}
+                        </a>
+                    </div>
+                </form>
+                {% else %}
+                <a href="{{ url_for('public.index') }}" class="btn btn-primary">
+                    <i class="fas fa-home me-1"></i>{{ _('Return Home') }}
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

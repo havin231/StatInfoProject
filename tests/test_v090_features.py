@@ -222,6 +222,7 @@ def test_students_sharing_and_hidden_exams_quizzes(client, db, admin_user, teach
     create_resp = client.post('/staff/students', data={
         'name_en': 'Zana Ali',
         'name_ku': 'زانا عەلی',
+        'email': 'zana.ali@example.com',
         'birth_date': '2003-04-10',
         'gender': 'male',
         'department_en': 'Statistics',
@@ -247,6 +248,7 @@ def test_students_sharing_and_hidden_exams_quizzes(client, db, admin_user, teach
     client.post('/staff/students', data={
         'name_en': 'Bana Omar',
         'name_ku': 'بانا عومەر',
+        'email': 'bana.omar@example.com',
         'birth_date': '2004-06-20',
         'gender': 'female',
         'department_en': 'IT',
@@ -536,7 +538,10 @@ def test_full_system_backup_wipe_and_restore_zero_loss(client, db, admin_user, t
         assert '24_email_settings.csv' in names
         assert '25_email_templates.csv' in names
         assert '26_email_logs.csv' in names
-        assert len(names) == 26
+        assert '27_email_senders.csv' in names
+        assert '28_error_reports.csv' in names
+        assert '29_security_logs.csv' in names
+        assert len(names) == 29
 
     # 2. Wipe clean & re-initialize temp admin to reach restore endpoint
     wipe_resp = client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

@@ -10,6 +10,16 @@ def calculate_age(birth_date):
     today = date.today()
     return today.year - birth_date.year - ((today.month, today.day) < (birth_date.month, birth_date.day))
 
+
+DEFAULT_ADMIN_EMAIL_NOTIF_TYPES = (
+    'teacher_request',
+    'teacher_message',
+    'user_feedback',
+    'error_report',
+    'comment_added',
+    'account_change_request',
+)
+
 @login_manager.user_loader
 def load_user(user_id):
     """
@@ -44,6 +54,11 @@ class User(db.Model, UserMixin):
     # Preferred Language for UI (e.g., 'en', 'ku')
     preferred_lang = db.Column(db.String(10), default='en')
 
+    # Email notification & digest preferences (v0.9.4)
+    email_notifications_enabled = db.Column(db.Boolean, default=True)
+    admin_email_notif_types = db.Column(db.Text, nullable=True)
+    email_digest_mode = db.Column(db.String(20), nullable=False, default='instant')
+
     # Profile Info (v0.8.0 / v0.9.0 / v0.9.1): Optional Gender, Birth Date, Bio & Privacy
     gender = db.Column(db.String(20), nullable=True)
     birth_date = db.Column(db.Date, nullable=True)
@@ -60,6 +75,18 @@ class User(db.Model, UserMixin):
 
     def display_name(self, lang='en'):
         return self.username_kurdish if (lang == 'ku' and self.username_kurdish) else self.username
+
+    def get_admin_email_notif_types(self):
+        """Return set of Admin notification types configured for instant/digest email alerts."""
+        if self.admin_email_notif_types is None:
+            return set(DEFAULT_ADMIN_EMAIL_NOTIF_TYPES)
+        cleaned = [t.strip() for t in self.admin_email_notif_types.split(',') if t.strip()]
+        return set(cleaned)
+
+    def wants_admin_email_for(self, notif_type):
+        if not self.is_admin or not bool(self.email_notifications_enabled):
+            return False
+        return notif_type in self.get_admin_email_notif_types()
 
     @property
     def age(self):
@@ -103,6 +130,9 @@ class Subject(db.Model):
 
     def display_name(self, lang='en'):
         return self.name_kurdish if (lang == 'ku' and self.name_kurdish) else self.name
+
+    def display_description(self, lang='en'):
+        return self.description_kurdish if (lang == 'ku' and self.description_kurdish) else self.description
 
     def __repr__(self):
         return f"Subject('{self.name}', Slug: {self.slug})"
@@ -348,7 +378,9 @@ class AdminNotification(db.Model):
         'question_added', 'question_edited',
         'page_added', 'page_edited',
         'teacher_message', 'teacher_request',
-        'comment_added', 'user_feedback'
+        'comment_added', 'user_feedback',
+        'error_report', 'account_change_request',
+        'portal_message', 'backup_alert',
     ]
 
     id = db.Column(db.Integer, primary_key=True)
@@ -539,15 +571,22 @@ class Student(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name_en = db.Column(db.String(100), nullable=False)
     name_ku = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=True, index=True)
+    email_verified = db.Column(db.Boolean, default=True)
+    email_notifications_enabled = db.Column(db.Boolean, default=True)
+    preferred_lang = db.Column(db.String(10), default='en')
+    portal_code = db.Column(db.String(16), unique=True, nullable=True, index=True)
     birth_date = db.Column(db.Date, nullable=False)
     gender = db.Column(db.String(20), nullable=False)
     department_en = db.Column(db.String(100), nullable=False)
     department_ku = db.Column(db.String(100), nullable=False)
     student_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
+    linked_guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     created_by = db.relationship('User', foreign_keys=[created_by_id])
+    linked_guest_account = db.relationship('GuestAccount', foreign_keys=[linked_guest_account_id])
 
     @property
     def age(self):
@@ -768,8 +807,11 @@ class GuestAccount(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     guest_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
+    portal_code = db.Column(db.String(16), unique=True, nullable=True, index=True)
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     email_verified = db.Column(db.Boolean, default=True)
+    email_notifications_enabled = db.Column(db.Boolean, default=True)
+    preferred_lang = db.Column(db.String(10), default='en')
     name = db.Column(db.String(100), nullable=True)
     birth_date = db.Column(db.Date, nullable=False)
     gender = db.Column(db.String(20), nullable=True)
@@ -807,6 +849,18 @@ class EmailSettings(db.Model):
     smtp_use_ssl = db.Column(db.Boolean, default=False)
     check_mx_records = db.Column(db.Boolean, default=True)
     require_email_verification = db.Column(db.Boolean, default=True)
+    # Scheduled Auto-Backup & Quota Protection (v0.9.4)
+    auto_backup_enabled = db.Column(db.Boolean, default=True)
+    backup_interval_hours = db.Column(db.Integer, nullable=False, default=6)
+    backup_recipient_mode = db.Column(db.String(20), nullable=False, default='first_admin')
+    backup_custom_emails = db.Column(db.Text, nullable=True)
+    backup_cron_token = db.Column(db.String(64), nullable=True)
+    last_auto_backup_at = db.Column(db.DateTime, nullable=True)
+    last_backup_filename = db.Column(db.String(200), nullable=True)
+    last_backup_size_kb = db.Column(db.Integer, nullable=True)
+    last_backup_status = db.Column(db.String(120), nullable=True)
+    quota_pause_threshold_pct = db.Column(db.Integer, nullable=False, default=85)
+    last_digest_sent_at = db.Column(db.DateTime, nullable=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def __repr__(self):
@@ -856,6 +910,36 @@ class EmailVerification(db.Model):
         return f"EmailVerification('{self.email}', Purpose: {self.purpose}, Used: {self.is_used})"
 
 
+class EmailSenderAccount(db.Model):
+    """
+    Multi-sender failover pool (Priority 1 = Primary, 2+ = Secondary/Backup senders).
+    Automatically rotates when a sender reaches daily_limit or returns HTTP 429/error.
+    """
+    __tablename__ = 'email_sender_account'
+
+    id = db.Column(db.Integer, primary_key=True)
+    label = db.Column(db.String(100), nullable=False)
+    priority = db.Column(db.Integer, nullable=False, default=1, index=True)
+    provider = db.Column(db.String(30), nullable=False, default='console')
+    sender_email = db.Column(db.String(120), nullable=False)
+    sender_name = db.Column(db.String(100), nullable=False, default='StatInfoPRO')
+    api_key = db.Column(db.String(255), nullable=True)
+    smtp_host = db.Column(db.String(150), nullable=True, default='smtp.gmail.com')
+    smtp_port = db.Column(db.Integer, nullable=False, default=587)
+    smtp_username = db.Column(db.String(120), nullable=True)
+    smtp_password = db.Column(db.String(255), nullable=True)
+    smtp_use_tls = db.Column(db.Boolean, default=True)
+    smtp_use_ssl = db.Column(db.Boolean, default=False)
+    daily_limit = db.Column(db.Integer, nullable=False, default=300)
+    is_active = db.Column(db.Boolean, default=True)
+    cooldown_until = db.Column(db.DateTime, nullable=True)
+    last_error = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"EmailSenderAccount(#{self.priority} {self.label}: {self.sender_email})"
+
+
 class EmailLog(db.Model):
     """
     Audit log of outbound automated emails and test messages.
@@ -865,7 +949,9 @@ class EmailLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     recipient_email = db.Column(db.String(120), nullable=False, index=True)
     sender_email = db.Column(db.String(120), nullable=True)
+    sender_account_id = db.Column(db.Integer, db.ForeignKey('email_sender_account.id'), nullable=True)
     template_key = db.Column(db.String(50), nullable=True)
+    email_category = db.Column(db.String(20), nullable=False, default='essential')
     subject = db.Column(db.String(250), nullable=False)
     body_preview = db.Column(db.Text, nullable=True)
     provider = db.Column(db.String(30), nullable=True)
@@ -873,5 +959,79 @@ class EmailLog(db.Model):
     error_message = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    sender_account = db.relationship('EmailSenderAccount', foreign_keys=[sender_account_id])
+
     def __repr__(self):
         return f"EmailLog('{self.recipient_email}', Status: {self.status})"
+
+
+class PasswordResetToken(db.Model):
+    """
+    Single-use, 30-minute hashed password reset token for Teachers & Admins.
+    """
+    __tablename__ = 'password_reset_token'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    token_hash = db.Column(db.String(128), unique=True, nullable=False, index=True)
+    is_used = db.Column(db.Boolean, default=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship('User', foreign_keys=[user_id])
+
+    def __repr__(self):
+        return f"PasswordResetToken(User: {self.user_id}, Used: {self.is_used})"
+
+
+class ErrorReport(db.Model):
+    """
+    Captured 500 server crash report with fingerprint deduplication and user feedback attachment.
+    """
+    __tablename__ = 'error_report'
+
+    id = db.Column(db.Integer, primary_key=True)
+    ref_code = db.Column(db.String(32), unique=True, nullable=False, index=True)
+    fingerprint = db.Column(db.String(64), nullable=False, index=True)
+    status_code = db.Column(db.Integer, nullable=False, default=500)
+    request_path = db.Column(db.String(300), nullable=True)
+    request_method = db.Column(db.String(10), nullable=True)
+    error_type = db.Column(db.String(120), nullable=False)
+    error_message = db.Column(db.Text, nullable=True)
+    traceback_text = db.Column(db.Text, nullable=True)
+    user_role = db.Column(db.String(20), nullable=True)
+    user_id = db.Column(db.Integer, nullable=True)
+    guest_account_id = db.Column(db.Integer, nullable=True)
+    student_record_id = db.Column(db.Integer, nullable=True)
+    reporter_email = db.Column(db.String(120), nullable=True)
+    user_feedback = db.Column(db.Text, nullable=True)
+    hit_count = db.Column(db.Integer, nullable=False, default=1)
+    status = db.Column(db.String(20), nullable=False, default='open', index=True)
+    admin_note = db.Column(db.Text, nullable=True)
+    resolved_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    resolved_at = db.Column(db.DateTime, nullable=True)
+    last_emailed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    resolved_by = db.relationship('User', foreign_keys=[resolved_by_id])
+
+    def __repr__(self):
+        return f"ErrorReport('{self.ref_code}', {self.error_type}, Status: {self.status})"
+
+
+class SecurityLog(db.Model):
+    """
+    Security & audit trail for logins, password resets, portal challenges, backups, and restores.
+    """
+    __tablename__ = 'security_log'
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_type = db.Column(db.String(50), nullable=False, index=True)
+    actor_label = db.Column(db.String(120), nullable=True)
+    actor_email = db.Column(db.String(120), nullable=True)
+    ip_address = db.Column(db.String(64), nullable=True)
+    details = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f"SecurityLog('{self.event_type}', Actor: {self.actor_label})"

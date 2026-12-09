@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Class Statistics{% endblock %}
+{% block title %}{{ _('Class Statistics') }}{% endblock %}
 
 {% block content %}
 <!-- HEADER -->
@@ -108,7 +108,7 @@
         data: {
             labels: {{ labels | tojson }},
         datasets: [{
-            label: 'Score (%)',
+            label: {{ (_('Average Score') + ' (%)') | tojson }},
             data: {{ values | tojson }},
         backgroundColor: 'rgba(122, 184, 0, 0.6)', // Brand Green
         borderColor: '#7ab800',
@@ -130,7 +130,7 @@
     new Chart(ctxPie, {
         type: 'doughnut',
         data: {
-            labels: ['Pass (>50%)', 'Fail (<50%)'],
+            labels: [{{ (_('Pass') + ' (>50%)') | tojson }}, {{ (_('Fail') + ' (<50%)') | tojson }}],
             datasets: [{
                 data: [{{ pass_count }}, {{ fail_count }}],
         backgroundColor: ['#7ab800', '#dc3545'], // Green vs Red

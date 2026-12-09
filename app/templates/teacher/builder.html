@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Content Builder{% endblock %}
+{% block title %}{{ _('Content Builder') }}{% endblock %}
 
 {% block content %}
 <!-- Rich Text Editor Library (TinyMCE) -->
@@ -12,10 +12,10 @@
         <!-- HEADER -->
         <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
             <div>
-                <h1 class="h3 mb-1">{{ title }}</h1>
+                <h1 class="h3 mb-1">{{ title or _('Content Builder') }}</h1>
                 {% if subject %}
                 <p class="text-muted small mb-0">{{ _('Subject Context:') }} <span class="fw-bold text-highlight">{{
-                        subject.name
+                        subject.display_name(get_locale().language)
                         }}</span></p>
                 {% endif %}
             </div>

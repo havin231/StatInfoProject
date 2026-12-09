@@ -1,11 +1,17 @@
-from flask import Blueprint, render_template, url_for, flash, redirect, request, session
+import hashlib
+import secrets
+from datetime import datetime, timedelta
+from flask import Blueprint, render_template, url_for, flash, redirect, request, session, current_app
 from flask_babel import gettext as _
 from flask_login import login_user, current_user, logout_user
 
 from app import db, bcrypt, limiter
-from app.models import User, TeacherRequest, AdminNotification
-from app.forms import LoginForm, TeacherRequestForm
-from app.email_service import validate_real_email, verify_email_otp
+from app.models import User, TeacherRequest, AdminNotification, PasswordResetToken
+from app.forms import LoginForm, TeacherRequestForm, ForgotPasswordForm, ResetPasswordForm
+from app.email_service import (
+    validate_real_email, verify_email_otp, mirror_admin_notification_emails,
+    send_templated_email, log_security_event
+)
 
 auth = Blueprint('auth', __name__)
 
@@ -28,16 +34,116 @@ def login():
     form = LoginForm()
 
     if form.validate_on_submit():
-        user_record = User.query.filter_by(email=form.email.data).first()
+        clean_email = (form.email.data or '').strip().lower()
+        user_record = User.query.filter_by(email=clean_email).first() or User.query.filter_by(email=form.email.data).first()
 
         if user_record and bcrypt.check_password_hash(user_record.password_hash, form.password.data):
             login_user(user_record, remember=form.remember.data)
+            log_security_event('login_success', user_record.username, user_record.email, 'Staff portal login')
             flash(_('Logged in successfully.'), 'success')
             return redirect(url_for('teacher.teacher_dashboard'))
         else:
+            log_security_event('login_failed', clean_email or form.email.data, clean_email, 'Invalid staff login credentials')
             flash(_('Authentication failed. Check credentials.'), 'danger')
 
     return render_template('login.html', title='Staff Access', form=form)
+
+
+@auth.route('/forgot-password', methods=['GET', 'POST'])
+@limiter.limit("6/hour")
+def forgot_password():
+    """Send a personal single-use 30-minute password reset link to a Teacher or Admin."""
+    if current_user.is_authenticated:
+        return redirect(url_for('teacher.teacher_dashboard'))
+
+    form = ForgotPasswordForm()
+    if form.validate_on_submit():
+        email_ok, clean_email, email_err = validate_real_email(form.email.data, check_mx=False)
+        if not email_ok:
+            flash(email_err, 'danger')
+            return render_template('forgot_password.html', form=form)
+
+        user_record = User.query.filter_by(email=clean_email).first()
+        if user_record:
+            PasswordResetToken.query.filter_by(user_id=user_record.id, is_used=False).update(
+                {'is_used': True}, synchronize_session=False
+            )
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+            db.session.add(PasswordResetToken(
+                user_id=user_record.id,
+                token_hash=token_hash,
+                is_used=False,
+                expires_at=datetime.utcnow() + timedelta(minutes=30),
+            ))
+            db.session.commit()
+
+            if current_app:
+                current_app.extensions.setdefault('last_reset_token_by_email', {})[user_record.email] = raw_token
+
+            reset_url = url_for('auth.reset_password', token=raw_token, _external=True)
+            send_templated_email(
+                'password_reset_request',
+                user_record.email,
+                context={
+                    'name': user_record.display_name(user_record.preferred_lang or 'en'),
+                    'email': user_record.email,
+                    'reset_url': reset_url,
+                    'expires_minutes': 30,
+                },
+                lang=user_record.preferred_lang or 'en',
+                category='essential',
+            )
+            log_security_event('password_reset_requested', user_record.username, user_record.email)
+        else:
+            log_security_event('password_reset_unknown_email', clean_email, clean_email)
+
+        flash(_('If an account exists for that email address, a password reset link has been sent.'), 'info')
+        return redirect(url_for('auth.login'))
+
+    return render_template('forgot_password.html', form=form)
+
+
+@auth.route('/reset-password/<token>', methods=['GET', 'POST'])
+@limiter.limit("10/hour")
+def reset_password(token):
+    """Validate single-use reset token, save new password, and email confirmation."""
+    if current_user.is_authenticated:
+        return redirect(url_for('teacher.teacher_dashboard'))
+
+    token_hash = hashlib.sha256((token or '').encode('utf-8')).hexdigest()
+    record = PasswordResetToken.query.filter_by(token_hash=token_hash, is_used=False).first()
+    if not record or record.expires_at < datetime.utcnow():
+        if record and record.expires_at < datetime.utcnow():
+            record.is_used = True
+            db.session.commit()
+        flash(_('This password reset link is invalid or has expired. Please request a new one.'), 'danger')
+        return redirect(url_for('auth.forgot_password'))
+
+    form = ResetPasswordForm()
+    if form.validate_on_submit():
+        user_record = User.query.get_or_404(record.user_id)
+        user_record.password_hash = bcrypt.generate_password_hash(form.password.data).decode('utf-8')
+        record.is_used = True
+        db.session.commit()
+
+        send_templated_email(
+            'password_reset_success',
+            user_record.email,
+            context={
+                'name': user_record.display_name(user_record.preferred_lang or 'en'),
+                'email': user_record.email,
+                'login_url': url_for('auth.login', _external=True),
+                'reset_time': datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC'),
+            },
+            lang=user_record.preferred_lang or 'en',
+            category='essential',
+        )
+        log_security_event('password_reset_completed', user_record.username, user_record.email)
+        flash(_('Your password has been updated! Please sign in with your new password.'), 'success')
+        return redirect(url_for('auth.login'))
+
+    return render_template('reset_password.html', form=form)
 
 
 @auth.route('/logout')
@@ -103,7 +209,7 @@ def teacher_apply():
         try:
             db.session.add(req)
             db.session.flush()
-            db.session.add(AdminNotification(
+            notif = AdminNotification(
                 notification_type='teacher_request',
                 title=f"New Teacher Signup Request: {name_en} ({name_ku})",
                 message=(
@@ -114,8 +220,10 @@ def teacher_apply():
                 actor_type='applicant',
                 actor_id=req.id,
                 actor_name=name_en
-            ))
+            )
+            db.session.add(notif)
             db.session.commit()
+            mirror_admin_notification_emails(notif, action_url=url_for('admin.admin_teacher_requests', _external=True))
             flash(_('Your teacher application has been submitted! An administrator will review it soon.'), 'success')
             return redirect(url_for('auth.login'))
         except Exception as e:

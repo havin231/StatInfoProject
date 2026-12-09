@@ -607,3 +607,26 @@ Whenever a change or new feature is added, append a new version block following 
   - Extracted, translated all 113 new Kurdish strings (0 untranslated/fuzzy remaining), and compiled `app/translations/ku/LC_MESSAGES/messages.mo`.
   - Updated existing test suites (`tests/conftest.py`, `test_exam.py`, `test_v070_features.py`, `test_v080_features.py`, `test_v090_features.py`, `test_v091_features.py`, `test_v092_features.py`) and added `tests/test_v093_features.py`; all 56 tests pass (100% pass rate).
   - Created local `version_0.9.3` snapshot under `~/Documents/statinfopro/`.
+
+---
+
+## Version 0.9.4
+**Date:** 2026-12-10
+**Summary:** Multi-Sender Failover Email Pool with Quota Guard & Binary Attachments, Staff Forgot/Reset Password, Admin Notification Email Mirroring + Digest + 1-Click Mute, Global 500 Crash Tracker & Crash Feedback, Rotating Single-File Adaptive 6-Hour Auto-Backup, Mandatory Student Email + Guest-Student History Linking, Security Log, 29-CSV Backup/Restore, and Full EN/KU Bilingual Audit.
+
+### Changes & Improvements:
+- **Multi-Sender Failover Pool, Quota Guard & Attachments (`app/email_service.py`, `app/models.py`, `app/routes/admin.py`, `app/templates/admin/emails.html`)**:
+  - Added `EmailSenderAccount` allowing Admins to add multiple ordered senders (Priority 1 Primary + Backup/Secondary accounts across Brevo HTTP API, SendGrid HTTP API, SMTP, and Console) with a live Combined Daily Quota Meter and automatic failover + cooldown when a sender hits `daily_limit` or returns HTTP 429/error.
+  - Added Quota Guard (`quota_pause_threshold_pct`, default 85%) to pause non-essential notification emails (`status='paused_quota'`) when quota is low so essential OTPs, Password Resets, 500 Crash Alerts, and Scheduled Backups still deliver.
+  - Added ZIP/binary attachment support across Brevo HTTP API, SendGrid HTTP API, SMTP, and Console dispatchers.
+- **Staff Forgot Password & Admin Email Mirroring (`app/routes/auth.py`, `app/routes/public.py`, `app/templates/login.html`)**:
+  - Added `/forgot-password`, `/reset-password/<token>` (`PasswordResetToken`: single-use SHA-256 30-minute token), and Forgot Password link on `login.html`, sending bilingual `password_reset_request` and `password_reset_success` emails.
+  - Added `mirror_admin_notification_emails()` and `mirror_comment_email_to_admins()`, per-Admin email alert ON/OFF toggle + notification type checkboxes (`DEFAULT_ADMIN_EMAIL_NOTIF_TYPES`), Daily Digest mode (`/cron/daily-digest`), and signed 1-click mute (`GET/POST /email/unsubscribe/<token>`, `unsubscribe.html`).
+- **Global 500 Crash Handler & Bug Tracker (`app/__init__.py`, `app/templates/errors/500.html`, `app/templates/admin/errors.html`)**:
+  - Registered `@app.errorhandler(500)` capturing deduplicated `ErrorReport` rows (10-minute admin email cooldown), interactive user crash feedback (`POST /error-report/<ref_code>/feedback`), and `/admin/errors` status triage (`open` / `investigating` / `resolved` + optional `error_resolved_notice` email).
+- **Rotating Single-File Adaptive 6-Hour Auto-Backup (`app/routes/analytics.py`, `run_auto_backup.py`)**:
+  - Keeps strictly one latest ZIP in `instance/auto_backups/` (deleting prior archives on write to protect PythonAnywhere Free 500 MB quota), supports `first_admin` / `all_admins` / `custom` recipients, adapts interval (2x/4x) under low daily email quota, and exposes `/cron/auto-backup?token=...`, `/admin/backup/send-now`, and `/admin/backup/download-latest`.
+- **Mandatory Student Email, Guest↔Student History Linking & Security Log (`app/routes/teacher.py`, `app/templates/admin/security.html`)**:
+  - Enforced real `Student.email` + `Student.portal_code` and `student_account_welcome` emails; linked prior `GuestAccount` scores into Student stats automatically and via `/admin/students/<id>/link_guest`.
+  - Added `SecurityLog` (`/admin/security`), expanded full backup/wipe/restore to **29 CSVs** (`23_guest_accounts.csv` before `8_students.csv`, plus `27_email_senders.csv`–`29_security_logs.csv`), completed full EN/Sorani KU translation sweep (189 entries, 0 remaining, `.mo` compiled), and added `tests/test_v094_features.py` (all 62 tests passing).
+  - Created local `version_0.9.4` snapshot under `~/Documents/statinfopro/`.

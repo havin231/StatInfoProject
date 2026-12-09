@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Edit Staff Account{% endblock %}
+{% block title %}{{ _('Edit Staff Account') }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -14,6 +14,7 @@
             <div class="card-body p-4">
                 <form method="POST" action="">
                     {{ form.hidden_tag() }}
+                    <input type="hidden" name="email_prefs_submitted" value="1">
 
                     <!-- Basic Info -->
                     <div class="mb-3">
@@ -58,7 +59,7 @@
                     <!-- Password Reset -->
                     <div class="mb-4">
                         {{ form.password.label(class="form-label small fw-bold text-muted") }}
-                        {{ form.password(class="form-control", placeholder="Leave empty to keep current password") }}
+                        {{ form.password(class="form-control", placeholder=_('Leave empty to keep current password')) }}
                     </div>
 
                     <!--
@@ -121,6 +122,21 @@
                             <a href="{{ url_for('public.teacher_public_profile', user_id=teacher.id) }}" class="small text-decoration-none">
                                 <i class="fas fa-external-link-alt me-1"></i>{{ _('View Public Profile') }}
                             </a>
+                        </div>
+                    </div>
+
+                    <!-- Email Notification Preferences -->
+                    <div class="mb-4 p-3 rounded border bg-body-tertiary">
+                        <div class="small fw-bold text-primary mb-2">
+                            <i class="fas fa-envelope-open me-1"></i>{{ _('Email Notification Preferences') }}
+                        </div>
+                        <div class="form-check form-switch small mb-2">
+                            {{ form.email_notifications_enabled(class="form-check-input", role="switch") }}
+                            {{ form.email_notifications_enabled.label(class="form-check-label fw-bold") }}
+                        </div>
+                        <div class="mb-1">
+                            <label class="form-label small fw-bold">{{ _('Delivery Mode') }}</label>
+                            {{ form.email_digest_mode(class="form-select form-select-sm") }}
                         </div>
                     </div>
 

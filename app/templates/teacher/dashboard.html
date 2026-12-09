@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}Teacher Dashboard{% endblock %}
+{% block title %}{{ _('Teacher Dashboard') }}{% endblock %}
 
 {% block content %}
 {% set dash_user = inspected_teacher if (view_as_admin and inspected_teacher is defined and inspected_teacher) else current_user %}
+{% set cur_lang = get_locale().language %}
 
 {% if view_as_admin %}
 <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 shadow-sm border-warning">
@@ -111,6 +112,7 @@
                 <div class="collapse mt-3" id="teacherOwnProfileCollapse">
                     <form method="POST" action="{{ url_for('teacher.update_own_profile') }}">
                         {{ profile_form.hidden_tag() }}
+                        <input type="hidden" name="email_prefs_submitted" value="1">
                         {% if view_as_admin %}<input type="hidden" name="target_user_id" value="{{ dash_user.id }}">{% endif %}
                         <div class="mb-2">
                             <label class="form-label small fw-bold">{{ _('Full Name') }}</label>
@@ -172,6 +174,19 @@
                             <div class="form-check form-switch small">
                                 {{ profile_form.profile_show_gender(class="form-check-input", role="switch") }}
                                 {{ profile_form.profile_show_gender.label(class="form-check-label") }}
+                            </div>
+                        </div>
+
+                        <!-- Email Notification Preferences -->
+                        <div class="p-2 mb-2 rounded border bg-body-tertiary">
+                            <div class="small fw-bold text-primary mb-1"><i class="fas fa-envelope-open me-1"></i>{{ _('Email Preferences') }}</div>
+                            <div class="form-check form-switch small mb-1">
+                                {{ profile_form.email_notifications_enabled(class="form-check-input", role="switch") }}
+                                {{ profile_form.email_notifications_enabled.label(class="form-check-label fw-bold") }}
+                            </div>
+                            <div class="small">
+                                <label class="form-label small mb-1">{{ _('Delivery Mode') }}</label>
+                                {{ profile_form.email_digest_mode(class="form-select form-select-sm") }}
                             </div>
                         </div>
 
@@ -372,7 +387,7 @@
 
                         <!-- Header & Options Dropdown -->
                         <div class="d-flex justify-content-between align-items-start mb-3">
-                            <h4 class="h5 fw-bold mb-0 text-truncate" title="{{ sub.name }}">{{ sub.name }}</h4>
+                            <h4 class="h5 fw-bold mb-0 text-truncate" title="{{ sub.display_name(cur_lang) }}">{{ sub.display_name(cur_lang) }}</h4>
 
                             <!-- Context Menu -->
                             <div class="dropdown">
@@ -399,7 +414,7 @@
 
                         <!-- Description -->
                         <p class="small text-muted mb-4 flex-grow-1">
-                            {{ sub.description | truncate(100) }}
+                            {{ (sub.display_description(cur_lang) or '') | truncate(100) }}
                         </p>
 
                         <!-- Action Area -->

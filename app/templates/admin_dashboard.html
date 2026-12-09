@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}Headquarters{% endblock %}
+{% block title %}{{ _('Headquarters') }}{% endblock %}
 
 {% block content %}
+{% set cur_lang = get_locale().language %}
 <div class="row g-4">
 
     <!--
@@ -53,10 +54,13 @@
                     {% set is_tmsg = (notif.notification_type == 'teacher_message') %}
                     {% set is_treq = (notif.notification_type == 'teacher_request') %}
                     {% set is_ufb = (notif.notification_type == 'user_feedback') %}
-                    <div class="p-2 rounded border {% if is_tmsg %}border-primary border-2 bg-primary-subtle{% elif is_treq %}border-warning bg-warning-subtle{% elif is_ufb %}border-info border-2 bg-info-subtle{% else %}bg-body-tertiary{% endif %}">
+                    {% set is_err = (notif.notification_type == 'error_report') %}
+                    <div class="p-2 rounded border {% if is_err %}border-danger border-2 bg-danger-subtle{% elif is_tmsg %}border-primary border-2 bg-primary-subtle{% elif is_treq %}border-warning bg-warning-subtle{% elif is_ufb %}border-info border-2 bg-info-subtle{% else %}bg-body-tertiary{% endif %}">
                         <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
-                            <span class="badge {% if is_tmsg %}bg-primary{% elif is_treq %}bg-warning text-dark{% elif is_ufb %}bg-info text-dark{% elif notif.notification_type == 'comment_added' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-success-subtle text-success-emphasis border border-success-subtle{% endif %} text-uppercase" style="font-size: 0.65rem;">
-                                {% if is_tmsg %}
+                            <span class="badge {% if is_err %}bg-danger{% elif is_tmsg %}bg-primary{% elif is_treq %}bg-warning text-dark{% elif is_ufb %}bg-info text-dark{% elif notif.notification_type == 'comment_added' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-success-subtle text-success-emphasis border border-success-subtle{% endif %} text-uppercase" style="font-size: 0.65rem;">
+                                {% if is_err %}
+                                    <i class="fas fa-bug me-1"></i>{{ _('Error 500') }}
+                                {% elif is_tmsg %}
                                     <i class="fas fa-envelope me-1"></i>{{ _('Teacher Message') }}
                                 {% elif is_treq %}
                                     <i class="fas fa-user-plus me-1"></i>{{ _('Signup Request') }}
@@ -159,6 +163,7 @@
                 <div class="collapse mt-3" id="adminOwnProfileCollapse">
                     <form method="POST" action="{{ url_for('teacher.update_own_profile') }}">
                         {{ profile_form.hidden_tag() }}
+                        <input type="hidden" name="email_prefs_submitted" value="1">
                         <div class="mb-2">
                             <label class="form-label small fw-bold">{{ _('Full Name') }}</label>
                             {{ profile_form.username(class="form-control form-control-sm") }}
@@ -200,6 +205,45 @@
                             <div class="form-check form-switch small">
                                 {{ profile_form.profile_show_gender(class="form-check-input", role="switch") }}
                                 {{ profile_form.profile_show_gender.label(class="form-check-label") }}
+                            </div>
+                        </div>
+
+                        <!-- ADMIN EMAIL NOTIFICATION MIRRORING PREFERENCES -->
+                        <div class="p-2 mb-2 rounded border bg-body-tertiary">
+                            <div class="small fw-bold text-primary mb-1"><i class="fas fa-envelope-open me-1"></i>{{ _('Admin Email Alerts') }}</div>
+                            <div class="form-check form-switch small mb-2">
+                                {{ profile_form.email_notifications_enabled(class="form-check-input", role="switch") }}
+                                {{ profile_form.email_notifications_enabled.label(class="form-check-label fw-bold") }}
+                            </div>
+                            <div class="mb-2 small">
+                                <label class="form-label small mb-1">{{ _('Delivery Mode') }}</label>
+                                {{ profile_form.email_digest_mode(class="form-select form-select-sm") }}
+                            </div>
+                            {% set enabled_types = current_user.get_admin_email_notif_types() %}
+                            {% set ntype_labels = {
+                                'error_report': _('Server Errors (500)'),
+                                'user_feedback': _('User Feedback'),
+                                'teacher_request': _('Teacher Signup Requests'),
+                                'teacher_message': _('Teacher Messages'),
+                                'comment_added': _('Lecture Comments'),
+                                'account_change_request': _('Account Change Requests'),
+                                'portal_message': _('Portal Messages'),
+                                'backup_alert': _('Backup Alerts'),
+                                'page_added': _('Lectures Added'),
+                                'page_edited': _('Lectures Edited'),
+                                'question_added': _('Questions Added'),
+                                'question_edited': _('Questions Edited')
+                            } %}
+                            <div class="small fw-bold text-muted mb-1">{{ _('Email me when:') }}</div>
+                            <div style="max-height: 140px; overflow-y: auto;" class="border rounded p-1 bg-body">
+                                {% for ntype in admin_notif_types %}
+                                <div class="form-check form-check-sm">
+                                    <input class="form-check-input" type="checkbox" name="admin_email_notif_types"
+                                        value="{{ ntype }}" id="admNotifType_{{ ntype }}"
+                                        {% if ntype in enabled_types %}checked{% endif %}>
+                                    <label class="form-check-label small" for="admNotifType_{{ ntype }}">{{ ntype_labels.get(ntype, ntype) }}</label>
+                                </div>
+                                {% endfor %}
                             </div>
                         </div>
                         <div class="mb-2">
@@ -247,6 +291,13 @@
                 </a>
                 <a href="{{ url_for('admin.admin_emails') }}" class="btn btn-outline-primary btn-sm">
                     <i class="fas fa-envelope-open-text me-2"></i>{{ _('Automated Emails & Settings') }}
+                </a>
+                <a href="{{ url_for('admin.admin_errors') }}" class="btn btn-outline-danger btn-sm d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-bug me-2"></i>{{ _('Error Tracker (500)') }}</span>
+                    {% if open_errors_count %}<span class="badge bg-danger">{{ open_errors_count }}</span>{% endif %}
+                </a>
+                <a href="{{ url_for('admin.admin_security') }}" class="btn btn-outline-dark btn-sm">
+                    <i class="fas fa-shield-alt me-2"></i>{{ _('Security & Audit Log') }}
                 </a>
                 <hr class="text-muted opacity-25 my-1">
                 <a href="/admin/system/commands" class="btn btn-outline-body btn-sm">
@@ -349,18 +400,18 @@
                 <div class="card h-100 shadow-sm">
                     <div class="card-body d-flex flex-column">
                         <div class="d-flex justify-content-between align-items-start mb-2 gap-1 flex-wrap">
-                            <h5 class="card-title text-truncate mb-0" title="{{ sub.name }}">{{ sub.name }}</h5>
+                            <h5 class="card-title text-truncate mb-0" title="{{ sub.display_name(cur_lang) }}">{{ sub.display_name(cur_lang) }}</h5>
                             <div class="d-flex flex-wrap gap-1">
                                 {% if sub.teacher_assignments %}
                                     {% for assign in sub.teacher_assignments %}
-                                    <span class="badge bg-body-secondary text-body border">{{ assign.teacher.username }}</span>
+                                    <span class="badge bg-body-secondary text-body border">{{ assign.teacher.display_name(cur_lang) }}</span>
                                     {% endfor %}
                                 {% else %}
-                                    <span class="badge bg-body-secondary text-body border">{{ sub.teacher.username }}</span>
+                                    <span class="badge bg-body-secondary text-body border">{{ sub.teacher.display_name(cur_lang) }}</span>
                                 {% endif %}
                             </div>
                         </div>
-                        <p class="small text-muted flex-grow-1">{{ sub.description | truncate(60) }}</p>
+                        <p class="small text-muted flex-grow-1">{{ (sub.display_description(cur_lang) or '') | truncate(60) }}</p>
 
                         <div class="mt-auto pt-3 border-top">
                             <!-- Visibility Toggle (Form POST) -->
@@ -490,7 +541,7 @@
                                 <!-- Admin Badge Indicator -->
                                 {% if t.is_admin %}
                                 <span class="badge bg-warning border border-warning-subtle"
-                                    style="font-size: 0.65rem;">ADMIN</span>
+                                    style="font-size: 0.65rem;">{{ _('ADMIN') }}</span>
                                 {% endif %}
                             </td>
                             <td class="d-none d-sm-table-cell small text-muted">{{ t.email }}</td>
@@ -550,16 +601,16 @@
                     {{ teacher_form.hidden_tag() }}
                     <div class="row g-2 align-items-end">
                         <div class="col-md-3">
-                            {{ teacher_form.username(class="form-control form-control-sm", placeholder="Full Name") }}
+                            {{ teacher_form.username(class="form-control form-control-sm", placeholder=_('Full Name')) }}
                         </div>
                         <div class="col-md-3">
-                            {{ teacher_form.username_kurdish(class="form-control form-control-sm", placeholder="Kurdish Name") }}
+                            {{ teacher_form.username_kurdish(class="form-control form-control-sm", placeholder=_('Kurdish Name')) }}
                         </div>
                         <div class="col-md-3">
-                            {{ teacher_form.email(class="form-control form-control-sm", placeholder="Email") }}
+                            {{ teacher_form.email(class="form-control form-control-sm", placeholder=_('Email')) }}
                         </div>
                         <div class="col-md-3">
-                            {{ teacher_form.password(class="form-control form-control-sm", placeholder="Password") }}
+                            {{ teacher_form.password(class="form-control form-control-sm", placeholder=_('Password')) }}
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small text-muted mb-1">{{ _('Gender (Optional)') }}</label>

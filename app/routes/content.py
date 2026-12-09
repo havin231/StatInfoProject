@@ -154,8 +154,9 @@ def process_import_confirmation():
                 ))
                 q_save_count += 1
 
+            added_notif = None
             if not current_user.is_admin and q_save_count > 0:
-                db.session.add(AdminNotification(
+                added_notif = AdminNotification(
                     notification_type='question_added',
                     title=f"{subject_record.name} — Questions Imported",
                     message=f"{current_user.username} imported {q_save_count} question(s) into {subject_record.name}.",
@@ -164,9 +165,13 @@ def process_import_confirmation():
                     actor_name=current_user.username,
                     related_subject_id=subject_record.id,
                     related_page_id=global_pid
-                ))
+                )
+                db.session.add(added_notif)
 
             db.session.commit()
+            if added_notif:
+                from app.email_service import mirror_admin_notification_emails
+                mirror_admin_notification_emails(added_notif)
             flash(_('Batch Processed: %(count)s questions assigned to bank.', count=q_save_count), 'success')
             return redirect(url_for('content.builder_exam', subject=subject_record.id))
 
@@ -328,7 +333,7 @@ def edit_subject(subject_id):
         ).first()
         if duplicate_slug:
             flash(_('Error: The URL Slug must be unique across all subjects.'), 'danger')
-            return render_template('teacher/builder.html', form=form, title="Edit Subject Details", subject=subj_record)
+            return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record)
 
         subj_record.name = form.name.data
         subj_record.name_kurdish = form.name_kurdish.data
@@ -358,7 +363,7 @@ def edit_subject(subject_id):
         flash(_('Subject information updated.'), 'success')
         return redirect(url_for('teacher.teacher_dashboard'))
 
-    return render_template('teacher/builder.html', form=form, title="Edit Subject Details", subject=subj_record)
+    return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record)
 
 
 @content.route('/teacher/delete/subject/<int:subject_id>')
@@ -450,8 +455,9 @@ def builder_info():
         )
         db.session.add(new_page_record)
         db.session.flush()
+        added_notif = None
         if not current_user.is_admin:
-            db.session.add(AdminNotification(
+            added_notif = AdminNotification(
                 notification_type='page_added',
                 title=f"{subj_record.name} — {new_page_record.title}",
                 message=f"{current_user.username} added lecture '{new_page_record.title}' to {subj_record.name}.",
@@ -460,12 +466,16 @@ def builder_info():
                 actor_name=current_user.username,
                 related_subject_id=subj_record.id,
                 related_page_id=new_page_record.id
-            ))
+            )
+            db.session.add(added_notif)
         db.session.commit()
+        if added_notif:
+            from app.email_service import mirror_admin_notification_emails
+            mirror_admin_notification_emails(added_notif)
         flash(_('Lecture content published.'), 'success')
         return redirect(url_for('teacher.teacher_dashboard'))
 
-    return render_template('teacher/builder.html', form=form, title="Create New Lecture", subject=subj_record)
+    return render_template('teacher/builder.html', form=form, title=_("Create New Lecture"), subject=subj_record)
 
 
 @content.route('/teacher/edit/page/<int:page_id>', methods=['GET', 'POST'])
@@ -488,8 +498,9 @@ def edit_page(page_id):
         target_page.title_kurdish = form.title_kurdish.data
         target_page.content_body = form.content_body.data
         target_page.content_body_kurdish = form.content_body_kurdish.data
+        edited_notif = None
         if not current_user.is_admin:
-            db.session.add(AdminNotification(
+            edited_notif = AdminNotification(
                 notification_type='page_edited',
                 title=f"{target_page.subject.name} — {target_page.title}",
                 message=f"{current_user.username} updated lecture '{target_page.title}' in {target_page.subject.name}.",
@@ -498,15 +509,19 @@ def edit_page(page_id):
                 actor_name=current_user.username,
                 related_subject_id=target_page.subject.id,
                 related_page_id=target_page.id
-            ))
+            )
+            db.session.add(edited_notif)
         db.session.commit()
+        if edited_notif:
+            from app.email_service import mirror_admin_notification_emails
+            mirror_admin_notification_emails(edited_notif)
         flash(_('Changes saved.'), 'success')
         return redirect(url_for('public.subject_detail', slug=target_page.subject.slug))
 
     return render_template(
         'teacher/builder.html',
         form=form,
-        title="Edit Lecture Content",
+        title=_("Edit Lecture Content"),
         subject=target_page.subject,
         page=target_page,
         resource_form=res_form_instance
@@ -699,7 +714,7 @@ def builder_exam():
         'teacher/builder.html',
         form=form,
         import_form=import_form,
-        title="Question Bank Spreadsheet",
+        title=_("Question Bank Spreadsheet"),
         subject=target_subject,
         questions_json=existing_questions_data,
         pages=subject_lectures_list
@@ -795,8 +810,9 @@ def save_questions_api(subject_id):
                     is_kurdish=False
                 ))
 
+        bank_notif = None
         if not current_user.is_admin:
-            db.session.add(AdminNotification(
+            bank_notif = AdminNotification(
                 notification_type='question_edited',
                 title=f"{target_subject.name} — Question Bank Updated",
                 message=f"{current_user.username} updated the question bank for {target_subject.name}.",
@@ -804,9 +820,13 @@ def save_questions_api(subject_id):
                 actor_id=current_user.id,
                 actor_name=current_user.username,
                 related_subject_id=target_subject.id
-            ))
+            )
+            db.session.add(bank_notif)
 
         db.session.commit()
+        if bank_notif:
+            from app.email_service import mirror_admin_notification_emails
+            mirror_admin_notification_emails(bank_notif)
         return jsonify({'status': 'success'})
 
     except Exception as fatal_api_err:
@@ -851,8 +871,9 @@ def edit_question(question_id):
         target_q.is_kurdish = False
         target_q.page_id = None if form.page_id.data == 0 else form.page_id.data
 
+        q_notif = None
         if not current_user.is_admin:
-            db.session.add(AdminNotification(
+            q_notif = AdminNotification(
                 notification_type='question_edited',
                 title=f"{target_q.subject.name} — Question Edited",
                 message=f"{current_user.username} edited a question in {target_q.subject.name}.",
@@ -862,13 +883,17 @@ def edit_question(question_id):
                 related_subject_id=target_q.subject.id,
                 related_page_id=target_q.page_id,
                 related_question_id=target_q.id
-            ))
+            )
+            db.session.add(q_notif)
 
         db.session.commit()
+        if q_notif:
+            from app.email_service import mirror_admin_notification_emails
+            mirror_admin_notification_emails(q_notif)
         flash(_('Question updated.'), 'success')
         return redirect(url_for('public.subject_detail', slug=target_q.subject.slug))
 
-    return render_template('teacher/builder.html', form=form, title="Modify Question", subject=target_q.subject)
+    return render_template('teacher/builder.html', form=form, title=_("Modify Question"), subject=target_q.subject)
 
 
 @content.route('/teacher/delete/question/<int:question_id>')

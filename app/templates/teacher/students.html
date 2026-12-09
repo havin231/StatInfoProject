@@ -38,6 +38,10 @@
                         <label class="form-label small fw-bold">{{ _('Student Name (Kurdish)') }} <span class="text-danger">*</span></label>
                         {{ form.name_ku(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: زانا عەلی')) }}
                     </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">{{ _('Email Address') }} <span class="text-danger">*</span></label>
+                        {{ form.email(class="form-control form-control-sm", type="email", placeholder="student@example.com", required=True) }}
+                    </div>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
                             <label class="form-label small fw-bold">{{ _('Birth Date') }} <span class="text-danger">*</span></label>
@@ -136,6 +140,14 @@
                             <td>
                                 <div class="fw-bold text-body-emphasis">{{ s.name_en }}</div>
                                 <div class="small text-muted">{{ s.name_ku }}</div>
+                                {% if s.email %}
+                                <div class="small text-muted"><i class="fas fa-envelope me-1"></i>{{ s.email }}</div>
+                                {% endif %}
+                                {% if s.linked_guest_account %}
+                                <span class="badge bg-info-subtle text-info-emphasis border mt-1">
+                                    <i class="fas fa-link me-1"></i>{{ _('Guest Linked') }}: {{ s.linked_guest_account.guest_code }}
+                                </span>
+                                {% endif %}
                             </td>
                             <td>
                                 <div class="small text-body-emphasis">{{ s.department_en }}</div>
@@ -143,6 +155,9 @@
                             </td>
                             <td>
                                 <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace fs-6">{{ s.student_code }}</span>
+                                {% if s.portal_code %}
+                                <div class="small text-muted font-monospace mt-1">{{ _('Portal OTP') }}: {{ s.portal_code }}</div>
+                                {% endif %}
                             </td>
                             <td class="small text-muted">
                                 {{ s.age }} / {{ _(s.gender|capitalize) }}
@@ -170,6 +185,16 @@
                                         </div>
                                         {% endfor %}
                                         <button type="submit" class="btn btn-sm btn-primary w-100 mt-1 py-0">{{ _('Save') }}</button>
+                                    </form>
+                                    <form method="POST" action="{{ url_for('teacher.assign_student_guest_link', student_id=s.id) }}" class="p-2 border rounded bg-body-tertiary mt-2">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <label class="form-label small fw-bold mb-1">{{ _('Link Guest History (Email / Code)') }}</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" name="guest_identifier" class="form-control"
+                                                value="{{ s.linked_guest_account.email if s.linked_guest_account else '' }}"
+                                                placeholder="{{ _('Email or 8-char code (empty unlinks)') }}">
+                                            <button type="submit" class="btn btn-outline-info">{{ _('Link') }}</button>
+                                        </div>
                                     </form>
                                 </div>
                             </td>

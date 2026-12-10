@@ -125,21 +125,17 @@ def test_individual_teacher_name_visibility(client, db, admin_user, teacher_user
 
 
 def test_lecture_comment_system(app, client, db, admin_user, sample_subject, sample_page):
-    """Visitors can comment with verified email, name, birth date, optional personality, and comment; staff can delete."""
-    from tests.conftest import verify_otp_for_email
+    """Signed-in Guests can comment using their bilingual account profile; missing birth date signup fails; staff can delete."""
+    from app.models import Student
+    from tests.conftest import signup_and_login_guest
 
-    # Valid comment WITH optional personality info
-    otp1 = verify_otp_for_email(app, client, 'ari@example.com', purpose='guest')
+    # Valid comment WITH optional bio info
+    signup_and_login_guest(
+        client, 'ari@example.com', name_en='Ari', birth_date='2004-05-15', bio_en='Curious math enthusiast'
+    )
     resp = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
-        data={
-            'author_name': 'Ari',
-            'author_email': 'ari@example.com',
-            'email_otp': otp1,
-            'author_birth_date': '2004-05-15',
-            'personality_info': 'Curious math enthusiast',
-            'comment_text': 'Great explanation of algebra!',
-        },
+        data={'comment_text': 'Great explanation of algebra!'},
         follow_redirects=True,
     )
     assert resp.status_code == 200
@@ -147,40 +143,34 @@ def test_lecture_comment_system(app, client, db, admin_user, sample_subject, sam
     assert b'2004-05-15' in resp.data
     assert b'Curious math enthusiast' in resp.data
     assert b'Great explanation of algebra!' in resp.data
+    client.get('/portal/logout')
 
-    # Valid comment WITHOUT optional personality info
-    otp2 = verify_otp_for_email(app, client, 'dara@example.com', purpose='guest')
+    # Valid comment WITHOUT optional bio info
+    signup_and_login_guest(client, 'dara@example.com', name_en='Dara', birth_date='2006-03-10', bio_en='')
     resp2 = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
-        data={
-            'author_name': 'Dara',
-            'author_email': 'dara@example.com',
-            'email_otp': otp2,
-            'author_birth_date': '2006-03-10',
-            'personality_info': '',
-            'comment_text': 'Very clear lecture.',
-        },
+        data={'comment_text': 'Very clear lecture.'},
         follow_redirects=True,
     )
     assert resp2.status_code == 200
     assert b'Dara' in resp2.data
     assert b'Very clear lecture.' in resp2.data
+    client.get('/portal/logout')
 
-    # Missing required birth date -> rejected
-    before_count = PageComment.query.filter_by(page_id=sample_page.id).count()
-    assert before_count == 2
-    otp3 = verify_otp_for_email(app, client, 'nodob@example.com', purpose='guest')
+    # Missing required birth date during signup -> rejected cleanly
+    assert PageComment.query.filter_by(page_id=sample_page.id).count() == 2
     client.post(
-        f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
+        '/portal/signup',
         data={
-            'author_name': 'NoBirthDate',
-            'author_email': 'nodob@example.com',
-            'email_otp': otp3,
-            'author_birth_date': '',
-            'comment_text': 'Should fail',
+            'name_en': 'NoBirthDate',
+            'name_ku': 'بێ بەروار',
+            'email': 'nodob@example.com',
+            'birth_date': '',
+            'gender': 'male',
         },
         follow_redirects=True,
     )
+    assert Student.query.filter_by(email='nodob@example.com').count() == 0
     assert PageComment.query.filter_by(page_id=sample_page.id).count() == 2
 
     # Admin can delete a comment

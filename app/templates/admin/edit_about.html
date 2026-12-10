@@ -3,7 +3,7 @@
 {% block title %}{{ _('Site Content & Help Manager') }}{% endblock %}
 
 {% block content %}
-{% if section != 'faq' %}
+{% if section not in ('faq', 'footer') %}
 <!-- Rich Text Editor Library (TinyMCE) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.2/tinymce.min.js"></script>
 {% endif %}
@@ -63,9 +63,16 @@
                     <span class="badge bg-secondary ms-1">{{ faqs|length }}</span>
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link {{ 'active' if section == 'footer' else '' }}"
+                    href="{{ url_for('analytics.edit_about', section='footer') }}">
+                    <i class="fas fa-address-book me-1"></i>{{ _('Footer & Contacts') }}
+                    <span class="badge bg-secondary ms-1">{{ footer_items|length }}</span>
+                </a>
+            </li>
         </ul>
 
-        {% if section != 'faq' %}
+        {% if section not in ('faq', 'footer') %}
         <!-- SCENARIO A: ABOUT US & ROLE-BASED HOW-TO-USE TINYMCE EDITORS -->
         <div class="card shadow-sm border-0 card-accent">
             <div class="card-body p-4">
@@ -136,6 +143,270 @@
                 </form>
             </div>
         </div>
+
+        {% elif section == 'footer' %}
+        <!-- SCENARIO C: FOOTER & CONTACT INFORMATION MANAGER -->
+        {% set cur_lang = get_locale().language %}
+        <div class="card shadow-sm border-0 card-accent mb-4">
+            <div class="card-header bg-transparent fw-bold py-3">
+                <i class="fas fa-sliders-h me-2 text-primary"></i>{{ _('Footer Layout & Appearance') }}
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <form method="POST" action="{{ url_for('analytics.update_footer_config') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Footer Heading (English)') }}</label>
+                            <input type="text" name="heading_en" class="form-control form-control-sm" value="{{ footer_cfg.heading_en }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Footer Heading (Kurdish)') }}</label>
+                            <input type="text" name="heading_ku" dir="rtl" class="form-control form-control-sm" value="{{ footer_cfg.heading_ku }}">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Layout Mode') }}</label>
+                            <select name="layout" class="form-select form-select-sm">
+                                <option value="pills" {{ 'selected' if footer_cfg.layout == 'pills' }}>{{ _('Rounded Pills') }}</option>
+                                <option value="inline" {{ 'selected' if footer_cfg.layout == 'inline' }}>{{ _('Compact Buttons') }}</option>
+                                <option value="cards" {{ 'selected' if footer_cfg.layout == 'cards' }}>{{ _('Grid Cards') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Button Appearance') }}</label>
+                            <select name="button_style" class="form-select form-select-sm">
+                                <option value="outline" {{ 'selected' if footer_cfg.button_style == 'outline' }}>{{ _('Outline') }}</option>
+                                <option value="filled" {{ 'selected' if footer_cfg.button_style == 'filled' }}>{{ _('Filled') }}</option>
+                                <option value="ghost" {{ 'selected' if footer_cfg.button_style == 'ghost' }}>{{ _('Minimal Links') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Feedback Button (EN)') }}</label>
+                            <input type="text" name="feedback_label_en" class="form-control form-control-sm" value="{{ footer_cfg.feedback_label_en }}">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Feedback Button (KU)') }}</label>
+                            <input type="text" name="feedback_label_ku" dir="rtl" class="form-control form-control-sm" value="{{ footer_cfg.feedback_label_ku }}">
+                        </div>
+                        <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="showFeedbackBtnSwitch"
+                                    name="show_feedback_btn" {% if footer_cfg.show_feedback_btn %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold" for="showFeedbackBtnSwitch">
+                                    {{ _('Show Feedback Button in Footer (links to /feedback)') }}
+                                </label>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm px-4">
+                                <i class="fas fa-save me-1"></i>{{ _('Save Footer Settings') }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-transparent fw-bold py-3">
+                <i class="fas fa-plus-circle me-2 text-success"></i>{{ _('Add Contact or Social Link') }}
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <form method="POST" action="{{ url_for('analytics.add_footer_item') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Platform / Type') }}</label>
+                            <select name="item_type" id="addFooterTypeSelect" class="form-select form-select-sm" onchange="applyContactTypeDefaults(this.value)">
+                                {% for c_key, c_meta in contact_type_defaults.items() %}
+                                <option value="{{ c_key }}">{{ c_meta.label_en }} ({{ c_meta.label_ku }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Value (Email / Phone / Handle)') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="value" class="form-control form-control-sm" required placeholder="contact@example.com / +964...">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Custom URL (Optional)') }}</label>
+                            <input type="text" name="url" class="form-control form-control-sm" placeholder="https://... (auto-built if blank)">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Icon Class') }}</label>
+                            <input type="text" name="icon_class" id="addFooterIcon" class="form-control form-control-sm font-monospace" value="fas fa-envelope">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Label (English)') }}</label>
+                            <input type="text" name="label_en" id="addFooterLabelEn" class="form-control form-control-sm" value="Email">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">{{ _('Label (Kurdish)') }}</label>
+                            <input type="text" name="label_ku" id="addFooterLabelKu" dir="rtl" class="form-control form-control-sm" value="ئیمەیڵ">
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small fw-bold">{{ _('Display') }}</label>
+                            <select name="display_mode" class="form-select form-select-sm">
+                                <option value="icon_and_label">{{ _('Icon + Label') }}</option>
+                                <option value="icon_and_value">{{ _('Icon + Value') }}</option>
+                                <option value="icon_only">{{ _('Icon Only') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small fw-bold">{{ _('Color') }}</label>
+                            <select name="color_style" class="form-select form-select-sm">
+                                <option value="primary">Primary</option>
+                                <option value="info">Info</option>
+                                <option value="success">Success</option>
+                                <option value="warning">Warning</option>
+                                <option value="danger">Danger</option>
+                                <option value="secondary">Secondary</option>
+                                <option value="custom">{{ _('Custom Hex') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">{{ _('Custom Color') }}</label>
+                            <input type="color" name="custom_color" class="form-control form-control-sm form-control-color w-100" value="#3b82f6">
+                        </div>
+                        <div class="col-12 d-flex justify-content-between align-items-center">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_visible" value="on" id="addFooterVisible" checked>
+                                <label class="form-check-label small fw-bold" for="addFooterVisible">{{ _('Visible in Footer') }}</label>
+                            </div>
+                            <button type="submit" class="btn btn-success btn-sm px-4">
+                                <i class="fas fa-plus me-1"></i>{{ _('Add Contact Link') }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-transparent fw-bold py-3">
+                <i class="fas fa-sort me-2 text-primary"></i>{{ _('Footer Contacts Order & Styling') }} ({{ footer_items|length }})
+            </div>
+            <div class="list-group list-group-flush">
+                {% for fc in footer_items %}
+                <div class="list-group-item p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border">#{{ loop.index }}</span>
+                            <span class="badge bg-body-tertiary text-body border"><i class="{{ fc.icon_class }} me-1"></i>{{ fc.display_label(cur_lang) }}</span>
+                            <span class="small font-monospace text-muted">{{ fc.value }}</span>
+                            {% if fc.is_visible %}
+                            <span class="badge bg-success-subtle text-success-emphasis border">{{ _('Shown') }}</span>
+                            {% else %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis border">{{ _('Hidden') }}</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="btn-group btn-group-sm">
+                            <form method="POST" action="{{ url_for('analytics.move_footer_item', item_id=fc.id, direction='up') }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-secondary" title="{{ _('Move Up') }}" {% if loop.first %}disabled{% endif %}>
+                                    <i class="fas fa-arrow-up"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('analytics.move_footer_item', item_id=fc.id, direction='down') }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-secondary" title="{{ _('Move Down') }}" {% if loop.last %}disabled{% endif %}>
+                                    <i class="fas fa-arrow-down"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('analytics.toggle_footer_item', item_id=fc.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-info" title="{{ _('Toggle Visibility') }}">
+                                    <i class="fas fa-eye{% if not fc.is_visible %}-slash{% endif %}"></i>
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#editFc{{ fc.id }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('analytics.delete_footer_item', item_id=fc.id) }}" class="d-inline"
+                                  onsubmit="return confirm('{{ _('Delete this contact link?') }}');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-danger"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="collapse mt-3 pt-3 border-top" id="editFc{{ fc.id }}">
+                        <form method="POST" action="{{ url_for('analytics.edit_footer_item', item_id=fc.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="row g-2">
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-bold">{{ _('Type') }}</label>
+                                    <select name="item_type" class="form-select form-select-sm">
+                                        {% for c_key, c_meta in contact_type_defaults.items() %}
+                                        <option value="{{ c_key }}" {{ 'selected' if fc.item_type == c_key }}>{{ c_meta.label_en }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold">{{ _('Value') }}</label>
+                                    <input type="text" name="value" class="form-control form-control-sm" value="{{ fc.value }}" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold">{{ _('URL') }}</label>
+                                    <input type="text" name="url" class="form-control form-control-sm" value="{{ fc.url or '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-bold">{{ _('Label (EN)') }}</label>
+                                    <input type="text" name="label_en" class="form-control form-control-sm" value="{{ fc.label_en }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-bold">{{ _('Label (KU)') }}</label>
+                                    <input type="text" name="label_ku" dir="rtl" class="form-control form-control-sm" value="{{ fc.label_ku }}">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold">{{ _('Icon Class') }}</label>
+                                    <input type="text" name="icon_class" class="form-control form-control-sm font-monospace" value="{{ fc.icon_class }}">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold">{{ _('Display Mode') }}</label>
+                                    <select name="display_mode" class="form-select form-select-sm">
+                                        <option value="icon_and_label" {{ 'selected' if fc.display_mode == 'icon_and_label' }}>{{ _('Icon + Label') }}</option>
+                                        <option value="icon_and_value" {{ 'selected' if fc.display_mode == 'icon_and_value' }}>{{ _('Icon + Value') }}</option>
+                                        <option value="icon_only" {{ 'selected' if fc.display_mode == 'icon_only' }}>{{ _('Icon Only') }}</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-bold">{{ _('Color') }}</label>
+                                    <select name="color_style" class="form-select form-select-sm">
+                                        {% for col in ('primary', 'info', 'success', 'warning', 'danger', 'secondary', 'custom') %}
+                                        <option value="{{ col }}" {{ 'selected' if fc.color_style == col }}>{{ col|capitalize }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small fw-bold">{{ _('Custom Color') }}</label>
+                                    <input type="color" name="custom_color" class="form-control form-control-sm form-control-color w-100" value="{{ fc.custom_color or '#3b82f6' }}">
+                                </div>
+                                <div class="col-md-2 d-flex flex-column justify-content-end gap-1">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="is_visible" value="on" id="visFc{{ fc.id }}" {% if fc.is_visible %}checked{% endif %}>
+                                        <label class="form-check-label small" for="visFc{{ fc.id }}">{{ _('Visible') }}</label>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm w-100 py-0">{{ _('Save') }}</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <script>
+        const CONTACT_TYPE_DEFAULTS = {{ contact_type_defaults | tojson }};
+        function applyContactTypeDefaults(tKey) {
+            const meta = CONTACT_TYPE_DEFAULTS[tKey];
+            if (!meta) return;
+            const iconEl = document.getElementById('addFooterIcon');
+            const enEl = document.getElementById('addFooterLabelEn');
+            const kuEl = document.getElementById('addFooterLabelKu');
+            if (iconEl) iconEl.value = meta.icon;
+            if (enEl) enEl.value = meta.label_en;
+            if (kuEl) kuEl.value = meta.label_ku;
+        }
+        </script>
 
         {% else %}
         <!-- SCENARIO B: FREQUENTLY ASKED QUESTIONS (2-BOX CREATOR + LIST) -->
@@ -285,24 +556,28 @@
     </div>
 </div>
 
-{% if section != 'faq' %}
+{% if section not in ('faq', 'footer') %}
 <script>
-    // --- TINYMCE INITIALIZATION ---
+    // --- TINYMCE INITIALIZATION (RESPONSIVE MOBILE + DESKTOP) ---
     document.addEventListener("DOMContentLoaded", function () {
+        const isMobileViewport = window.innerWidth < 768;
         const tinyPlugins = 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount';
+        const desktopA4Css = 'body { max-width: 21cm; min-height: 29.7cm; margin: 1cm auto; padding: 2cm; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #f0f2f5; }';
+        const mobileCleanCss = 'body { max-width: 100%; margin: 0; padding: 14px; background: white; font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #ffffff; }';
+        const videoCss = ' .video-container { position: relative; width: 100%; max-width: 100%; height: 0; background: #000; border-radius: 8px; margin: 1rem 0; overflow: hidden; } .video-container::before { content: ""; display: block; padding-bottom: 56.25%; width: 100%; height: 0; } .video-container iframe, .video-container video, .video-container embed { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px; }';
         const baseConfig = {
-            height: 450,
+            height: isMobileViewport ? 320 : 450,
             plugins: tinyPlugins,
             browser_spellcheck: true,
             contextmenu: 'link image table media',
-            menubar: 'file edit view insert format tools table help',
+            menubar: isMobileViewport ? false : 'file edit view insert format tools table help',
             toolbar_mode: 'sliding',
             image_advtab: true,
             paste_data_images: true,
             promotion: false,
             valid_elements: '*[*]',
             extended_valid_elements: 'script[src|async|defer|type|charset]',
-            content_style: 'body { max-width: 21cm; min-height: 29.7cm; margin: 1cm auto; padding: 2cm; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #f0f2f5; } .video-container { position: relative; width: 100%; max-width: 100%; height: 0; background: #000; border-radius: 8px; margin: 1rem 0; overflow: hidden; } .video-container::before { content: ""; display: block; padding-bottom: 56.25%; width: 100%; height: 0; } .video-container iframe, .video-container video, .video-container embed { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px; }',
+            content_style: (isMobileViewport ? mobileCleanCss : desktopA4Css) + videoCss,
             paste_preprocess: function (plugin, args) {
                 let content = args.content || '';
                 content = content.replace(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:embed\/|v\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/g, function (match, id) {
@@ -347,11 +622,14 @@
             }
         };
 
+        const compactToolbarLtr = 'undo redo | blocks | bold italic underline | bullist numlist | link image videoembed | ltr rtl';
+        const compactToolbarRtl = 'undo redo | blocks | bold italic underline | bullist numlist | link image videoembed | rtl ltr';
+
         if (document.getElementById('content')) {
             tinymce.init(Object.assign({}, baseConfig, {
                 selector: '#content',
                 directionality: 'ltr',
-                toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link media videoembed responsivevideo | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl'
+                toolbar: isMobileViewport ? compactToolbarLtr : 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link media videoembed responsivevideo | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl'
             }));
         }
 
@@ -359,7 +637,7 @@
             tinymce.init(Object.assign({}, baseConfig, {
                 selector: '#content_kurdish',
                 directionality: 'rtl',
-                toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignright aligncenter alignleft alignjustify | bullist numlist outdent indent | table image link media videoembed responsivevideo | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl'
+                toolbar: isMobileViewport ? compactToolbarRtl : 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignright aligncenter alignleft alignjustify | bullist numlist outdent indent | table image link media videoembed responsivevideo | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl'
             }));
         }
 

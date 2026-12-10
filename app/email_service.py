@@ -41,15 +41,16 @@ NOTIFICATION_CATEGORY_TEMPLATES = {
     'portal_comment_reply',
     'portal_feedback_reply',
     'portal_staff_message',
+    'student_new_teacher_assigned',
 }
 
 DEFAULT_EMAIL_TEMPLATES = [
     {
         'template_key': 'email_verification_otp',
-        'name_en': 'Email Verification Code (OTP)',
-        'name_ku': 'کۆدی دڵنیاکردنەوەی ئیمەیڵ (OTP)',
-        'description_en': 'Sent to confirm a real email address for Guests, Teacher signups, and Staff email changes.',
-        'description_ku': 'دەنێردرێت بۆ دڵنیابوونەوە لە ئیمەیڵی ڕاستەقینەی میوانان، داواکاری مامۆستا و گۆڕینی ئیمەیڵی ستاف.',
+        'name_en': 'Email Verification Code (Staff)',
+        'name_ku': 'کۆدی دڵنیاکردنەوەی ئیمەیڵ (ستاف)',
+        'description_en': 'Sent to confirm a real email address for Teacher signups and Staff email changes.',
+        'description_ku': 'دەنێردرێت بۆ دڵنیابوونەوە لە ئیمەیڵی ڕاستەقینەی داواکاری مامۆستا و گۆڕینی ئیمەیڵی ستاف.',
         'subject_en': '{site_name} — Your Email Verification Code: {code}',
         'subject_ku': '{site_name} — کۆدی دڵنیاکردنەوەی ئیمەیڵەکەت: {code}',
         'body_en': (
@@ -71,52 +72,50 @@ DEFAULT_EMAIL_TEMPLATES = [
     },
     {
         'template_key': 'guest_unified_code',
-        'name_en': 'Welcome Guest — Auto-Generated 8-Char Code',
-        'name_ku': 'بەخێربێیت میوان — کۆدی ٨ پیتی خۆکار',
-        'description_en': 'Automatically sent to Guests on their first verified comment, feedback, or exam with their reusable 8-char code.',
-        'description_ku': 'خۆکارانە دەنێردرێت بۆ میوانان لە یەکەم لێدوان، فیدباک یان تاقیکردنەوەی دڵنیاکراودا لەگەڵ کۆدە ٨ پیتییەکەیان.',
-        'subject_en': '{site_name} — Your Personal 8-Character Guest Code: {code}',
+        'name_en': 'Welcome Guest — Personal 8-Char Access Code',
+        'name_ku': 'بەخێربێیت میوان — کۆدی ٨ پیتی چوونەژوورەوە',
+        'description_en': 'Sent automatically when a Guest signs up with their 8-character access code to sign in.',
+        'description_ku': 'خۆکارانە دەنێردرێت کاتێک میوان هەژمار دروست دەکات لەگەڵ کۆدە ٨ پیتییەکەی بۆ چوونەژوورەوە.',
+        'subject_en': '{site_name} — Your Personal 8-Character Access Code: {code}',
         'subject_ku': '{site_name} — کۆدە ٨ پیتییە تایبەتەکەت: {code}',
         'body_en': (
             'Hello {name},\n\n'
-            'Thank you for verifying your email ({email}) on {site_name}!\n\n'
-            'Your personal 8-character Guest Code is: {code}\n'
-            'Your 6-digit Personal Portal OTP is: {portal_code}\n\n'
-            'Save both! Use your 8-character code on Comments, Feedback, and Public Exams, '
-            'and use your email or username + 6-digit Portal OTP to open your personal portal.'
+            'Welcome to {site_name}! Your Guest account ({email}) has been created.\n\n'
+            'Your personal 8-character Access Code is: {code}\n\n'
+            'Sign in using your email and this 8-character code here: {portal_url}\n'
+            'Keep this code safe — you will use it to take exams/quizzes, comment, submit feedback, and open your personal dashboard.'
         ),
         'body_ku': (
             'سڵاو {name}،\n\n'
-            'سوپاس بۆ دڵنیاکردنەوەی ئیمەیڵەکەت ({email}) لە {site_name}!\n\n'
-            'کۆدە ٨ پیتییە تایبەتەکەت بریتییە لە: {code}\n'
-            'کۆدی ٦ ژمارەیی پۆرتاڵی کەسیت (OTP): {portal_code}\n\n'
-            'هەردووکیان بپارێزە! کۆدی ٨ پیتی بۆ لێدوان، فیدباک و تاقیکردنەوەی گشتی بەکاربهێنە، '
-            'وە ئیمەیڵ یان ناوی بەکارهێنەر + کۆدی ٦ ژمارەیی پۆرتاڵ بۆ کردنەوەی پۆرتاڵە کەسییەکەت.'
+            'بەخێربێیت بۆ {site_name}! هەژماری میوانەکەت ({email}) دروست کرا.\n\n'
+            'کۆدە ٨ پیتییە تایبەتەکەت بریتییە لە: {code}\n\n'
+            'بە ئیمەیڵ و ئەم کۆدە ٨ پیتییە لێرەوە بچۆ ژوورەوە: {portal_url}\n'
+            'ئەم کۆدە بپارێزە — بەکاردێت بۆ تاقیکردنەوەکان، لێدوان، فیدباک و داشبۆردی کەسیت.'
         ),
-        'placeholders_hint': '{name}, {code}, {portal_code}, {email}, {site_name}',
+        'placeholders_hint': '{name}, {code}, {email}, {portal_url}, {site_name}',
         'is_enabled': True,
     },
     {
         'template_key': 'guest_code_resend',
-        'name_en': 'Resend 8-Char Guest Code Reminder',
-        'name_ku': 'ناردنەوەی کۆدی ٨ پیتی میوان',
-        'description_en': 'Sent when a returning Guest asks to resend their 8-character code to their email.',
-        'description_ku': 'دەنێردرێت کاتێک میوانێکی پێشوو داوای ناردنەوەی کۆدە ٨ پیتییەکەی دەکات بۆ ئیمەیڵەکەی.',
-        'subject_en': '{site_name} — Your Saved 8-Character Guest Code',
-        'subject_ku': '{site_name} — کۆدە ٨ پیتییە پاشەکەوتکراوەکەت',
+        'name_en': 'Forgot Code — Resend 8-Char Access Code',
+        'name_ku': 'ناردنەوەی کۆدی ٨ پیتی چوونەژوورەوە',
+        'description_en': 'Sent when a Guest or Student clicks Forgot Code to recover their 8-character access code via email.',
+        'description_ku': 'دەنێردرێت کاتێک میوان یان قوتابی داوای ناردنەوەی کۆدە ٨ پیتییەکەی دەکات بۆ ئیمەیڵەکەی.',
+        'subject_en': '{site_name} — Your 8-Character Access Code',
+        'subject_ku': '{site_name} — کۆدە ٨ پیتییەکەت',
         'body_en': (
             'Hello {name},\n\n'
-            'You requested your saved 8-character Guest Code for {email} on {site_name}.\n\n'
-            'Your 8-character Guest Code is: {code}\n\n'
-            'Use this code on Comments, Feedback, and Public Exams.'
+            'You requested your 8-character Access Code for {email} on {site_name}.\n\n'
+            'Your 8-character Access Code is: {code}\n\n'
+            'Sign in with your email and this code here: {portal_url}'
         ),
         'body_ku': (
             'سڵاو {name}،\n\n'
-            'تۆ داوای کۆدە ٨ پیتییە پاشەکەوتکراوەکەت کرد بۆ ئیمەیڵی {email} لە {site_name}.\n\n'
+            'تۆ داوای کۆدە ٨ پیتییەکەت کرد بۆ ئیمەیڵی {email} لە {site_name}.\n\n'
             'کۆدە ٨ پیتییەکەت بریتییە لە: {code}\n\n'
-            'ئەم کۆدە بەکاربهێنە بۆ لێدوان، فیدباک و تاقیکردنەوە گشتییەکان.'
+            'بە ئیمەیڵ و ئەم کۆدە لێرەوە بچۆ ژوورەوە: {portal_url}'
         ),
-        'placeholders_hint': '{name}, {code}, {email}, {site_name}',
+        'placeholders_hint': '{name}, {code}, {email}, {portal_url}, {site_name}',
         'is_enabled': True,
     },
     {
@@ -346,19 +345,115 @@ DEFAULT_EMAIL_TEMPLATES = [
         'subject_ku': '{site_name} — کۆدی قوتابی تایبەتت ئامادەیە',
         'body_en': (
             'Hello {name_en},\n\n'
-            'A Student record has been created for you ({email}) on {site_name} ({department_en}).\n\n'
-            'Your 8-Character Student Exam Code: {student_code}\n'
-            'Your 6-Digit Personal Portal Confirmation Code: {portal_code}\n\n'
-            'Access your personal dashboard here: {portal_url}'
+            'A Student account has been created for you ({email}) on {site_name} ({department_en}) by {teacher_names}.\n\n'
+            'Your 8-Character Access Code is: {student_code}\n\n'
+            'Sign in with your email and this 8-character code anytime here: {portal_url}'
         ),
         'body_ku': (
             'سڵاو {name_ku}،\n\n'
-            'تۆمارێکی قوتابیت بۆ دروست کرا ({email}) لە {site_name} ({department_en}).\n\n'
-            'کۆدی ٨ پیتی تاقیکردنەوەی قوتابی: {student_code}\n'
-            'کۆدی ٦ ژمارەیی پۆرتاڵی کەسیت: {portal_code}\n\n'
-            'بۆ بینینی پۆرتاڵە کەسییەکەت سەردانی ئێرە بکە: {portal_url}'
+            'هەژمارێکی قوتابیت بۆ دروست کرا ({email}) لە {site_name} ({department_en}) لەلایەن {teacher_names}.\n\n'
+            'کۆدی ٨ پیتی تایبەتت: {student_code}\n\n'
+            'بە ئیمەیڵ و ئەم کۆدە ٨ پیتییە هەر کاتێک بچۆ ژوورەوە: {portal_url}'
         ),
-        'placeholders_hint': '{name_en}, {name_ku}, {email}, {student_code}, {portal_code}, {department_en}, {portal_url}, {site_name}',
+        'placeholders_hint': '{name_en}, {name_ku}, {email}, {student_code}, {department_en}, {teacher_names}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'guest_promoted_to_student',
+        'name_en': 'Guest Promoted to Student Notification',
+        'name_ku': 'ئاگادارکردنەوەی گۆڕانی میوان بۆ قوتابی',
+        'description_en': 'Sent automatically when a Teacher or Admin upgrades an existing Guest account to a registered Student.',
+        'description_ku': 'خۆکارانە دەنێردرێت کاتێک مامۆستا یان بەڕێوەبەر میوانێک دەکات بە قوتابی.',
+        'subject_en': '{site_name} — Your Account Is Now a Registered Student',
+        'subject_ku': '{site_name} — هەژمارەکەت بوو بە قوتابی تۆمارکراو',
+        'body_en': (
+            'Hello {name},\n\n'
+            'Good news! {teacher_name} has added you as a registered Student on {site_name} ({department_en}).\n\n'
+            'Your existing 8-Character Access Code remains the same: {code}\n'
+            'Your past scores, comments, and feedback remain saved in your account.\n\n'
+            'Sign in anytime here: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'هەواڵێکی خۆش! {teacher_name} تۆی وەک قوتابی لە {site_name} ({department_ku}) زیاد کرد.\n\n'
+            'کۆدە ٨ پیتییەکەت وەک خۆی دەمێنێتەوە: {code}\n'
+            'هەموو نمرە و لێدوان و فیدباکەکانی پێشووت پارێزراون.\n\n'
+            'لێرەوە بچۆ ژوورەوە: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {email}, {code}, {teacher_name}, {department_en}, {department_ku}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'student_new_teacher_assigned',
+        'name_en': 'Student Assigned to New Teacher',
+        'name_ku': 'زیادکردنی قوتابی بۆ مامۆستای نوێ',
+        'description_en': 'Sent when a Student is added to another teacher roster (if notifications are enabled).',
+        'description_ku': 'دەنێردرێت کاتێک قوتابی زیاد دەکرێت بۆ مامۆستایەکی نوێ (ئەگەر ئاگادارکردنەوە چالاک بێت).',
+        'subject_en': '{site_name} — You Were Added to {teacher_name}',
+        'subject_ku': '{site_name} — تۆ زیاد کرایت بۆ مامۆستا {teacher_name}',
+        'body_en': (
+            'Hello {name},\n\n'
+            'You have been added to {teacher_name}\'s student list on {site_name}.\n\n'
+            'Use your 8-Character Access Code ({code}) to access your dashboard and assigned exams: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'تۆ زیاد کرایت بۆ لیستی قوتابییەکانی مامۆستا {teacher_name} لە {site_name}.\n\n'
+            'کۆدە ٨ پیتییەکەت ({code}) بەکاربهێنە بۆ چوونەژوورەوە و بینینی تاقیکردنەوەکانت: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {email}, {teacher_name}, {code}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'student_code_regenerated',
+        'name_en': 'Access Code Regenerated Notice',
+        'name_ku': 'نوێکردنەوەی کۆدی ٨ پیتی چوونەژوورەوە',
+        'description_en': 'Sent automatically when an Admin or Teacher generates a new 8-character access code for a Student or Guest.',
+        'description_ku': 'دەنێردرێت کاتێک بەڕێوەبەر یان مامۆستا کۆدە ٨ پیتییەکەی قوتابی یان میوان دەگۆڕێت.',
+        'subject_en': '{site_name} — Your New 8-Character Access Code',
+        'subject_ku': '{site_name} — کۆدە ٨ پیتییە نوێیەکەت',
+        'body_en': (
+            'Hello {name},\n\n'
+            'A new 8-character Access Code has been generated for your account ({email}) on {site_name}.\n\n'
+            'Your NEW 8-Character Access Code is: {code}\n\n'
+            'Sign in here: {portal_url}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'کۆدێکی ٨ پیتی نوێ بۆ هەژمارەکەت ({email}) دروست کرا لە {site_name}.\n\n'
+            'کۆدە نوێیەکەت بریتییە لە: {code}\n\n'
+            'لێرەوە بچۆ ژوورەوە: {portal_url}'
+        ),
+        'placeholders_hint': '{name}, {email}, {code}, {portal_url}, {site_name}',
+        'is_enabled': True,
+    },
+    {
+        'template_key': 'hidden_exam_assigned',
+        'name_en': 'Hidden Exam Link & Code Invitation',
+        'name_ku': 'بانگهێشتی تاقیکردنەوەی شاراوە و کۆد',
+        'description_en': 'Sent automatically to every Student assigned to a hidden exam with the direct link and their 8-char code.',
+        'description_ku': 'خۆکارانە دەنێردرێت بۆ هەموو ئەو قوتابییانەی بۆ تاقیکردنەوەیەکی شاراوە هەڵبژێردراون لەگەڵ لینک و کۆدەکەیان.',
+        'subject_en': '{site_name} — Hidden Exam Invitation: {exam_title}',
+        'subject_ku': '{site_name} — بانگهێشتی تاقیکردنەوەی شاراوە: {exam_title}',
+        'body_en': (
+            'Hello {name},\n\n'
+            'You have been assigned to a hidden exam on {site_name}:\n'
+            'Subject: {subject_name}\n'
+            'Exam: {exam_title}\n'
+            'Teacher: {teacher_name}\n\n'
+            'Open the hidden exam link here:\n{exam_url}\n\n'
+            'Sign in with your email and your 8-Character Access Code: {code}'
+        ),
+        'body_ku': (
+            'سڵاو {name}،\n\n'
+            'تۆ هەڵبژێردراویت بۆ تاقیکردنەوەیەکی شاراوە لە {site_name}:\n'
+            'بابەت: {subject_name}\n'
+            'تاقیکردنەوە: {exam_title}\n'
+            'مامۆستا: {teacher_name}\n\n'
+            'لینکی تاقیکردنەوە شاراوەکە بکەرەوە:\n{exam_url}\n\n'
+            'بە ئیمەیڵ و کۆدە ٨ پیتییەکەت بچۆ ژوورەوە: {code}'
+        ),
+        'placeholders_hint': '{name}, {exam_title}, {subject_name}, {teacher_name}, {exam_url}, {code}, {site_name}',
         'is_enabled': True,
     },
     {
@@ -1573,18 +1668,27 @@ def dispatch_portal_notification(
     email_template_key=None,
     email_context=None,
     commit=True,
+    force_email=False,
 ):
     """
-    Create a personal PortalNotification for a GuestAccount or Student and optionally
-    deliver an email copy unless the recipient muted non-essential notifications.
+    Create a personal PortalNotification for a unified Guest/Student (`Student` record)
+    and optionally deliver an email copy unless muted (or `force_email=True` for essential notices).
     """
     if not account_obj:
         return None
 
+    is_unified = isinstance(account_obj, Student)
+    resolved_role = (account_obj.account_role if is_unified else recipient_type)
     notif = PortalNotification(
-        recipient_type=recipient_type,
-        guest_account_id=account_obj.id if recipient_type == 'guest' else None,
-        student_record_id=account_obj.id if recipient_type == 'student' else None,
+        recipient_type=resolved_role,
+        guest_account_id=(
+            account_obj.linked_guest_account_id if is_unified
+            else (account_obj.id if recipient_type == 'guest' else None)
+        ),
+        student_record_id=(
+            account_obj.id if is_unified
+            else (account_obj.id if recipient_type == 'student' else None)
+        ),
         notification_type=notification_type,
         title=(title or 'Notification')[:200],
         message=message or '',
@@ -1595,10 +1699,11 @@ def dispatch_portal_notification(
     if commit:
         db.session.commit()
 
+    allow_mail = force_email or bool(getattr(account_obj, 'email_notifications_enabled', True))
     if (
         email_template_key
         and getattr(account_obj, 'email', None)
-        and bool(getattr(account_obj, 'email_notifications_enabled', True))
+        and allow_mail
     ):
         ok_addr, clean_addr, _err = validate_real_email(account_obj.email, check_mx=False)
         if ok_addr:
@@ -1608,19 +1713,21 @@ def dispatch_portal_notification(
             except Exception:
                 portal_url = '/portal/access'
             ctx.setdefault('portal_url', portal_url)
+            rec_lang = getattr(account_obj, 'preferred_lang', 'en') or 'en'
             ctx.setdefault(
                 'name',
-                account_obj.display_name(getattr(account_obj, 'preferred_lang', 'en') or 'en')
-                if recipient_type == 'student' else account_obj.display_name()
+                account_obj.display_name(rec_lang) if is_unified or recipient_type == 'student'
+                else account_obj.display_name()
             )
-            unsub = make_unsubscribe_token(recipient_type, account_obj.id)
+            unsub_kind = 'student' if is_unified else recipient_type
+            unsub = make_unsubscribe_token(unsub_kind, account_obj.id)
             send_templated_email(
                 email_template_key,
                 clean_addr,
                 context=ctx,
-                lang=getattr(account_obj, 'preferred_lang', 'en') or 'en',
-                category='notification',
-                unsubscribe_token=unsub,
+                lang=rec_lang,
+                category='essential' if force_email else 'notification',
+                unsubscribe_token=None if force_email else unsub,
             )
 
     return notif

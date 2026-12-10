@@ -39,19 +39,58 @@
                 <span><i class="fas fa-link me-2"></i>{{ _('Auto-Generated Hidden Exam & Quiz Links') }}</span>
                 <span class="badge bg-warning text-dark">{{ private_exams|length }}</span>
             </div>
-            <div class="card-body p-4">
-                <form method="POST" action="{{ url_for('content.create_private_exam', subject_id=subject.id) }}" class="row g-2 align-items-end mb-4 pb-3 border-bottom">
+            <div class="card-body p-3 p-md-4">
+                <form method="POST" action="{{ url_for('content.create_private_exam', subject_id=subject.id) }}" class="mb-4 pb-3 border-bottom">
                     {{ exam_form.hidden_tag() }}
-                    <div class="col-md-5">
-                        <label class="form-label small fw-bold">{{ _('Hidden Exam Title (English)') }} <span class="text-danger">*</span></label>
-                        {{ exam_form.title(class="form-control form-control-sm", placeholder=_('e.g., Group A Midterm Quiz')) }}
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">{{ _('Hidden Exam Title (English)') }} <span class="text-danger">*</span></label>
+                            {{ exam_form.title(class="form-control form-control-sm", placeholder=_('e.g., Group A Midterm Quiz')) }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">{{ _('Hidden Exam Title (Kurdish)') }}</label>
+                            {{ exam_form.title_kurdish(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: کویزی گرووپی A')) }}
+                        </div>
+                        <div class="col-md-3 d-grid">
+                            {{ exam_form.submit(class="btn btn-warning btn-sm fw-bold") }}
+                        </div>
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label small fw-bold">{{ _('Hidden Exam Title (Kurdish)') }}</label>
-                        {{ exam_form.title_kurdish(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: کویزی گرووپی A')) }}
-                    </div>
-                    <div class="col-md-3 d-grid">
-                        {{ exam_form.submit(class="btn btn-warning btn-sm fw-bold") }}
+
+                    <!-- PER-STUDENT SELECTION WITH SELECT ALL -->
+                    <div class="p-3 rounded border bg-body-tertiary">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span class="small fw-bold text-body-emphasis">
+                                <i class="fas fa-users me-1 text-primary"></i>
+                                {{ _('Select Authorized Students (Emailed Exam Link + Their 8-Char Code)') }}
+                            </span>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="createSelectAllStudents"
+                                    name="select_all_students" onchange="togglePrivateStudentCheckboxes('createStudentsBox', this.checked)">
+                                <label class="form-check-label small fw-bold text-primary" for="createSelectAllStudents">
+                                    {{ _('Select All My Students') }} ({{ eligible_students|length }})
+                                </label>
+                            </div>
+                        </div>
+                        {% if eligible_students %}
+                        <div id="createStudentsBox" class="row g-2" style="max-height: 180px; overflow-y: auto;">
+                            {% for stu in eligible_students %}
+                            <div class="col-12 col-sm-6 col-md-4 col-lg-3">
+                                <label class="d-flex align-items-start gap-2 p-2 rounded border bg-body small" style="cursor: pointer;">
+                                    <input class="form-check-input mt-1 flex-shrink-0" type="checkbox"
+                                        name="student_ids" value="{{ stu.id }}">
+                                    <span class="min-w-0">
+                                        <span class="fw-bold d-block text-truncate">{{ stu.display_name(cur_lang) }}</span>
+                                        <span class="text-muted font-monospace" style="font-size: 0.72rem;">{{ stu.student_code }}</span>
+                                    </span>
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="small text-muted">
+                            {{ _('No enrolled Students assigned to you yet. Add Students from the Student Roster to select them here.') }}
+                        </div>
+                        {% endif %}
                     </div>
                 </form>
 
@@ -62,6 +101,7 @@
                             <tr>
                                 <th>{{ _('Exam Title') }}</th>
                                 <th>{{ _('Questions') }}</th>
+                                <th>{{ _('Authorized Students') }}</th>
                                 <th>{{ _('Auto-Generated Link') }}</th>
                                 <th class="text-end">{{ _('Actions') }}</th>
                             </tr>
@@ -69,6 +109,8 @@
                         <tbody>
                             {% for ex in private_exams %}
                             {% set ex_url = url_for('public.take_private_exam', token=ex.access_token, _external=True) %}
+                            {% set ex_sids = exam_assigned_ids.get(ex.id, []) %}
+                            {% set ex_stus = exam_assigned_students.get(ex.id, []) %}
                             <tr>
                                 <td>
                                     <div class="fw-bold text-body-emphasis">{{ ex.display_title(cur_lang) }}</div>
@@ -79,7 +121,40 @@
                                 <td>
                                     <span class="badge bg-primary-subtle text-primary-emphasis border">{{ ex.question_links|length }}</span>
                                 </td>
-                                <td style="min-width: 280px;">
+                                <td>
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                                        <span class="badge bg-success-subtle text-success-emphasis border">
+                                            {{ ex_stus|length }} {{ _('Student(s)') }}
+                                        </span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                            data-bs-toggle="collapse" data-bs-target="#exStuBox{{ ex.id }}">
+                                            <i class="fas fa-user-check me-1 small"></i>{{ _('Manage') }}
+                                        </button>
+                                    </div>
+                                    <div class="collapse mt-2" id="exStuBox{{ ex.id }}">
+                                        <form method="POST" action="{{ url_for('content.update_private_exam_students', exam_id=ex.id) }}" class="p-2 border rounded bg-body-tertiary" style="min-width: 240px;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="selAllEx{{ ex.id }}"
+                                                    name="select_all_students" onchange="togglePrivateStudentCheckboxes('exStuList{{ ex.id }}', this.checked)">
+                                                <label class="form-check-label small fw-bold" for="selAllEx{{ ex.id }}">{{ _('Select All') }}</label>
+                                            </div>
+                                            <div id="exStuList{{ ex.id }}" style="max-height: 150px; overflow-y: auto;">
+                                                {% for stu in eligible_students %}
+                                                <div class="form-check form-check-sm">
+                                                    <input class="form-check-input" type="checkbox" name="student_ids" value="{{ stu.id }}"
+                                                        id="ex{{ ex.id }}_s{{ stu.id }}" {% if stu.id in ex_sids %}checked{% endif %}>
+                                                    <label class="form-check-label small" for="ex{{ ex.id }}_s{{ stu.id }}">
+                                                        {{ stu.display_name(cur_lang) }} ({{ stu.student_code }})
+                                                    </label>
+                                                </div>
+                                                {% endfor %}
+                                            </div>
+                                            <button type="submit" class="btn btn-primary btn-sm w-100 mt-2 py-0">{{ _('Save & Email New Students') }}</button>
+                                        </form>
+                                    </div>
+                                </td>
+                                <td style="min-width: 260px;">
                                     <div class="input-group input-group-sm">
                                         <input type="text" class="form-control font-monospace bg-body-tertiary" value="{{ ex_url }}" readonly id="linkInput{{ ex.id }}">
                                         <button type="button" class="btn btn-outline-primary" onclick="copyPrivateLink('linkInput{{ ex.id }}', this)">
@@ -116,37 +191,54 @@
                 </div>
                 {% else %}
                 <div class="alert alert-info small mb-0">
-                    <i class="fas fa-info-circle me-2"></i>{{ _('Create your first hidden exam/quiz link above, then assign questions to one or more links in the sheet below.') }}
+                    <i class="fas fa-info-circle me-2"></i>{{ _('Create your first hidden exam/quiz link above, select authorized students, and assign questions below.') }}
                 </div>
                 {% endif %}
             </div>
         </div>
+        <script>
+        function togglePrivateStudentCheckboxes(containerId, checked) {
+            const box = document.getElementById(containerId);
+            if (!box) return;
+            box.querySelectorAll('input[type="checkbox"][name="student_ids"]').forEach(cb => { cb.checked = checked; });
+        }
+        </script>
 
-        <!-- CARD 2: DEDICATED HIDDEN QUESTION BANK SPREADSHEET -->
-        <div class="card shadow-lg border-0 card-accent">
-            <div class="card-body p-4">
+        <!-- CARD 2: DEDICATED HIDDEN QUESTION BANK (CARD VIEW + SPREADSHEET VIEW) -->
+        <div class="card shadow-sm border-0 card-accent">
+            <div class="card-body p-3 p-md-4">
                 <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" id="subject_id" value="{{ subject.id }}">
 
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center mb-3 gap-2">
                     <div>
-                        <h5 class="fw-bold mb-0 text-muted text-uppercase">{{ _('Hidden Question Bank Sheet') }}</h5>
-                        <small class="text-muted">{{ _('Add bilingual questions and assign each question to one or multiple hidden exam links.') }}</small>
+                        <h5 class="fw-bold mb-0 text-body-emphasis">{{ _('Hidden Question Bank Sheet') }}</h5>
+                        <small class="text-muted">{{ _('Switch freely between mobile-friendly Card View and Spreadsheet View.') }}</small>
                     </div>
                     <div class="d-flex gap-2 flex-wrap">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="View Mode">
+                            <button type="button" id="btnPrivateCardView" class="btn btn-outline-primary" onclick="setPrivateViewMode('cards')">
+                                <i class="fas fa-th-large me-1"></i>{{ _('Card View') }}
+                            </button>
+                            <button type="button" id="btnPrivateTableView" class="btn btn-outline-primary" onclick="setPrivateViewMode('table')">
+                                <i class="fas fa-table me-1"></i>{{ _('Table') }}
+                            </button>
+                        </div>
                         <a href="{{ url_for('content.export_private_questions_csv', subject_id=subject.id) }}" class="btn btn-sm btn-outline-success">
                             <i class="fas fa-file-csv me-1"></i>{{ _('Export CSV') }}
                         </a>
                         <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#importPrivateModal">
                             <i class="fas fa-file-excel me-1"></i>{{ _('Import Excel') }}
                         </button>
-                        <button type="button" class="btn btn-sm btn-primary px-3 shadow-sm" onclick="savePrivateChanges()" id="saveBtn">
-                            <i class="fas fa-save me-2"></i>{{ _('Save All Changes') }}
+                        <button type="button" class="btn btn-sm btn-primary px-3 shadow-sm fw-bold" onclick="savePrivateChanges()" id="saveBtn">
+                            <i class="fas fa-save me-1"></i>{{ _('Save All Changes') }}
                         </button>
                     </div>
                 </div>
 
-                <div class="table-responsive border rounded shadow-sm" style="max-height: 65vh; overflow-y: auto;">
+                <div id="privateQuestionsCardsContainer" class="d-none"></div>
+
+                <div id="privateQuestionsTableContainer" class="table-responsive border rounded shadow-sm d-none" style="max-height: 65vh; overflow-y: auto;">
                     <table class="table table-sm table-hover align-middle mb-0">
                         <thead class="bg-body-secondary sticky-top" style="z-index: 5;">
                             <tr>
@@ -167,7 +259,7 @@
 
                 <div class="d-grid mt-3">
                     <button type="button" class="btn btn-outline-secondary border-dashed py-2 fw-bold" onclick="addPrivateQuestion()">
-                        <i class="fas fa-plus me-2"></i>{{ _('Add New Question Row') }}
+                        <i class="fas fa-plus me-2"></i>{{ _('Add New Question') }}
                     </button>
                 </div>
             </div>
@@ -205,6 +297,101 @@
 <script>
     let privateQuestions = {{ questions_json | tojson }};
     let privateExamsMeta = {{ exams_meta | tojson }};
+    let privateViewMode = (window.innerWidth < 992) ? 'cards' : 'table';
+
+    function setPrivateViewMode(mode) {
+        privateViewMode = mode === 'table' ? 'table' : 'cards';
+        const cBox = document.getElementById('privateQuestionsCardsContainer');
+        const tBox = document.getElementById('privateQuestionsTableContainer');
+        const btnC = document.getElementById('btnPrivateCardView');
+        const btnT = document.getElementById('btnPrivateTableView');
+        if (!cBox || !tBox) return;
+        if (privateViewMode === 'cards') {
+            cBox.classList.remove('d-none');
+            tBox.classList.add('d-none');
+            if (btnC) btnC.className = 'btn btn-primary';
+            if (btnT) btnT.className = 'btn btn-outline-primary';
+        } else {
+            cBox.classList.add('d-none');
+            tBox.classList.remove('d-none');
+            if (btnC) btnC.className = 'btn btn-outline-primary';
+            if (btnT) btnT.className = 'btn btn-primary';
+        }
+        renderPrivateQuestions();
+    }
+
+    function renderPrivateQuestions() {
+        if (privateViewMode === 'cards') renderPrivateCards();
+        else renderPrivateTable();
+    }
+
+    function buildExamsCheckboxList(index, q, inline) {
+        const selectedSet = new Set((q.exam_ids || []).map(x => Number(x)));
+        if (privateExamsMeta.length === 0) {
+            return '<span class="small text-muted fst-italic">{{ _("Create an exam link above first") }}</span>';
+        }
+        return privateExamsMeta.map(ex => {
+            const checked = selectedSet.has(Number(ex.id)) ? 'checked' : '';
+            return `<label class="${inline ? 'border rounded px-2 py-1 bg-body-tertiary' : ''} form-check form-check-sm small d-inline-flex align-items-center gap-1 mb-0" style="cursor:pointer;">
+                <input class="form-check-input mt-0" type="checkbox" ${checked} onchange="toggleExamLink(${index}, ${ex.id}, this.checked)">
+                <span class="text-truncate">${escAttr(ex.title)}</span>
+            </label>`;
+        }).join(inline ? ' ' : '');
+    }
+
+    function renderPrivateCards() {
+        const box = document.getElementById('privateQuestionsCardsContainer');
+        if (!box) return;
+        box.innerHTML = '';
+        if (privateQuestions.length === 0) {
+            box.innerHTML = '<div class="alert alert-light border text-center py-4 text-muted">{{ _("No hidden questions yet. Add one below or import CSV/Excel.") }}</div>';
+            return;
+        }
+        privateQuestions.forEach((q, idx) => {
+            const card = document.createElement('div');
+            card.className = 'card shadow-sm mb-3 border';
+            card.innerHTML = `
+                <div class="card-header bg-body-secondary d-flex flex-wrap justify-content-between align-items-center gap-2 py-2">
+                    <span class="fw-bold badge bg-warning text-dark">Q${idx + 1}</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <select class="form-select form-select-sm fw-bold text-success" style="width: 82px;" onchange="updatePrivate(${idx}, 'correct', this.value)">
+                            <option value="A" ${q.correct === 'A' ? 'selected' : ''}>Ans A</option>
+                            <option value="B" ${q.correct === 'B' ? 'selected' : ''}>Ans B</option>
+                            <option value="C" ${q.correct === 'C' ? 'selected' : ''}>Ans C</option>
+                            <option value="D" ${q.correct === 'D' ? 'selected' : ''}>Ans D</option>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removePrivate(${idx})"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div class="mb-2 d-flex flex-wrap gap-1 align-items-center">
+                        <span class="small fw-bold text-muted me-1">{{ _('Links:') }}</span>
+                        ${buildExamsCheckboxList(idx, q, true)}
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold mb-1">Question (EN)</label>
+                            <textarea rows="2" class="form-control form-control-sm" oninput="updatePrivate(${idx}, 'text', this.value)" placeholder="EN Question...">${escAttr(q.text)}</textarea>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold mb-1">Question (KU)</label>
+                            <textarea rows="2" dir="rtl" class="form-control form-control-sm" oninput="updatePrivate(${idx}, 'text_ku', this.value)" placeholder="پرسیار (کوردی)...">${escAttr(q.text_ku)}</textarea>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        ${['a', 'b', 'c', 'd'].map(k => `
+                        <div class="col-12 col-sm-6">
+                            <div class="p-2 rounded border bg-body-tertiary">
+                                <div class="small fw-bold text-muted mb-1">Option ${k.toUpperCase()}</div>
+                                <input type="text" class="form-control form-control-sm mb-1" value="${escAttr(q[k])}" oninput="updatePrivate(${idx}, '${k}', this.value)" placeholder="EN Opt ${k.toUpperCase()}">
+                                <input type="text" dir="rtl" class="form-control form-control-sm" value="${escAttr(q[k + '_ku'])}" oninput="updatePrivate(${idx}, '${k}_ku', this.value)" placeholder="KU ${k.toUpperCase()}">
+                            </div>
+                        </div>`).join('')}
+                    </div>
+                </div>`;
+            box.appendChild(card);
+        });
+    }
 
     function escAttr(val) {
         return String(val || '')
@@ -318,12 +505,12 @@
             text_ku: '', a_ku: '', b_ku: '', c_ku: '', d_ku: '',
             correct: 'A', exam_ids: []
         });
-        renderPrivateTable();
+        renderPrivateQuestions();
     }
 
     function removePrivate(index) {
         privateQuestions.splice(index, 1);
-        renderPrivateTable();
+        renderPrivateQuestions();
     }
 
     function savePrivateChanges() {
@@ -374,7 +561,7 @@
             });
     }
 
-    document.addEventListener('DOMContentLoaded', renderPrivateTable);
+    document.addEventListener('DOMContentLoaded', () => setPrivateViewMode(privateViewMode));
 </script>
 
 <style>

@@ -9,9 +9,9 @@
         <h1 class="h3 fw-bold mb-1"><i class="fas fa-user-graduate me-2 text-primary"></i>{{ _('Student Directory & Access Codes') }}</h1>
         <p class="text-muted small mb-0">
             {% if current_user.is_admin %}
-            {{ _('Admin View: Create students, view all students, and share student codes across teachers.') }}
+            {{ _('Admin View: Create Students or Guests, search/promote existing accounts, and share across teachers.') }}
             {% else %}
-            {{ _('Create students with unique 8+ character codes for your hidden exams and quizzes.') }}
+            {{ _('Register new Students, or search and attach existing Students/Guests by name or email.') }}
             {% endif %}
         </p>
     </div>
@@ -21,21 +21,53 @@
 </div>
 
 <div class="row g-4">
-    <!-- CREATE STUDENT FORM -->
+    <!-- LEFT COLUMN: SEARCH EXISTING + CREATE NEW -->
     <div class="col-lg-4">
+        <!-- FIND EXISTING STUDENT OR GUEST -->
+        <div class="card shadow-sm border-info mb-4">
+            <div class="card-header bg-info-subtle text-info-emphasis fw-bold text-uppercase small py-3">
+                <i class="fas fa-search-plus me-2"></i>{{ _('Add Existing Student / Promote Guest') }}
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">
+                    {{ _('Search by email, name, or 8-char code. Adding a Guest automatically promotes them to Student and emails them.') }}
+                </p>
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text" id="lookupAccountInput" class="form-control"
+                        placeholder="{{ _('Search email, name, or code...') }}"
+                        oninput="debouncedAccountLookup(this.value)">
+                    <button type="button" class="btn btn-info text-dark" onclick="runAccountLookup(document.getElementById('lookupAccountInput').value)">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+                <div id="lookupResultsBox" class="d-flex flex-column gap-2"></div>
+            </div>
+        </div>
+
+        <!-- CREATE STUDENT / GUEST FORM -->
         <div class="card shadow-sm card-accent">
             <div class="card-header bg-transparent fw-bold text-uppercase small py-3">
-                <i class="fas fa-plus-circle me-2 text-primary"></i>{{ _('Register New Student') }}
+                <i class="fas fa-plus-circle me-2 text-primary"></i>
+                {{ _('Create Student or Guest') if current_user.is_admin else _('Register New Student') }}
             </div>
             <div class="card-body">
                 <form method="POST" action="{{ url_for('teacher.manage_students') }}">
                     {{ form.hidden_tag() }}
+                    {% if current_user.is_admin %}
                     <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Student Name (English)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-bold">{{ _('Account Type') }}</label>
+                        <select name="account_role" id="adminCreateRoleSelect" class="form-select form-select-sm" onchange="toggleDeptRequirement(this.value)">
+                            <option value="student">{{ _('Student (requires Teacher assignment & Department)') }}</option>
+                            <option value="guest">{{ _('Guest (no Department required)') }}</option>
+                        </select>
+                    </div>
+                    {% endif %}
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">{{ _('Full Name (English)') }} <span class="text-danger">*</span></label>
                         {{ form.name_en(class="form-control form-control-sm", placeholder=_('e.g., Zana Ali')) }}
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Student Name (Kurdish)') }} <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-bold">{{ _('Full Name (Kurdish)') }} <span class="text-danger">*</span></label>
                         {{ form.name_ku(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: زانا عەلی')) }}
                     </div>
                     <div class="mb-2">
@@ -52,17 +84,27 @@
                             {{ form.gender(class="form-select form-select-sm") }}
                         </div>
                     </div>
+                    <div id="deptFieldsWrapper">
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">{{ _('Department (English)') }}</label>
+                            {{ form.department_en(class="form-control form-control-sm", placeholder=_('e.g., Statistics & Informatics')) }}
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-bold">{{ _('Department (Kurdish)') }}</label>
+                            {{ form.department_ku(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: ئامار و زانیاری')) }}
+                        </div>
+                    </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Department (English)') }} <span class="text-danger">*</span></label>
-                        {{ form.department_en(class="form-control form-control-sm", placeholder=_('e.g., Statistics & Informatics')) }}
+                        <label class="form-label small fw-bold">{{ _('Bio (English, Optional)') }}</label>
+                        {{ form.bio_en(class="form-control form-control-sm", rows="2", dir="ltr") }}
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Department (Kurdish)') }} <span class="text-danger">*</span></label>
-                        {{ form.department_ku(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: ئامار و زانیاری')) }}
+                        <label class="form-label small fw-bold">{{ _('Bio (Kurdish, Optional)') }}</label>
+                        {{ form.bio_ku(class="form-control form-control-sm", rows="2", dir="rtl") }}
                     </div>
 
                     {% if current_user.is_admin %}
-                    <div class="mb-3">
+                    <div class="mb-3" id="teacherAssignCheckboxes">
                         <label class="form-label small fw-bold">{{ _('Assign to Teacher(s)') }}</label>
                         <div class="border rounded p-2 bg-body-tertiary" style="max-height: 120px; overflow-y: auto;">
                             {% for t in all_teachers %}
@@ -78,7 +120,7 @@
 
                     <div class="d-grid">
                         <button type="submit" class="btn btn-primary btn-sm fw-bold">
-                            <i class="fas fa-key me-1"></i>{{ _('Create Student & Generate Code') }}
+                            <i class="fas fa-key me-1"></i>{{ _('Save & Send 8-Char Code') }}
                         </button>
                     </div>
                 </form>
@@ -88,22 +130,35 @@
 
     <!-- STUDENTS LIST -->
     <div class="col-lg-8">
-        <!-- Search Bar -->
-        <form method="GET" action="{{ url_for('teacher.manage_students') }}" class="input-group input-group-sm mb-3 shadow-sm">
-            <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="{{ _('Search by name, code, or department...') }}">
-            <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i></button>
-            {% if search_query %}
-            <a href="{{ url_for('teacher.manage_students') }}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
-            {% endif %}
-        </form>
+        <!-- Search & Role Filter -->
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <form method="GET" action="{{ url_for('teacher.manage_students') }}" class="input-group input-group-sm shadow-sm" style="max-width: 420px;">
+                {% if current_user.is_admin %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+                <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="{{ _('Search by name, email, code, or department...') }}">
+                <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i></button>
+                {% if search_query %}
+                <a href="{{ url_for('teacher.manage_students', role=role_filter) }}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+                {% endif %}
+            </form>
 
-        <!-- Admin Bulk Share Toolbar (standalone form using HTML5 form= attribute on checkboxes) -->
+            {% if current_user.is_admin %}
+            <div class="btn-group btn-group-sm">
+                <a href="{{ url_for('teacher.manage_students', role='students', q=search_query) }}"
+                   class="btn {{ 'btn-primary' if role_filter == 'students' else 'btn-outline-primary' }}">{{ _('Students') }}</a>
+                <a href="{{ url_for('teacher.manage_students', role='guests', q=search_query) }}"
+                   class="btn {{ 'btn-info text-dark' if role_filter == 'guests' else 'btn-outline-info' }}">{{ _('Guests') }}</a>
+                <a href="{{ url_for('teacher.manage_students', role='all', q=search_query) }}"
+                   class="btn {{ 'btn-secondary' if role_filter == 'all' else 'btn-outline-secondary' }}">{{ _('All') }}</a>
+            </div>
+            {% endif %}
+        </div>
+
         {% if current_user.is_admin and students %}
         <form id="bulkShareForm" method="POST" action="{{ url_for('teacher.bulk_share_students') }}"
             class="card shadow-sm mb-3 p-2 bg-body-tertiary border">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="d-flex flex-wrap gap-2 align-items-center">
-                <span class="small fw-bold text-body-emphasis"><i class="fas fa-share-alt me-1 text-primary"></i>{{ _('Share Selected Students With:') }}</span>
+                <span class="small fw-bold text-body-emphasis"><i class="fas fa-share-alt me-1 text-primary"></i>{{ _('Share Selected With Teacher:') }}</span>
                 <select name="target_teacher_id" class="form-select form-select-sm" style="max-width: 220px;" required>
                     <option value="">{{ _('Select Teacher...') }}</option>
                     {% for t in all_teachers %}
@@ -121,9 +176,9 @@
                     <thead class="bg-body-secondary">
                         <tr>
                             {% if current_user.is_admin %}<th style="width: 32px;"></th>{% endif %}
-                            <th>{{ _('Student') }}</th>
+                            <th>{{ _('Account') }}</th>
                             <th>{{ _('Department') }}</th>
-                            <th>{{ _('Code') }}</th>
+                            <th>{{ _('8-Char Code') }}</th>
                             <th>{{ _('Age / Gender') }}</th>
                             {% if current_user.is_admin %}<th>{{ _('Teachers') }}</th>{% endif %}
                             <th class="text-end">{{ _('Actions') }}</th>
@@ -138,29 +193,29 @@
                             </td>
                             {% endif %}
                             <td>
-                                <div class="fw-bold text-body-emphasis">{{ s.name_en }}</div>
+                                <div class="d-flex align-items-center gap-1 flex-wrap">
+                                    <span class="fw-bold text-body-emphasis">{{ s.name_en }}</span>
+                                    <span class="badge {{ 'bg-primary' if s.is_student else 'bg-info text-dark' }}" style="font-size: 0.68rem;">
+                                        {{ _('Student') if s.is_student else _('Guest') }}
+                                    </span>
+                                </div>
                                 <div class="small text-muted">{{ s.name_ku }}</div>
                                 {% if s.email %}
                                 <div class="small text-muted"><i class="fas fa-envelope me-1"></i>{{ s.email }}</div>
                                 {% endif %}
-                                {% if s.linked_guest_account %}
-                                <span class="badge bg-info-subtle text-info-emphasis border mt-1">
-                                    <i class="fas fa-link me-1"></i>{{ _('Guest Linked') }}: {{ s.linked_guest_account.guest_code }}
-                                </span>
+                                {% if s.display_bio(cur_lang) %}
+                                <div class="small text-muted fst-italic text-truncate" style="max-width: 240px;">{{ s.display_bio(cur_lang) }}</div>
                                 {% endif %}
                             </td>
                             <td>
-                                <div class="small text-body-emphasis">{{ s.department_en }}</div>
-                                <div class="small text-muted">{{ s.department_ku }}</div>
+                                <div class="small text-body-emphasis">{{ s.department_en or '-' }}</div>
+                                <div class="small text-muted">{{ s.department_ku or '' }}</div>
                             </td>
                             <td>
                                 <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace fs-6">{{ s.student_code }}</span>
-                                {% if s.portal_code %}
-                                <div class="small text-muted font-monospace mt-1">{{ _('Portal OTP') }}: {{ s.portal_code }}</div>
-                                {% endif %}
                             </td>
                             <td class="small text-muted">
-                                {{ s.age }} / {{ _(s.gender|capitalize) }}
+                                {{ s.age or '-' }} / {{ _(s.gender|capitalize) if s.gender else '-' }}
                             </td>
                             {% if current_user.is_admin %}
                             <td>
@@ -186,16 +241,6 @@
                                         {% endfor %}
                                         <button type="submit" class="btn btn-sm btn-primary w-100 mt-1 py-0">{{ _('Save') }}</button>
                                     </form>
-                                    <form method="POST" action="{{ url_for('teacher.assign_student_guest_link', student_id=s.id) }}" class="p-2 border rounded bg-body-tertiary mt-2">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <label class="form-label small fw-bold mb-1">{{ _('Link Guest History (Email / Code)') }}</label>
-                                        <div class="input-group input-group-sm">
-                                            <input type="text" name="guest_identifier" class="form-control"
-                                                value="{{ s.linked_guest_account.email if s.linked_guest_account else '' }}"
-                                                placeholder="{{ _('Email or 8-char code (empty unlinks)') }}">
-                                            <button type="submit" class="btn btn-outline-info">{{ _('Link') }}</button>
-                                        </div>
-                                    </form>
                                 </div>
                             </td>
                             {% endif %}
@@ -207,19 +252,19 @@
                                     </a>
                                     {% endif %}
                                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse"
-                                        data-bs-target="#msgStu{{ s.id }}" title="{{ _('Message Student') }}">
+                                        data-bs-target="#msgStu{{ s.id }}" title="{{ _('Message') }}">
                                         <i class="fas fa-envelope"></i>
                                     </button>
                                     <a href="{{ url_for('teacher.edit_student', student_id=s.id) }}" class="btn btn-outline-secondary" title="{{ _('Edit') }}">
                                         <i class="fas fa-edit"></i>
                                     </a>
                                     <form method="POST" action="{{ url_for('teacher.regenerate_student_code', student_id=s.id) }}" class="d-inline"
-                                        onsubmit="return confirm('{{ _('Generate a new code? The old code will stop working.') }}');">
+                                        onsubmit="return confirm('{{ _('Generate a new 8-character code and email it?') }}');">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn btn-outline-info" title="{{ _('New Code') }}"><i class="fas fa-sync-alt"></i></button>
                                     </form>
                                     <form method="POST" action="{{ url_for('teacher.delete_student', student_id=s.id) }}" class="d-inline"
-                                        onsubmit="return confirm('{{ _('Remove this student?') }}');">
+                                        onsubmit="return confirm('{{ _('Remove this account?') }}');">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn btn-outline-danger" title="{{ _('Delete') }}"><i class="fas fa-trash"></i></button>
                                     </form>
@@ -227,10 +272,10 @@
                                 <div class="collapse mt-2 text-start" id="msgStu{{ s.id }}">
                                     <form method="POST" action="{{ url_for('portal.staff_send_portal_message') }}" class="p-2 border rounded bg-body-tertiary">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <input type="hidden" name="recipient_type" value="student">
+                                        <input type="hidden" name="recipient_type" value="{{ 'student' if s.is_student else 'guest' }}">
                                         <input type="hidden" name="recipient_id" value="{{ s.id }}">
                                         <input type="text" name="title" class="form-control form-control-sm mb-1" placeholder="{{ _('Subject') }}" required>
-                                        <textarea name="message" rows="2" class="form-control form-control-sm mb-1" placeholder="{{ _('Message student...') }}" required></textarea>
+                                        <textarea name="message" rows="2" class="form-control form-control-sm mb-1" placeholder="{{ _('Message...') }}" required></textarea>
                                         <button type="submit" class="btn btn-primary btn-sm w-100 py-0">{{ _('Send') }}</button>
                                     </form>
                                 </div>
@@ -239,7 +284,7 @@
                         {% else %}
                         <tr>
                             <td colspan="7" class="text-center py-5 text-muted">
-                                {{ _('No students registered yet.') }}
+                                {{ _('No accounts found.') }}
                             </td>
                         </tr>
                         {% endfor %}
@@ -249,4 +294,79 @@
         </div>
     </div>
 </div>
+
+<script>
+const STAFF_CSRF = "{{ csrf_token() }}";
+let lookupTimer = null;
+
+function debouncedAccountLookup(val) {
+    clearTimeout(lookupTimer);
+    lookupTimer = setTimeout(() => runAccountLookup(val), 250);
+}
+
+async function runAccountLookup(q) {
+    const box = document.getElementById('lookupResultsBox');
+    if (!box) return;
+    const trimmed = (q || '').trim();
+    if (trimmed.length < 2) {
+        box.innerHTML = '';
+        return;
+    }
+    try {
+        const res = await fetch(`{{ url_for('teacher.lookup_accounts') }}?q=${encodeURIComponent(trimmed)}`);
+        const data = await res.json();
+        const items = data.results || [];
+        if (!items.length) {
+            box.innerHTML = '<div class="small text-muted fst-italic">{{ _("No matching Students or Guests found.") }}</div>';
+            return;
+        }
+        box.innerHTML = '';
+        items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'p-2 border rounded bg-body-tertiary small';
+            const badge = item.role === 'student'
+                ? '<span class="badge bg-primary">{{ _("Student") }}</span>'
+                : '<span class="badge bg-info text-dark">{{ _("Guest") }}</span>';
+            const btnLabel = item.role === 'guest'
+                ? '{{ _("Promote to Student & Add") }}'
+                : '{{ _("Add to My Roster") }}';
+
+            row.innerHTML = `
+                <div class="d-flex justify-content-between align-items-start gap-1 mb-1">
+                    <div>
+                        <strong>${escapeHtml(item.name_en)}</strong>
+                        ${item.name_ku ? `<div class="text-muted">${escapeHtml(item.name_ku)}</div>` : ''}
+                        <div class="text-muted">${escapeHtml(item.email)} &bull; <code>${escapeHtml(item.code)}</code></div>
+                    </div>
+                    ${badge}
+                </div>
+            `;
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = "{{ url_for('teacher.attach_existing_student') }}";
+            form.innerHTML = `
+                <input type="hidden" name="csrf_token" value="${STAFF_CSRF}">
+                <input type="hidden" name="account_id" value="${item.id}">
+                ${item.already_assigned && item.role === 'student'
+                    ? '<span class="badge bg-success-subtle text-success-emphasis border">{{ _("Already in your roster") }}</span>'
+                    : `<button type="submit" class="btn btn-sm ${item.role === 'guest' ? 'btn-success' : 'btn-primary'} w-100 py-0">${btnLabel}</button>`
+                }
+            `;
+            row.appendChild(form);
+            box.appendChild(row);
+        });
+    } catch (_) {
+        box.innerHTML = '<div class="small text-danger">{{ _("Search error.") }}</div>';
+    }
+}
+
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+function toggleDeptRequirement(role) {
+    const tBox = document.getElementById('teacherAssignCheckboxes');
+    if (tBox) tBox.style.display = (role === 'guest') ? 'none' : '';
+}
+</script>
 {% endblock %}

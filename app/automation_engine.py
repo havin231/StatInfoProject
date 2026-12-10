@@ -185,6 +185,36 @@ TRIGGER_DEFINITIONS = {
             'hit_count': 1,
         },
     },
+    'guest_promoted': {
+        'label_en': 'Guest Promoted to Student',
+        'label_ku': 'گۆڕینی میوان بۆ قوتابی',
+        'fields': ['name', 'email', 'code', 'teacher_name', 'department_en', 'department_ku'],
+        'placeholders': '{name}, {email}, {code}, {teacher_name}, {department_en}, {department_ku}',
+        'sample_payload': {
+            'name': 'Zana Ali',
+            'actor_name': 'Zana Ali',
+            'email': 'zana@example.com',
+            'actor_email': 'zana@example.com',
+            'code': 'STU90812',
+            'teacher_name': 'Prof. Hana',
+            'department_en': 'Statistics',
+            'department_ku': 'ئامار',
+        },
+    },
+    'student_teacher_assigned': {
+        'label_en': 'Student Assigned to New Teacher',
+        'label_ku': 'زیادکردنی قوتابی بۆ مامۆستای نوێ',
+        'fields': ['name', 'email', 'code', 'teacher_name'],
+        'placeholders': '{name}, {email}, {code}, {teacher_name}',
+        'sample_payload': {
+            'name': 'Naza Student',
+            'actor_name': 'Naza Student',
+            'email': 'naza@example.com',
+            'actor_email': 'naza@example.com',
+            'code': 'STU90812',
+            'teacher_name': 'Prof. Hana',
+        },
+    },
 }
 
 OPERATOR_DEFINITIONS = [
@@ -445,7 +475,9 @@ def _rec_from_guest(guest_obj):
 def _rec_from_student(stu_obj):
     lang = getattr(stu_obj, 'preferred_lang', 'en') or 'en'
     return {
-        'kind': 'student',
+        'kind': 'student' if bool(getattr(stu_obj, 'is_student', True)) else 'guest',
+        'unified': True,
+        'linked_guest_id': getattr(stu_obj, 'linked_guest_account_id', None),
         'id': stu_obj.id,
         'name': stu_obj.display_name(lang),
         'email': (stu_obj.email or '').strip().lower(),
@@ -524,16 +556,18 @@ def resolve_rule_recipients(rule, payload):
         a_id = payload.get('actor_id')
         a_email = (payload.get('actor_email') or payload.get('email') or payload.get('taker_email') or payload.get('author_email') or '').strip().lower()
         resolved = False
-        if a_type == 'student' and a_id:
+        if a_type in ('student', 'guest') and a_id:
             st = Student.query.get(a_id)
+            if not st and a_type == 'guest':
+                st = Student.query.filter_by(linked_guest_account_id=a_id).first()
             if st:
                 _add(_rec_from_student(st))
                 resolved = True
-        elif a_type == 'guest' and a_id:
-            ga = GuestAccount.query.get(a_id)
-            if ga:
-                _add(_rec_from_guest(ga))
-                resolved = True
+            elif a_type == 'guest':
+                ga = GuestAccount.query.get(a_id)
+                if ga:
+                    _add(_rec_from_guest(ga))
+                    resolved = True
         elif a_type in ('user', 'teacher', 'admin') and a_id:
             u = User.query.get(a_id)
             if u:
@@ -707,8 +741,14 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                         elif rec['kind'] in ('guest', 'student') and rec['id']:
                             db.session.add(PortalNotification(
                                 recipient_type=rec['kind'],
-                                guest_account_id=rec['id'] if rec['kind'] == 'guest' else None,
-                                student_record_id=rec['id'] if rec['kind'] == 'student' else None,
+                                guest_account_id=(
+                                    rec.get('linked_guest_id') if rec.get('unified')
+                                    else (rec['id'] if rec['kind'] == 'guest' else None)
+                                ),
+                                student_record_id=(
+                                    rec['id'] if (rec.get('unified') or rec['kind'] == 'student')
+                                    else None
+                                ),
                                 notification_type='automation_rule',
                                 title=subj_loc,
                                 message=body_loc,
@@ -746,7 +786,8 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                     )
                     unsub_tok = None
                     if rec['id'] and rec['kind'] in ('user', 'guest', 'student'):
-                        unsub_tok = make_unsubscribe_token(rec['kind'], rec['id'])
+                        tok_kind = 'student' if rec.get('unified') else rec['kind']
+                        unsub_tok = make_unsubscribe_token(tok_kind, rec['id'])
 
                     send_email(
                         clean_addr,

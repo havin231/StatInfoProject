@@ -9,9 +9,9 @@ Verification suite for StatInfoPRO v0.9.2 features:
 import io
 import zipfile
 from app.models import (
-    Tool, SiteInfo, FaqItem, AdminNotification, CommentGuest, GuestAccount
+    Tool, SiteInfo, FaqItem, AdminNotification, Student
 )
-from tests.conftest import verify_otp_for_email
+from tests.conftest import signup_and_login_guest
 
 
 def _login(client, email, password):
@@ -227,79 +227,60 @@ def test_faq_bilingual_crud_and_expandable_accordion(client, db, admin_user, tea
 def test_global_footer_feedback_box_guest_codes_and_admin_notifications(
     app, client, db, admin_user, teacher_user, sample_subject, sample_page
 ):
-    """Footer feedback box renders across pages, supports verified email + auto-emailed 8-char unified GuestAccount reuse, and staff direct submit."""
-    # Footer appears across multiple pages
+    """Footer feedback button renders across pages, /feedback requires login & sends feedback + code interoperability, and staff direct submit."""
+    # Footer renders feedback button linking to /feedback across multiple pages (no inline feedback modal)
     for path in ['/', '/about', '/toolbase']:
         html = client.get(path).get_data(as_text=True)
         assert 'id="site-feedback-footer"' in html
-        assert 'id="footerFeedbackModal"' in html
+        assert '/feedback' in html
+        assert 'id="footerFeedbackModal"' not in html
 
-    # Guest submits feedback with verified real email + OTP (auto-creates unified GuestAccount)
-    otp_salar = verify_otp_for_email(app, client, 'salar@example.com')
+    # Signed-in Guest submits feedback on /feedback
+    ga, ga_code = signup_and_login_guest(
+        client, 'salar@example.com', name_en='Salar Visitor', birth_date='2003-04-10', bio_en='2nd year stats student'
+    )
+    assert ga.is_student is False and len(ga_code) == 8
     r_fb1 = client.post('/feedback', data={
-        'next_url': '/about?tab=help',
         'source_page': '/about',
         'feedback_text': 'پێشنیارێکی بەسوود بۆ ماڵپەڕەکە',
-        'guest_mode': 'details',
-        'author_name': 'Salar Visitor',
-        'author_email': 'salar@example.com',
-        'email_otp': otp_salar,
-        'author_birth_date': '2003-04-10',
-        'personality_info': '2nd year stats student',
     }, follow_redirects=True)
     assert r_fb1.status_code == 200
-
-    ga = GuestAccount.query.filter_by(name='Salar Visitor').first()
-    assert ga is not None and len(ga.guest_code) == 8
 
     notif1 = AdminNotification.query.filter_by(notification_type='user_feedback').first()
     assert notif1 is not None
     assert notif1.actor_name == 'Salar Visitor'
-    assert ga.guest_code in notif1.message
+    assert ga_code in notif1.message
     assert 'پێشنیارێکی بەسوود بۆ ماڵپەڕەکە' in notif1.message
 
-    # Exact same GuestAccount code works in the lecture comment system!
+    # Same signed-in Guest posts a lecture comment seamlessly
     r_comment = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'code',
-        'comment_guest_code': ga.guest_code,
         'comment_text': 'Using my feedback code on a lesson comment!',
     }, follow_redirects=True)
     assert r_comment.status_code == 200
-    assert ga.guest_code in r_fb1.get_data(as_text=True)
+    assert b'Using my feedback code on a lesson comment!' in r_comment.data
+    client.get('/portal/logout')
 
-    # Code generated in lecture comments also works in footer /feedback!
-    otp_narin = verify_otp_for_email(app, client, 'narin.v@example.com')
+    # Another Guest signs up, comments, then submits feedback on /feedback
+    signup_and_login_guest(client, 'narin.v@example.com', name_en='Narin', birth_date='2004-06-15')
     r_comment2 = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Narin',
-        'author_email': 'narin.v@example.com',
-        'email_otp': otp_narin,
-        'author_birth_date': '2004-06-15',
         'comment_text': 'First lesson comment',
     }, follow_redirects=True)
     assert r_comment2.status_code == 200
-    ga_narin = GuestAccount.query.filter_by(name='Narin').first()
-    assert ga_narin is not None
 
     r_fb2 = client.post('/feedback', data={
-        'next_url': '/toolbase',
         'source_page': '/toolbase',
         'feedback_text': 'Great graphing tools!',
-        'guest_mode': 'code',
-        'comment_guest_code': ga_narin.guest_code,
     }, follow_redirects=True)
     assert r_fb2.status_code == 200
     notif2 = AdminNotification.query.filter_by(notification_type='user_feedback', actor_name='Narin').first()
     assert notif2 is not None
     assert 'Great graphing tools!' in notif2.message
+    client.get('/portal/logout')
 
-    # Invalid guest code or missing birth date rejected cleanly
-    client.post('/feedback', data={
-        'next_url': '/',
-        'feedback_text': 'Bad code test',
-        'guest_mode': 'code',
-        'comment_guest_code': 'ZZZZ9999',
-    }, follow_redirects=True)
+    # Unauthenticated POST to /feedback redirects to portal login without persisting feedback
+    r_anon_fb = client.post('/feedback', data={'feedback_text': 'Bad code test'}, follow_redirects=False)
+    assert r_anon_fb.status_code == 302
+    assert '/portal/access' in r_anon_fb.headers['Location']
     assert AdminNotification.query.filter(AdminNotification.message.contains('Bad code test')).count() == 0
 
     # Logged-in Teacher submits feedback directly without personal detail fields
@@ -309,7 +290,6 @@ def test_global_footer_feedback_box_guest_codes_and_admin_notifications(
     assert 'id="footerFeedbackModal"' not in html_staff
 
     r_fb_t = client.post('/feedback', data={
-        'next_url': '/teacher/dashboard',
         'source_page': '/teacher/dashboard',
         'feedback_text': 'Teacher suggestion for dashboard',
     }, follow_redirects=True)
@@ -355,7 +335,8 @@ def test_backup_restore_includes_help_guides_faqs_and_feedback_22_csvs(client, d
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
         assert '22_faqs.csv' in names
-        assert len(names) == 32
+        assert '34_footer_contacts.csv' in names
+        assert len(names) == 34
 
     # Wipe & re-setup temp admin & restore
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

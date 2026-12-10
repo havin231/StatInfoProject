@@ -13,7 +13,7 @@
         <strong>{{ _('Admin Teacher-View Mode:') }}</strong>
         {{ _('Viewing the full teacher dashboard for') }} <span class="fw-bold">{{ dash_user.username }}</span>
     </div>
-    <a href="{{ url_for('teacher.teacher_dashboard') }}" class="btn btn-sm btn-outline-dark fw-bold">
+    <a href="{{ url_for('teacher.teacher_dashboard') }}" class="btn btn-sm btn-outline-secondary fw-bold">
         <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Admin HQ') }}
     </a>
 </div>
@@ -61,7 +61,7 @@
                         <input type="hidden" id="verifyCurrentEmailInput" value="{{ dash_user.email }}">
                         <div class="d-flex justify-content-between align-items-center mb-1">
                             <span class="fw-bold text-warning-emphasis" style="font-size: 0.75rem;">{{ _('Confirm your email address') }}</span>
-                            <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size: 0.72rem;"
+                            <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;"
                                 onclick="window.sendEmailOtp('verifyCurrentEmailInput', 'staff_email', 'verifyCurrentEmailStatus', this)">
                                 {{ _('Send 6-Digit Code') }}
                             </button>
@@ -100,6 +100,21 @@
                         {% endif %}
                     </button>
                     <div class="form-text small mt-2">{{ _('Toggle whether visitors see your name on subject pages.') }}</div>
+                </form>
+
+                <!-- Quick Toggle: Student / Guest Messages -->
+                <form method="POST" action="{{ url_for('teacher.toggle_student_messages') }}" class="d-grid mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if view_as_admin %}<input type="hidden" name="target_user_id" value="{{ dash_user.id }}">{% endif %}
+                    <button type="submit" class="btn btn-sm {% if dash_user.accept_student_messages %}btn-success{% else %}btn-outline-secondary{% endif %} text-start">
+                        <i class="fas fa-comment-{% if dash_user.accept_student_messages %}dots{% else %}slash{% endif %} me-2"></i>
+                        {% if dash_user.accept_student_messages %}
+                            {{ _('Student Messages: Open') }}
+                        {% else %}
+                            {{ _('Student Messages: Off') }}
+                        {% endif %}
+                    </button>
+                    <div class="form-text small mt-1">{{ _('Turn off to hide yourself from the student/guest message dropdown.') }}</div>
                 </form>
 
                 <!-- Edit Own Profile & Privacy Controls -->
@@ -177,9 +192,13 @@
                             </div>
                         </div>
 
-                        <!-- Email Notification Preferences -->
+                        <!-- Messaging & Email Notification Preferences -->
                         <div class="p-2 mb-2 rounded border bg-body-tertiary">
-                            <div class="small fw-bold text-primary mb-1"><i class="fas fa-envelope-open me-1"></i>{{ _('Email Preferences') }}</div>
+                            <div class="small fw-bold text-primary mb-1"><i class="fas fa-envelope-open me-1"></i>{{ _('Messaging & Email') }}</div>
+                            <div class="form-check form-switch small mb-1">
+                                {{ profile_form.accept_student_messages(class="form-check-input", role="switch") }}
+                                {{ profile_form.accept_student_messages.label(class="form-check-label fw-bold") }}
+                            </div>
                             <div class="form-check form-switch small mb-1">
                                 {{ profile_form.email_notifications_enabled(class="form-check-input", role="switch") }}
                                 {{ profile_form.email_notifications_enabled.label(class="form-check-label fw-bold") }}

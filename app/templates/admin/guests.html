@@ -3,19 +3,85 @@
 {% block title %}{{ _('Guest Accounts Directory') }}{% endblock %}
 
 {% block content %}
+{% set cur_lang = get_locale().language %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
         <h1 class="h3 fw-bold mb-1"><i class="fas fa-users me-2 text-primary"></i>{{ _('Guest Accounts Directory') }}</h1>
-        <p class="text-muted small mb-0">{{ _('Inspect verified Guest dashboards, codes, and send direct messages.') }}</p>
+        <p class="text-muted small mb-0">{{ _('Create bilingual Guest accounts, inspect dashboards, or promote Guests to Students while keeping their 8-char code.') }}</p>
     </div>
-    <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
-        <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Admin HQ') }}
-    </a>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-success btn-sm fw-bold" data-bs-toggle="collapse" data-bs-target="#createGuestCard">
+            <i class="fas fa-user-plus me-1"></i>{{ _('Create Guest') }}
+        </button>
+        <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Admin HQ') }}
+        </a>
+    </div>
+</div>
+
+<!-- ADMIN CREATE GUEST COLLAPSE -->
+<div class="collapse mb-4" id="createGuestCard">
+    <div class="card shadow-sm border-success">
+        <div class="card-header bg-success-subtle text-success-emphasis fw-bold">
+            <i class="fas fa-user-plus me-1"></i>{{ _('Create New Guest Account') }}
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('portal.admin_create_guest') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">{{ _('Name (English)') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="name_en" dir="ltr" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">{{ _('Name (Kurdish)') }} <span class="text-danger">*</span></label>
+                        <input type="text" name="name_ku" dir="rtl" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">{{ _('Email Address') }} <span class="text-danger">*</span></label>
+                        <input type="email" name="email" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">{{ _('Birth Date') }}</label>
+                        <input type="date" name="birth_date" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">{{ _('Gender') }}</label>
+                        <select name="gender" class="form-select form-select-sm">
+                            <option value="">{{ _('Unspecified') }}</option>
+                            <option value="male">{{ _('Male') }}</option>
+                            <option value="female">{{ _('Female') }}</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">{{ _('Language') }}</label>
+                        <select name="preferred_lang" class="form-select form-select-sm">
+                            <option value="en">English</option>
+                            <option value="ku">Kurdish (Sorani)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">
+                            <i class="fas fa-save me-1"></i>{{ _('Save Guest & Email Code') }}
+                        </button>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">{{ _('Bio (English)') }}</label>
+                        <textarea name="bio_en" rows="2" dir="ltr" class="form-control form-control-sm"></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">{{ _('Bio (Kurdish)') }}</label>
+                        <textarea name="bio_ku" rows="2" dir="rtl" class="form-control form-control-sm"></textarea>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <form method="GET" action="{{ url_for('portal.admin_guests') }}" class="input-group mb-4" style="max-width: 480px;">
     <input type="text" name="q" class="form-control" value="{{ search_query }}"
-        placeholder="{{ _('Search by name, email, or 8-char code...') }}">
+        placeholder="{{ _('Search by bilingual name, email, or 8-char code...') }}">
     <button class="btn btn-outline-primary" type="submit"><i class="fas fa-search"></i></button>
     {% if search_query %}
     <a href="{{ url_for('portal.admin_guests') }}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
@@ -28,7 +94,7 @@
             <thead class="bg-body-secondary">
                 <tr>
                     <th>{{ _('Guest') }}</th>
-                    <th>{{ _('Codes') }}</th>
+                    <th>{{ _('8-Char Code') }}</th>
                     <th>{{ _('Activity') }}</th>
                     <th>{{ _('Language / Alerts') }}</th>
                     <th class="text-end">{{ _('Actions') }}</th>
@@ -39,13 +105,17 @@
                 {% set st = stats_by_guest.get(g.id, {}) %}
                 <tr>
                     <td>
-                        <div class="fw-bold text-body-emphasis">{{ g.display_name() }}</div>
-                        <div class="small text-muted">{{ g.email }}</div>
-                        <div class="small text-muted">{{ _('Age') }}: {{ g.age or '-' }} | {{ _(g.gender|capitalize) if g.gender else '-' }}</div>
+                        <div class="fw-bold text-body-emphasis">{{ g.display_name(cur_lang) }}</div>
+                        <div class="small text-muted">EN: {{ g.name_en }} | KU: {{ g.name_ku }}</div>
+                        <div class="small text-muted">{{ g.email or '-' }}</div>
+                        {% if g.display_bio(cur_lang) %}
+                        <div class="small text-muted text-truncate" style="max-width: 280px;" title="{{ g.display_bio(cur_lang) }}">
+                            {{ g.display_bio(cur_lang) }}
+                        </div>
+                        {% endif %}
                     </td>
                     <td>
-                        <div><span class="badge bg-primary-subtle text-primary-emphasis border font-monospace">{{ g.guest_code }}</span></div>
-                        <div class="small text-muted font-monospace mt-1">{{ _('OTP:') }} {{ g.portal_code or '-' }}</div>
+                        <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace">{{ g.student_code }}</span>
                     </td>
                     <td class="small">
                         <span class="badge bg-success-subtle text-success-emphasis border me-1">{{ st.exams or 0 }} {{ _('Exams') }}</span>
@@ -61,14 +131,45 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <div class="btn-group btn-group-sm">
+                        <div class="btn-group btn-group-sm flex-wrap">
                             <a href="{{ url_for('portal.admin_view_guest', guest_id=g.id) }}" class="btn btn-outline-primary">
-                                <i class="fas fa-id-badge me-1"></i>{{ _('Inspect Portal') }}
+                                <i class="fas fa-id-badge me-1"></i>{{ _('Inspect') }}
                             </a>
+                            <button type="button" class="btn btn-outline-success" data-bs-toggle="collapse" data-bs-target="#promoteGuest{{ g.id }}" title="{{ _('Promote to Student') }}">
+                                <i class="fas fa-user-graduate me-1"></i>{{ _('Promote') }}
+                            </button>
                             <button type="button" class="btn btn-outline-info" data-bs-toggle="collapse" data-bs-target="#msgGuest{{ g.id }}">
                                 <i class="fas fa-envelope me-1"></i>{{ _('Message') }}
                             </button>
+                            <form method="POST" action="{{ url_for('portal.admin_regenerate_guest_code', guest_id=g.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-secondary" title="{{ _('Regenerate 8-Char Code') }}" onclick="return confirm('{{ _("Issue a new 8-character code and email it to this guest?") }}')">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('portal.admin_delete_guest', guest_id=g.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-danger" title="{{ _('Delete') }}" onclick="return confirm('{{ _("Delete this guest account permanently?") }}')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
                         </div>
+
+                        <div class="collapse mt-2 text-start" id="promoteGuest{{ g.id }}">
+                            <form method="POST" action="{{ url_for('portal.admin_promote_guest', guest_id=g.id) }}" class="p-2 border border-success rounded bg-body-tertiary">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="small fw-bold text-success mb-1">{{ _('Promote to Student (keeps code & history)') }}</div>
+                                <select name="teacher_ids" class="form-select form-select-sm mb-1" multiple size="3">
+                                    {% for t in teachers_list %}
+                                    <option value="{{ t.id }}">{{ t.display_name(cur_lang) }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="text" name="department_en" class="form-control form-control-sm mb-1" placeholder="{{ _('Department (EN, optional)') }}">
+                                <input type="text" name="department_ku" dir="rtl" class="form-control form-control-sm mb-1" placeholder="{{ _('Department (KU, optional)') }}">
+                                <button type="submit" class="btn btn-success btn-sm w-100 py-0">{{ _('Confirm Promotion') }}</button>
+                            </form>
+                        </div>
+
                         <div class="collapse mt-2 text-start" id="msgGuest{{ g.id }}">
                             <form method="POST" action="{{ url_for('portal.staff_send_portal_message') }}" class="p-2 border rounded bg-body-tertiary">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -83,7 +184,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="5" class="text-center py-5 text-muted">{{ _('No verified guest accounts found.') }}</td>
+                    <td colspan="5" class="text-center py-5 text-muted">{{ _('No guest accounts found.') }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

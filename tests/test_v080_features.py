@@ -18,24 +18,18 @@ from app.models import (
 
 def test_comment_creates_admin_and_teacher_notifications(app, client, db, admin_user, teacher_user, sample_subject, sample_page):
     """Posting a lecture comment notifies both Admins and all assigned Teachers with full details."""
-    from tests.conftest import verify_otp_for_email
+    from tests.conftest import signup_and_login_guest
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
     db.session.commit()
 
-    otp = verify_otp_for_email(app, client, 'soran@example.com', purpose='guest')
+    signup_and_login_guest(client, 'soran@example.com', name_en='Soran', birth_date='2003-08-20', bio_en='Loves statistics')
     resp = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment',
-        data={
-            'author_name': 'Soran',
-            'author_email': 'soran@example.com',
-            'email_otp': otp,
-            'author_birth_date': '2003-08-20',
-            'personality_info': 'Loves statistics',
-            'comment_text': 'Could you explain step 2 again?',
-        },
+        data={'comment_text': 'Could you explain step 2 again?'},
         follow_redirects=True,
     )
     assert resp.status_code == 200
+    client.get('/portal/logout')
 
     # Verify PageComment is flagged unread for admin and available in /admin/comments
     comment = PageComment.query.filter_by(author_name='Soran').first()
@@ -156,12 +150,16 @@ def test_comment_rejects_future_birth_date(client, db, sample_subject, sample_pa
 
 
 def test_kurdish_translations_render_for_new_features(client, admin_user, sample_subject, sample_page):
-    """Switching locale to Kurdish renders translated labels for comments, notifications, and messaging."""
+    """Switching locale to Kurdish renders translated labels for comments, signup, notifications, and messaging."""
     client.get('/set-lang/ku')
     page_resp = client.get(f'/subject/{sample_subject.slug}/page/{sample_page.id}')
     assert page_resp.status_code == 200
     assert 'گفتوگۆی وانە'.encode('utf-8') in page_resp.data
-    assert 'بەرواری لەدایکبوونت'.encode('utf-8') in page_resp.data
+    assert 'چوونەژوورەوە / تۆماربوون بۆ لێدوان'.encode('utf-8') in page_resp.data
+
+    signup_resp = client.get('/portal/access?tab=signup')
+    assert signup_resp.status_code == 200
+    assert 'بەرواری لەدایکبوون'.encode('utf-8') in signup_resp.data
 
     client.post('/login', data={'email': 'admin@test.com', 'password': 'admin123'})
     admin_resp = client.get('/teacher/dashboard')

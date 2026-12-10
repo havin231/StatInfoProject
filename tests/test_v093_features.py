@@ -20,7 +20,7 @@ from app.models import (
     PrivateExam, PrivateExamQuestion, PrivateQuestion, Student,
     TeacherRequest, User
 )
-from tests.conftest import verify_otp_for_email
+from tests.conftest import verify_otp_for_email, signup_and_login_guest, login_portal_account
 
 
 def _login(client, email, password):
@@ -28,42 +28,26 @@ def _login(client, email, password):
 
 
 def test_real_email_validation_and_otp_enforcement(app, client, db, sample_subject, sample_page, sample_questions):
-    """Invalid/disposable emails and missing/incorrect/locked-out OTPs are rejected across Guest and Teacher Apply flows."""
-    # 1. Disposable and invalid emails rejected on /api/email/send-otp (400)
+    """Guests/Students use 8-char codes without OTP; disposable emails and bad staff OTPs are rejected & locked out."""
+    # 1. Guest OTP endpoint is intentionally retired (400), and disposable/invalid emails fail on teacher_apply OTP (400)
+    r_guest_otp = client.post('/api/email/send-otp', json={'email': 'real.guest@example.com', 'purpose': 'guest'})
+    assert r_guest_otp.status_code == 400
+    assert r_guest_otp.get_json()['status'] == 'error'
+
     for bad_email in ('not-an-email', 'spammer@mailinator.com', 'throwaway@yopmail.com'):
-        r_bad = client.post('/api/email/send-otp', json={'email': bad_email, 'purpose': 'guest'})
+        r_bad = client.post('/api/email/send-otp', json={'email': bad_email, 'purpose': 'teacher_apply'})
         assert r_bad.status_code == 400
         assert r_bad.get_json()['status'] == 'error'
 
-    # 2. Disposable emails rejected on Comment, Feedback, Public Exam, and Teacher Apply
-    client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Spammer',
-        'author_email': 'spam@mailinator.com',
-        'author_birth_date': '2001-01-01',
-        'comment_text': 'Spam comment',
+    # 2. Disposable emails rejected on Guest /portal/signup and /teacher/apply
+    client.post('/portal/signup', data={
+        'name_en': 'Spammer',
+        'name_ku': 'سپام',
+        'email': 'spam@mailinator.com',
+        'birth_date': '2001-01-01',
+        'gender': 'male',
     }, follow_redirects=True)
-    assert PageComment.query.filter_by(author_name='Spammer').count() == 0
-
-    client.post('/feedback', data={
-        'next_url': '/',
-        'feedback_text': 'Spam feedback',
-        'guest_mode': 'details',
-        'author_name': 'SpammerFB',
-        'author_email': 'spam@temp-mail.org',
-        'author_birth_date': '2001-01-01',
-    }, follow_redirects=True)
-    assert AdminNotification.query.filter(AdminNotification.message.contains('Spam feedback')).count() == 0
-
-    client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest',
-        'taker_name': 'SpamExam',
-        'taker_email': 'spam@guerrillamail.com',
-        'taker_birth_date': '2001-01-01',
-        'taker_gender': 'male',
-        f'q_{sample_questions[0].id}': 'A',
-    }, follow_redirects=True)
-    assert ExamResult.query.count() == 0
+    assert Student.query.filter_by(email='spam@mailinator.com').count() == 0
 
     client.post('/teacher/apply', data={
         'name_en': 'Fake Teacher',
@@ -77,45 +61,51 @@ def test_real_email_validation_and_otp_enforcement(app, client, db, sample_subje
     }, follow_redirects=True)
     assert TeacherRequest.query.count() == 0
 
-    # 3. Real email requested -> missing/wrong OTP rejected, and 5 wrong attempts lock out OTP
-    real_email = 'leyla.student@example.com'
-    otp = verify_otp_for_email(app, client, real_email, purpose='guest')
+    # 3. Real email on /teacher/apply -> missing/wrong OTP rejected, and 5 wrong attempts lock out OTP
+    real_email = 'leyla.teacher@example.com'
+    otp = verify_otp_for_email(app, client, real_email, purpose='teacher_apply')
 
-    # Missing OTP on comment fails
-    client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Leyla',
-        'author_email': real_email,
-        'author_birth_date': '2003-05-05',
-        'comment_text': 'Missing OTP should fail',
+    client.post('/teacher/apply', data={
+        'name_en': 'Leyla Applicant',
+        'name_ku': 'لەیلا',
+        'email': real_email,
+        'password': 'password123',
+        'confirm_password': 'password123',
+        'gender': 'female',
+        'birth_date': '1992-05-05',
+        'reason': 'Testing missing OTP rejection for teacher apply flow.',
     }, follow_redirects=True)
-    assert PageComment.query.count() == 0
+    assert TeacherRequest.query.filter_by(email=real_email).count() == 0
 
-    # 5 incorrect attempts lock out the OTP record
     wrong_otp = '000000' if otp != '000000' else '999999'
     for _i in range(5):
-        client.post('/feedback', data={
-            'next_url': '/',
-            'feedback_text': 'Wrong OTP attempt',
-            'guest_mode': 'details',
-            'author_name': 'Leyla',
-            'author_email': real_email,
+        client.post('/teacher/apply', data={
+            'name_en': 'Leyla Applicant',
+            'name_ku': 'لەیلا',
+            'email': real_email,
             'email_otp': wrong_otp,
-            'author_birth_date': '2003-05-05',
+            'password': 'password123',
+            'confirm_password': 'password123',
+            'gender': 'female',
+            'birth_date': '1992-05-05',
+            'reason': 'Testing 5-attempt lockout protection on OTP verification.',
         })
-    ev_locked = EmailVerification.query.filter_by(email=real_email, purpose='guest').order_by(EmailVerification.id.desc()).first()
+    ev_locked = EmailVerification.query.filter_by(email=real_email, purpose='teacher_apply').order_by(EmailVerification.id.desc()).first()
     assert ev_locked is not None and ev_locked.attempts >= 5 and ev_locked.is_used is True
 
     # Even the previously valid OTP now fails because record was locked out
-    r_after_lock = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Leyla',
-        'author_email': real_email,
+    r_after_lock = client.post('/teacher/apply', data={
+        'name_en': 'Leyla Applicant',
+        'name_ku': 'لەیلا',
+        'email': real_email,
         'email_otp': otp,
-        'author_birth_date': '2003-05-05',
-        'comment_text': 'Should fail after lockout',
+        'password': 'password123',
+        'confirm_password': 'password123',
+        'gender': 'female',
+        'birth_date': '1992-05-05',
+        'reason': 'Testing that locked OTP no longer succeeds.',
     }, follow_redirects=True)
-    assert PageComment.query.count() == 0
+    assert TeacherRequest.query.filter_by(email=real_email).count() == 0
     assert b'No active verification code' in r_after_lock.data
 
 
@@ -123,9 +113,8 @@ def test_duplicate_guest_email_rejected_and_unified_code_cross_use(
     app, client, db, teacher_user, sample_subject, sample_page, sample_questions
 ):
     """
-    First verified Guest gets one unified 8-char code emailed; retrying that email without code is rejected across
-    Comments/Feedback/Exams; /api/guest/resend-code resends it; unified code works across all public features
-    and stays blocked from PrivateExams and student_only exams.
+    Guest sign up creates unified Student(is_student=False) and emails 8-char code (no OTP); duplicate signup rejected;
+    /api/guest/resend-code resends it; signed-in Guest works across Comments/Feedback/Public Exam/Quiz while blocked from PrivateExam/student_only.
     """
     quiz_q = Question(
         question_text='Lesson Quiz Q1', option_a='10', option_b='20', option_c='30', option_d='40',
@@ -145,122 +134,91 @@ def test_duplicate_guest_email_rejected_and_unified_code_cross_use(
     db.session.commit()
 
     guest_email = 'arina.guest@example.com'
-    otp = verify_otp_for_email(app, client, guest_email, purpose='guest')
 
-    # 1. First verified comment auto-creates unified GuestAccount and emails 'guest_unified_code'
-    r_c1 = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Arina',
-        'author_email': guest_email,
-        'email_otp': otp,
-        'author_birth_date': '2002-07-12',
-        'personality_info': 'Likes statistics',
-        'comment_text': 'Hello from Arina!',
+    # 1. Guest signs up directly (bilingual, no 6-digit OTP) -> unified Guest + 'guest_unified_code' email
+    r_signup = client.post('/portal/signup', data={
+        'name_en': 'Arina',
+        'name_ku': 'ئارینا',
+        'email': guest_email,
+        'birth_date': '2002-07-12',
+        'gender': 'female',
+        'bio_en': 'Likes statistics',
+        'bio_ku': 'ئارەزوومەندی ئامار',
     }, follow_redirects=True)
-    assert r_c1.status_code == 200
-    ga = GuestAccount.query.filter_by(email=guest_email).first()
-    assert ga is not None and len(ga.guest_code) == 8 and ga.email_verified is True
+    assert r_signup.status_code == 200
+
+    ga = Student.query.filter_by(email=guest_email, is_student=False).first()
+    assert ga is not None and len(ga.student_code) == 8
 
     outbox = app.extensions.get('outbox', [])
     welcome_mails = [m for m in outbox if m['template_key'] == 'guest_unified_code' and m['to'] == guest_email]
     assert len(welcome_mails) == 1
-    assert ga.guest_code in welcome_mails[0]['text_body']
+    assert ga.student_code in welcome_mails[0]['text_body']
     assert EmailLog.query.filter_by(template_key='guest_unified_code', recipient_email=guest_email).count() == 1
 
-    # Fresh anonymous client (without session cache) tests duplicate email enforcement
+    # 2. Duplicate Guest email signup is rejected cleanly
     anon_client = app.test_client()
-    r_dup_otp = anon_client.post('/api/email/send-otp', json={'email': guest_email, 'purpose': 'guest'})
-    assert r_dup_otp.status_code == 409
-    assert r_dup_otp.get_json()['status'] == 'already_used'
-
-    r_dup_comment = anon_client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Arina Clone',
-        'author_email': guest_email,
-        'email_otp': '123456',
-        'author_birth_date': '2002-07-12',
-        'comment_text': 'Duplicate email comment',
+    r_dup_signup = anon_client.post('/portal/signup', data={
+        'name_en': 'Arina Clone',
+        'name_ku': 'کۆپی',
+        'email': guest_email,
+        'birth_date': '2002-07-12',
     }, follow_redirects=True)
-    assert b'used before' in r_dup_comment.data
-    assert PageComment.query.filter_by(comment_text='Duplicate email comment').count() == 0
+    assert b'already exists' in r_dup_signup.data
+    assert Student.query.filter_by(email=guest_email).count() == 1
 
-    r_dup_fb = anon_client.post('/feedback', data={
-        'next_url': '/',
-        'feedback_text': 'Duplicate email feedback',
-        'guest_mode': 'details',
-        'author_name': 'Arina Clone',
-        'author_email': guest_email,
-        'email_otp': '123456',
-        'author_birth_date': '2002-07-12',
-    }, follow_redirects=True)
-    assert b'used before' in r_dup_fb.data
-    assert AdminNotification.query.filter(AdminNotification.message.contains('Duplicate email feedback')).count() == 0
-
-    r_dup_exam = anon_client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest',
-        'taker_name': 'Arina Clone',
-        'taker_email': guest_email,
-        'email_otp': '123456',
-        'taker_birth_date': '2002-07-12',
-        'taker_gender': 'female',
-        f'q_{sample_questions[0].id}': 'A',
-    }, follow_redirects=True)
-    assert b'used before' in r_dup_exam.data
-    assert ExamResult.query.count() == 0
-
-    # 2. /api/guest/resend-code emails 'guest_code_resend' with the exact saved code
+    # 3. /api/guest/resend-code emails 'guest_code_resend' with the exact saved 8-char code
     r_resend = anon_client.post('/api/guest/resend-code', json={'email': guest_email})
     assert r_resend.status_code == 200
     assert r_resend.get_json()['status'] == 'sent'
     resend_mails = [m for m in app.extensions['outbox'] if m['template_key'] == 'guest_code_resend' and m['to'] == guest_email]
     assert len(resend_mails) == 1
-    assert ga.guest_code in resend_mails[0]['text_body']
+    assert ga.student_code in resend_mails[0]['text_body']
 
-    # 3. Single unified 8-char code works seamlessly across Comment -> Feedback -> Public Exam -> Lecture Quiz
+    # 4. Single Email + 8-char code sign-in works seamlessly across Comment -> Feedback -> Public Exam -> Lecture Quiz
+    login_portal_account(anon_client, guest_email, ga.student_code)
+    r_c1 = anon_client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
+        'comment_text': 'Hello from Arina!',
+    }, follow_redirects=True)
+    assert r_c1.status_code == 200
+    assert b'Hello from Arina!' in r_c1.data
+
     r_fb_ok = anon_client.post('/feedback', data={
-        'next_url': '/',
         'source_page': '/about',
         'feedback_text': 'Unified code feedback works!',
-        'guest_mode': 'code',
-        'comment_guest_code': ga.guest_code,
     }, follow_redirects=True)
     assert r_fb_ok.status_code == 200
     assert AdminNotification.query.filter(AdminNotification.message.contains('Unified code feedback works!')).count() == 1
 
     r_exam_ok = anon_client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest_code',
-        'exam_guest_code': ga.guest_code,
         f'q_{sample_questions[0].id}': 'A',
         f'q_{sample_questions[1].id}': 'A',
         f'q_{sample_questions[2].id}': 'A',
         f'q_{quiz_q.id}': 'A',
     }, follow_redirects=True)
     assert b'Examination Submitted. Score: 4/4 (100%)' in r_exam_ok.data
-    er_pub = ExamResult.query.filter_by(subject_id=sample_subject.id, page_id=None, guest_account_id=ga.id).first()
+    er_pub = ExamResult.query.filter_by(subject_id=sample_subject.id, page_id=None, student_record_id=ga.id).first()
     assert er_pub is not None and er_pub.taker_email == guest_email
 
     r_quiz_ok = anon_client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         'page_id': str(sample_page.id),
-        'taker_mode': 'guest_code',
-        'exam_guest_code': ga.guest_code,
         f'q_{quiz_q.id}': 'A',
     }, follow_redirects=True)
     assert b'Examination Submitted. Score: 1/1 (100%)' in r_quiz_ok.data
-    assert ExamResult.query.filter_by(page_id=sample_page.id, guest_account_id=ga.id).count() == 1
+    assert ExamResult.query.filter_by(page_id=sample_page.id, student_record_id=ga.id).count() == 1
 
-    # 4. Unified Guest code MUST remain blocked from PrivateExam and exam_student_only exams
-    assert Student.query.count() == 0
-    r_priv_deny = anon_client.post(f'/exam/link/{pe.access_token}/unlock', data={'student_code': ga.guest_code}, follow_redirects=True)
-    assert b'Invalid or unauthorized Student Code' in r_priv_deny.data
+    # 5. Unified Guest account MUST remain blocked from PrivateExam and exam_student_only exams
+    assert Student.query.filter_by(is_student=True).count() == 0
+    r_priv_deny = anon_client.post(f'/exam/link/{pe.access_token}/unlock', data={'student_code': ga.student_code}, follow_redirects=True)
+    assert r_priv_deny.status_code == 403
+    assert b'Access denied' in r_priv_deny.data
 
     sample_subject.exam_student_only = True
     db.session.commit()
     r_stud_only_deny = anon_client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest_code',
-        'exam_guest_code': ga.guest_code,
         f'q_{sample_questions[0].id}': 'A',
     }, follow_redirects=True)
-    assert b'Invalid or missing Student Code' in r_stud_only_deny.data
+    assert b'restricted to Students' in r_stud_only_deny.data
 
 
 from app.models import Question  # noqa: E402
@@ -539,8 +497,8 @@ def test_26csv_backup_and_restore_preserves_guest_accounts_and_email_center(app,
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
-        assert len(names) == 32
-        for expected in ('23_guest_accounts.csv', '24_email_settings.csv', '25_email_templates.csv', '26_email_logs.csv', '27_email_senders.csv', '28_error_reports.csv', '29_security_logs.csv', '30_user_feedback.csv', '31_portal_notifications.csv', '32_automation_rules.csv'):
+        assert len(names) == 34
+        for expected in ('23_guest_accounts.csv', '24_email_settings.csv', '25_email_templates.csv', '26_email_logs.csv', '27_email_senders.csv', '28_error_reports.csv', '29_security_logs.csv', '30_user_feedback.csv', '31_portal_notifications.csv', '32_automation_rules.csv', '33_private_exam_students.csv', '34_footer_contacts.csv'):
             assert expected in names
 
     # Wipe clean, re-setup temp admin, and restore from 26-CSV zip

@@ -77,7 +77,9 @@
                     </div>
                     {% endif %}
                     <strong class="text-body-emphasis">{{ c.author_name }}</strong>
-                    {% if c.guest_account %}
+                    {% if c.student_record %}
+                    <span class="badge {{ 'bg-primary-subtle text-primary-emphasis' if c.student_record.is_student else 'bg-info-subtle text-info-emphasis' }} border font-monospace ms-1">{{ c.student_record.student_code }}</span>
+                    {% elif c.guest_account %}
                     <span class="badge bg-info-subtle text-info-emphasis border font-monospace ms-1">{{ c.guest_account.guest_code }}</span>
                     {% endif %}
                     {% if c.author_email %}

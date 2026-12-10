@@ -10,7 +10,7 @@ import json
 import zipfile
 from datetime import datetime, timedelta
 
-from tests.conftest import verify_otp_for_email
+from tests.conftest import verify_otp_for_email, signup_and_login_guest
 from app.automation_engine import emit_event, ensure_starter_automation_rules, evaluate_conditions
 from app.models import (
     AdminNotification, AutomationRule, EmailLog, EmailSenderAccount,
@@ -203,17 +203,11 @@ def test_live_triggers_congrats_teacher_alert_critical_override_and_cooldown(app
     ))
     db.session.commit()
 
-    app.extensions['outbox'] = []
-    otp = verify_otp_for_email(app, client, 'urgent.guest@example.com')
+    signup_and_login_guest(client, 'urgent.guest@example.com', name_en='Urgent Guest', birth_date='1999-01-01')
     app.extensions['outbox'] = []
     client.post('/feedback', data={
-        'next_url': '/',
         'source_page': '/about',
         'feedback_text': 'URGENT server equation typo!',
-        'author_name': 'Urgent Guest',
-        'author_email': 'urgent.guest@example.com',
-        'email_otp': otp,
-        'author_birth_date': '1999-01-01',
     }, follow_redirects=True)
 
     # Critical alert delivered to muted Admin despite Quota Guard, while Non-Critical Feedback Ping did not send!
@@ -287,7 +281,9 @@ def test_dry_run_simulator_kurdish_ui_and_32csv_backup_restore(app, client, db, 
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
         assert '32_automation_rules.csv' in names
-        assert len(names) == 32
+        assert '33_private_exam_students.csv' in names
+        assert '34_footer_contacts.csv' in names
+        assert len(names) == 34
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     assert AutomationRule.query.count() == 0

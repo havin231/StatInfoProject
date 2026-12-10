@@ -84,6 +84,7 @@ class TeacherEditForm(FlaskForm):
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
     is_admin = BooleanField(_l('Grant Admin Access'))
     show_name_on_subject = BooleanField(_l('Show my name on subject pages'))
+    accept_student_messages = BooleanField(_l('Accept messages from students and guests'), default=True)
     email_notifications_enabled = BooleanField(_l('Receive Email Notifications'), default=True)
     email_digest_mode = SelectField(
         _l('Email Delivery Mode'),
@@ -108,6 +109,7 @@ class TeacherProfileForm(FlaskForm):
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
+    accept_student_messages = BooleanField(_l('Accept messages from students and guests'), default=True)
     email_notifications_enabled = BooleanField(_l('Receive Notification Emails'), default=True)
     email_digest_mode = SelectField(
         _l('Email Delivery Mode'),
@@ -370,16 +372,18 @@ class TeacherToAdminMessageForm(FlaskForm):
 
 class StudentManageForm(FlaskForm):
     """
-    Form for Teachers & Admins to create or edit a code-based Student record.
+    Form for Teachers & Admins to create or edit a code-based Student/Guest record.
     """
-    name_en = StringField(_l('Student Name (English)'), validators=[DataRequired(), Length(min=1, max=100)])
-    name_ku = StringField(_l('Student Name (Kurdish)'), validators=[DataRequired(), Length(min=1, max=100)])
+    name_en = StringField(_l('Full Name (English)'), validators=[DataRequired(), Length(min=1, max=100)])
+    name_ku = StringField(_l('Full Name (Kurdish)'), validators=[DataRequired(), Length(min=1, max=100)])
     email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
     birth_date = DateField(_l('Birth Date'), format='%Y-%m-%d', validators=[DataRequired(), validate_birth_date])
     gender = SelectField(_l('Gender'), choices=GENDER_CHOICES_REQUIRED, validators=[DataRequired()])
-    department_en = StringField(_l('Department (English)'), validators=[DataRequired(), Length(min=1, max=100)])
-    department_ku = StringField(_l('Department (Kurdish)'), validators=[DataRequired(), Length(min=1, max=100)])
-    submit = SubmitField(_l('Save Student'))
+    department_en = StringField(_l('Department (English)'), validators=[Optional(), Length(max=100)])
+    department_ku = StringField(_l('Department (Kurdish)'), validators=[Optional(), Length(max=100)])
+    bio_en = TextAreaField(_l('Bio (English, Optional)'), validators=[Optional(), Length(max=1000)])
+    bio_ku = TextAreaField(_l('Bio (Kurdish, Optional)'), validators=[Optional(), Length(max=1000)])
+    submit = SubmitField(_l('Save Account'))
 
 
 class PrivateExamCreateForm(FlaskForm):

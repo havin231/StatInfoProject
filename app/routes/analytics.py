@@ -1,6 +1,7 @@
 import csv
 import hmac
 import io
+import json
 import os
 import zipfile
 from datetime import datetime
@@ -10,7 +11,7 @@ from flask import (
 )
 from flask_babel import gettext as _, get_locale
 from flask_login import login_required, current_user
-from sqlalchemy import desc
+from sqlalchemy import desc, or_
 
 from app import db, csrf
 from app.models import (
@@ -18,8 +19,8 @@ from app.models import (
     SiteInfo, Resource, SystemCommand, Tool,
     SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     Student, StudentTeacher, TeacherRequest,
-    PrivateExam, PrivateQuestion, PrivateExamQuestion,
-    GuestAccount, CommentGuest, ExamGuest, FaqItem,
+    PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
+    GuestAccount, CommentGuest, ExamGuest, FaqItem, FooterContactItem,
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
     PortalAccessToken, PortalNotification, UserFeedback, AutomationRule
@@ -30,6 +31,10 @@ from app.forms import (
 from app.email_service import (
     get_email_settings, get_email_pool_status, send_templated_email,
     validate_real_email, log_security_event, send_daily_digests
+)
+from app.routes.helpers import (
+    CONTACT_TYPE_DEFAULTS, normalize_contact_url,
+    get_footer_config, ensure_default_footer_contacts
 )
 
 analytics = Blueprint('analytics', __name__)
@@ -192,7 +197,8 @@ def teacher_stats():
         results = []
 
     my_students = Student.query.join(StudentTeacher).filter(
-        StudentTeacher.teacher_id == target_teacher.id
+        StudentTeacher.teacher_id == target_teacher.id,
+        Student.is_student == True,
     ).order_by(Student.name_en.asc()).all()
 
     payload = _compute_stats_payload(results, active_subjects, lang)
@@ -244,9 +250,12 @@ def _filtered_admin_results_and_context():
         query = query.filter(ExamResult.private_exam_id.isnot(None))
 
     if taker_type == 'student':
-        query = query.filter(ExamResult.student_record_id.isnot(None))
+        query = query.filter(ExamResult.student_record.has(Student.is_student == True))
     elif taker_type == 'guest':
-        query = query.filter(ExamResult.student_record_id.is_(None))
+        query = query.filter(or_(
+            ExamResult.student_record_id.is_(None),
+            ExamResult.student_record.has(Student.is_student == False),
+        ))
 
     raw_results = query.order_by(ExamResult.date_submitted.desc()).all()
 
@@ -264,7 +273,7 @@ def _filtered_admin_results_and_context():
                 continue
         filtered_results.append(r)
 
-    all_students = Student.query.order_by(Student.name_en.asc()).all()
+    all_students = Student.query.filter_by(is_student=True).order_by(Student.name_en.asc()).all()
     if dept_filter:
         all_students = [
             s for s in all_students
@@ -344,7 +353,7 @@ def export_admin_stats():
             r.subject.name if r.subject else '',
             ex_label,
             r.page.title if r.page else (r.private_exam.title if r.private_exam else ''),
-            'Student' if stu else ('Guest Code' if (ga or eg) else 'Guest'),
+            'Student' if (stu and stu.is_student) else ('Guest' if stu else ('Guest Code' if (ga or eg) else 'Guest')),
             stu.student_code if stu else (ga.guest_code if ga else (eg.guest_code if eg else '')),
             r.taker_email or (ga.email if ga else ''),
             stu.name_en if stu else (r.taker_name or 'Anonymous'),
@@ -372,7 +381,7 @@ def export_admin_stats():
 
 def build_full_backup_zip_bytes():
     """
-    Generate the complete zero-loss 29-CSV ZIP backup strictly in memory.
+    Generate the complete zero-loss 34-CSV ZIP backup strictly in memory.
     Returns (zip_bytes, default_filename).
     """
     binary_stream = io.BytesIO()
@@ -387,12 +396,13 @@ def build_full_backup_zip_bytes():
         master_zip.writestr(filename, s_obj.getvalue())
 
     with zipfile.ZipFile(binary_stream, 'w', zipfile.ZIP_DEFLATED) as master_zip:
-        # 1. Users (includes v0.9.1 privacy flags, v0.9.3 email_verified, v0.9.4 notif/digest prefs)
+        # 1. Users (includes v0.9.1 privacy, v0.9.3 email_verified, v0.9.4 notif/digest, v0.9.7 accept_student_messages)
         write_csv(
             '1_users.csv',
             ['ID', 'Name', 'Name_KU', 'Email', 'Email_Verified', 'Password_Hash', 'Gender', 'Birth_Date', 'Bio',
              'Is_Admin', 'Show_Name_On_Subject', 'Preferred_Lang',
              'Email_Notifications_Enabled', 'Admin_Email_Notif_Types', 'Email_Digest_Mode',
+             'Accept_Student_Messages',
              'Profile_Public', 'Profile_Show_Name', 'Profile_Show_Bio',
              'Profile_Show_Age', 'Profile_Show_Gender'],
             [[u.id, u.username, u.username_kurdish or '', u.email, bool(u.email_verified), u.password_hash,
@@ -401,6 +411,7 @@ def build_full_backup_zip_bytes():
               bool(u.email_notifications_enabled),
               '' if u.admin_email_notif_types is None else u.admin_email_notif_types,
               u.email_digest_mode or 'instant',
+              bool(getattr(u, 'accept_student_messages', True)),
               bool(u.profile_public), bool(u.profile_show_name), bool(u.profile_show_bio),
               bool(u.profile_show_age), bool(u.profile_show_gender)]
              for u in User.query.order_by(User.id.asc()).all()]
@@ -480,16 +491,18 @@ def build_full_backup_zip_bytes():
              for r in ExamResult.query.order_by(ExamResult.id.asc()).all()]
         )
 
-        # 8. Students
+        # 8. Students & Unified Guests (v0.9.7 Is_Student, Bio_EN, Bio_KU)
         write_csv(
             '8_students.csv',
             ['ID', 'Name_EN', 'Name_KU', 'Email', 'Email_Verified', 'Email_Notifications_Enabled',
              'Preferred_Lang', 'Portal_Code', 'Birth_Date', 'Gender', 'Department_EN',
-             'Department_KU', 'Student_Code', 'Linked_Guest_Account_ID', 'Created_By_ID', 'Created_At'],
+             'Department_KU', 'Is_Student', 'Bio_EN', 'Bio_KU',
+             'Student_Code', 'Linked_Guest_Account_ID', 'Created_By_ID', 'Created_At'],
             [[s.id, s.name_en, s.name_ku, s.email or '', bool(s.email_verified),
               bool(s.email_notifications_enabled), s.preferred_lang or 'en', s.portal_code or '',
-              s.birth_date.isoformat(), s.gender,
-              s.department_en, s.department_ku, s.student_code,
+              s.birth_date.isoformat() if s.birth_date else '', s.gender or '',
+              s.department_en or '', s.department_ku or '', bool(getattr(s, 'is_student', True)),
+              s.bio_en or '', s.bio_ku or '', s.student_code,
               s.linked_guest_account_id if s.linked_guest_account_id else '',
               s.created_by_id if s.created_by_id else '',
               s.created_at.isoformat(sep=' ') if s.created_at else '']
@@ -523,16 +536,18 @@ def build_full_backup_zip_bytes():
              for t in Tool.query.order_by(Tool.id.asc()).all()]
         )
 
-        # 12. PageComments (Parents first, then replies)
+        # 12. PageComments (Parents first, then replies; includes v0.9.7 Student_Record_ID)
         parents = PageComment.query.filter(PageComment.parent_id.is_(None)).order_by(PageComment.id.asc()).all()
         replies = PageComment.query.filter(PageComment.parent_id.isnot(None)).order_by(PageComment.id.asc()).all()
         write_csv(
             '12_comments.csv',
-            ['ID', 'Page_ID', 'Parent_ID', 'Author_User_ID', 'Guest_Account_ID', 'Comment_Guest_ID',
+            ['ID', 'Page_ID', 'Parent_ID', 'Author_User_ID', 'Student_Record_ID',
+             'Guest_Account_ID', 'Comment_Guest_ID',
              'Is_Teacher_Reply', 'Is_Read_By_Admin', 'Author_Name', 'Author_Email',
              'Author_Birth_Date', 'Author_Age', 'Personality_Info', 'Comment_Text', 'Created_At'],
             [[c.id, c.page_id, c.parent_id if c.parent_id else '',
               c.author_user_id if c.author_user_id else '',
+              c.student_record_id if c.student_record_id else '',
               c.guest_account_id if c.guest_account_id else '',
               c.comment_guest_id if c.comment_guest_id else '',
               bool(c.is_teacher_reply), bool(c.is_read_by_admin),
@@ -602,9 +617,11 @@ def build_full_backup_zip_bytes():
         # 17. PrivateExam
         write_csv(
             '17_private_exams.csv',
-            ['ID', 'Subject_ID', 'Title', 'Title_KU', 'Access_Token', 'Is_Active', 'Created_By_ID', 'Created_At'],
+            ['ID', 'Subject_ID', 'Title', 'Title_KU', 'Access_Token', 'Is_Active',
+             'Restrict_To_Assigned_Students', 'Created_By_ID', 'Created_At'],
             [[pe.id, pe.subject_id, pe.title, pe.title_kurdish or '', pe.access_token,
-              bool(pe.is_active), pe.created_by_id if pe.created_by_id else '',
+              bool(pe.is_active), bool(getattr(pe, 'restrict_to_assigned_students', False)),
+              pe.created_by_id if pe.created_by_id else '',
               pe.created_at.isoformat(sep=' ') if pe.created_at else '']
              for pe in PrivateExam.query.order_by(PrivateExam.id.asc()).all()]
         )
@@ -810,6 +827,27 @@ def build_full_backup_zip_bytes():
              for ar in AutomationRule.query.order_by(AutomationRule.id.asc()).all()]
         )
 
+        # 33. PrivateExamStudent (Per-Student Hidden Exam Authorization v0.9.7)
+        write_csv(
+            '33_private_exam_students.csv',
+            ['ID', 'Private_Exam_ID', 'Student_ID', 'Assigned_At'],
+            [[pes.id, pes.private_exam_id, pes.student_id,
+              pes.assigned_at.isoformat(sep=' ') if pes.assigned_at else '']
+             for pes in PrivateExamStudent.query.order_by(PrivateExamStudent.id.asc()).all()]
+        )
+
+        # 34. FooterContactItem (Admin-Customizable Footer Links v0.9.7)
+        write_csv(
+            '34_footer_contacts.csv',
+            ['ID', 'Item_Type', 'Label_EN', 'Label_KU', 'Value', 'URL', 'Icon_Class',
+             'Display_Mode', 'Color_Style', 'Custom_Color', 'Is_Visible', 'Sort_Order', 'Created_At'],
+            [[fc.id, fc.item_type, fc.label_en, fc.label_ku, fc.value, fc.url or '',
+              fc.icon_class, fc.display_mode, fc.color_style, fc.custom_color or '',
+              bool(fc.is_visible), fc.sort_order or 0,
+              fc.created_at.isoformat(sep=' ') if fc.created_at else '']
+             for fc in FooterContactItem.query.order_by(FooterContactItem.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.now().strftime("%Y_%m_%d_%H%M")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -975,6 +1013,7 @@ def _wipe_all_non_user_tables():
     db.session.query(CommentGuest).delete()
     db.session.query(ExamResult).delete()
     db.session.query(ExamGuest).delete()
+    db.session.query(PrivateExamStudent).delete()
     db.session.query(PrivateExamQuestion).delete()
     db.session.query(PrivateQuestion).delete()
     db.session.query(PrivateExam).delete()
@@ -987,6 +1026,7 @@ def _wipe_all_non_user_tables():
     db.session.query(SubjectTeacher).delete()
     db.session.query(Subject).delete()
     db.session.query(TeacherRequest).delete()
+    db.session.query(FooterContactItem).delete()
     db.session.query(FaqItem).delete()
     db.session.query(SiteInfo).delete()
     db.session.query(SystemCommand).delete()
@@ -1064,6 +1104,7 @@ def restore_system():
                     target.show_name_on_subject = (row.get('Show_Name_On_Subject') == 'True')
                     target.preferred_lang = row.get('Preferred_Lang') or 'en'
                     target.email_notifications_enabled = (row.get('Email_Notifications_Enabled', 'True') == 'True')
+                    target.accept_student_messages = (row.get('Accept_Student_Messages', 'True') == 'True')
                     raw_types = row.get('Admin_Email_Notif_Types')
                     if 'Admin_Email_Notif_Types' in row:
                         target.admin_email_notif_types = raw_types if raw_types != '' else None
@@ -1155,7 +1196,7 @@ def restore_system():
                     ))
                 db.session.commit()
 
-                # E. Students
+                # E. Students & Unified Guests
                 for row in stream_csv('8_students.csv'):
                     db.session.add(Student(
                         id=int(row['ID']),
@@ -1166,10 +1207,13 @@ def restore_system():
                         email_notifications_enabled=(row.get('Email_Notifications_Enabled', 'True') == 'True'),
                         preferred_lang=row.get('Preferred_Lang') or 'en',
                         portal_code=row.get('Portal_Code') or None,
-                        birth_date=_parse_date(row['Birth_Date']),
-                        gender=row['Gender'],
-                        department_en=row['Department_EN'],
-                        department_ku=row['Department_KU'],
+                        birth_date=_parse_date(row.get('Birth_Date', '')),
+                        gender=row.get('Gender') or None,
+                        department_en=row.get('Department_EN') or '',
+                        department_ku=row.get('Department_KU') or '',
+                        is_student=(row.get('Is_Student', 'True') == 'True'),
+                        bio_en=clean_newlines(row.get('Bio_EN', '')) or None,
+                        bio_ku=clean_newlines(row.get('Bio_KU', '')) or None,
                         student_code=row['Student_Code'],
                         linked_guest_account_id=int(row['Linked_Guest_Account_ID']) if row.get('Linked_Guest_Account_ID') else None,
                         created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
@@ -1256,6 +1300,7 @@ def restore_system():
                         title_kurdish=row.get('Title_KU') or None,
                         access_token=row['Access_Token'],
                         is_active=(row.get('Is_Active', 'True') == 'True'),
+                        restrict_to_assigned_students=(row.get('Restrict_To_Assigned_Students', 'False') == 'True'),
                         created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
@@ -1350,6 +1395,7 @@ def restore_system():
                         page_id=int(row['Page_ID']),
                         parent_id=None,
                         author_user_id=int(row['Author_User_ID']) if row.get('Author_User_ID') else None,
+                        student_record_id=int(row['Student_Record_ID']) if row.get('Student_Record_ID') else None,
                         guest_account_id=int(row['Guest_Account_ID']) if row.get('Guest_Account_ID') else None,
                         comment_guest_id=int(row['Comment_Guest_ID']) if row.get('Comment_Guest_ID') else None,
                         is_teacher_reply=(row.get('Is_Teacher_Reply') == 'True'),
@@ -1370,6 +1416,7 @@ def restore_system():
                         page_id=int(row['Page_ID']),
                         parent_id=int(row['Parent_ID']),
                         author_user_id=int(row['Author_User_ID']) if row.get('Author_User_ID') else None,
+                        student_record_id=int(row['Student_Record_ID']) if row.get('Student_Record_ID') else None,
                         guest_account_id=int(row['Guest_Account_ID']) if row.get('Guest_Account_ID') else None,
                         comment_guest_id=int(row['Comment_Guest_ID']) if row.get('Comment_Guest_ID') else None,
                         is_teacher_reply=(row.get('Is_Teacher_Reply') == 'True'),
@@ -1638,8 +1685,35 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('33_private_exam_students.csv'):
+                    db.session.add(PrivateExamStudent(
+                        id=int(row['ID']),
+                        private_exam_id=int(row['Private_Exam_ID']),
+                        student_id=int(row['Student_ID']),
+                        assigned_at=_parse_dt(row.get('Assigned_At', ''), default_now=True),
+                    ))
+
+                for row in stream_csv('34_footer_contacts.csv'):
+                    db.session.add(FooterContactItem(
+                        id=int(row['ID']),
+                        item_type=row.get('Item_Type') or 'custom',
+                        label_en=row.get('Label_EN') or 'Link',
+                        label_ku=row.get('Label_KU') or 'بەستەر',
+                        value=row.get('Value') or '',
+                        url=row.get('URL') or None,
+                        icon_class=row.get('Icon_Class') or 'fas fa-link',
+                        display_mode=row.get('Display_Mode') or 'icon_and_label',
+                        color_style=row.get('Color_Style') or 'primary',
+                        custom_color=row.get('Custom_Color') or None,
+                        is_visible=(row.get('Is_Visible', 'True') == 'True'),
+                        sort_order=int(row['Sort_Order']) if row.get('Sort_Order') else 0,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.commit()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 32-CSV backup archive.')
+                from app import migrate_legacy_guests_to_unified_records
+                migrate_legacy_guests_to_unified_records()
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 34-CSV backup archive.')
                 flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
                 return redirect(url_for('teacher.teacher_dashboard'))
 
@@ -1783,16 +1857,18 @@ SITE_INFO_SECTIONS = {
 @analytics.route('/admin/edit/about', methods=['GET', 'POST'])
 @login_required
 def edit_about():
-    """Unified CMS & Help Manager for About Us, role-based How-to-Use guides, and FAQs."""
+    """Unified CMS & Help Manager for About Us, role-based How-to-Use guides, FAQs, and Footer Contacts."""
     if not current_user.is_admin:
         abort(403)
 
     section = (request.form.get('section') or request.args.get('section') or 'about').strip()
-    if section not in SITE_INFO_SECTIONS and section != 'faq':
+    if section not in SITE_INFO_SECTIONS and section not in ('faq', 'footer'):
         section = 'about'
 
     faqs = FaqItem.query.order_by(FaqItem.sort_order.asc(), FaqItem.id.asc()).all()
     faq_form = FaqForm()
+    footer_items = ensure_default_footer_contacts()
+    footer_cfg = get_footer_config()
 
     if section in SITE_INFO_SECTIONS:
         default_en, default_ku = SITE_INFO_SECTIONS[section]
@@ -1834,8 +1910,168 @@ def edit_about():
         section=section,
         form=edit_form,
         faq_form=faq_form,
-        faqs=faqs
+        faqs=faqs,
+        footer_items=footer_items,
+        footer_cfg=footer_cfg,
+        contact_type_defaults=CONTACT_TYPE_DEFAULTS,
     )
+
+
+@analytics.route('/admin/footer/config', methods=['POST'])
+@login_required
+def update_footer_config():
+    """Update global footer layout, appearance style, and feedback button visibility."""
+    if not current_user.is_admin:
+        abort(403)
+
+    layout = (request.form.get('layout') or 'pills').strip().lower()
+    if layout not in ('pills', 'inline', 'cards'):
+        layout = 'pills'
+    btn_style = (request.form.get('button_style') or 'outline').strip().lower()
+    if btn_style not in ('filled', 'outline', 'ghost'):
+        btn_style = 'outline'
+
+    cfg = {
+        'heading_en': (request.form.get('heading_en') or 'Connect With Us').strip()[:120] or 'Connect With Us',
+        'heading_ku': (request.form.get('heading_ku') or 'پەیوەندیمان پێوە بکە').strip()[:120] or 'پەیوەندیمان پێوە بکە',
+        'layout': layout,
+        'button_style': btn_style,
+        'show_feedback_btn': (request.form.get('show_feedback_btn') == 'on'),
+        'feedback_label_en': (request.form.get('feedback_label_en') or 'Send Feedback').strip()[:80] or 'Send Feedback',
+        'feedback_label_ku': (request.form.get('feedback_label_ku') or 'ناردنی سەرنج').strip()[:80] or 'ناردنی سەرنج',
+    }
+    rec = SiteInfo.query.filter_by(key='footer_config').first()
+    if not rec:
+        rec = SiteInfo(key='footer_config', title='Footer Config', title_kurdish='ڕێکخستنی پێپەڕە')
+        db.session.add(rec)
+    rec.content = json.dumps(cfg, ensure_ascii=False)
+    rec.content_kurdish = rec.content
+    db.session.commit()
+    flash(_('Footer layout and appearance settings saved.'), 'success')
+    return redirect(url_for('analytics.edit_about', section='footer'))
+
+
+def _apply_footer_item_fields(item, form_data):
+    """Populate a FooterContactItem cleanly from form submission."""
+    item_type = (form_data.get('item_type') or 'custom').strip().lower()
+    if item_type not in CONTACT_TYPE_DEFAULTS:
+        item_type = 'custom'
+    meta = CONTACT_TYPE_DEFAULTS[item_type]
+
+    value = (form_data.get('value') or '').strip()[:250]
+    raw_url = (form_data.get('url') or '').strip()[:500]
+    display_mode = (form_data.get('display_mode') or 'icon_and_label').strip().lower()
+    if display_mode not in ('icon_and_label', 'icon_only', 'icon_and_value'):
+        display_mode = 'icon_and_label'
+
+    color_style = (form_data.get('color_style') or 'primary').strip().lower()
+    if color_style not in ('primary', 'secondary', 'info', 'success', 'warning', 'danger', 'dark', 'custom'):
+        color_style = 'primary'
+    custom_color = (form_data.get('custom_color') or '').strip()[:20] or None
+
+    item.item_type = item_type
+    item.label_en = (form_data.get('label_en') or meta['label_en']).strip()[:80] or meta['label_en']
+    item.label_ku = (form_data.get('label_ku') or meta['label_ku']).strip()[:80] or meta['label_ku']
+    item.value = value
+    item.url = normalize_contact_url(item_type, value, raw_url) or raw_url
+    item.icon_class = (form_data.get('icon_class') or meta['icon']).strip()[:80] or meta['icon']
+    item.display_mode = display_mode
+    item.color_style = color_style
+    item.custom_color = custom_color
+    item.is_visible = (form_data.get('is_visible') in ('on', '1', 'true'))
+
+
+@analytics.route('/admin/footer/item/add', methods=['POST'])
+@login_required
+def add_footer_item():
+    """Add a new customizable contact/social link to the global footer."""
+    if not current_user.is_admin:
+        abort(403)
+
+    if not (request.form.get('value') or request.form.get('url') or '').strip():
+        flash(_('Please provide a contact value or URL.'), 'danger')
+        return redirect(url_for('analytics.edit_about', section='footer'))
+
+    max_order = db.session.query(db.func.max(FooterContactItem.sort_order)).scalar()
+    next_order = (max_order + 1) if max_order is not None else 0
+    item = FooterContactItem(
+        item_type='custom',
+        label_en='Link',
+        label_ku='بەستەر',
+        value='',
+        sort_order=next_order,
+    )
+    _apply_footer_item_fields(item, request.form)
+    db.session.add(item)
+    db.session.commit()
+    flash(_('Footer contact item "%(label)s" added.', label=item.label_en), 'success')
+    return redirect(url_for('analytics.edit_about', section='footer'))
+
+
+@analytics.route('/admin/footer/item/<int:item_id>/edit', methods=['POST'])
+@login_required
+def edit_footer_item(item_id):
+    """Update a footer contact item's info, label, icon, display mode, or colors."""
+    if not current_user.is_admin:
+        abort(403)
+
+    item = FooterContactItem.query.get_or_404(item_id)
+    _apply_footer_item_fields(item, request.form)
+    db.session.commit()
+    flash(_('Footer contact "%(label)s" updated.', label=item.label_en), 'success')
+    return redirect(url_for('analytics.edit_about', section='footer'))
+
+
+@analytics.route('/admin/footer/item/<int:item_id>/move/<direction>', methods=['POST'])
+@login_required
+def move_footer_item(item_id, direction):
+    """Move a footer contact item earlier ('up') or later ('down') in display order."""
+    if not current_user.is_admin:
+        abort(403)
+    if direction not in ('up', 'down'):
+        abort(400)
+
+    items = FooterContactItem.query.order_by(
+        FooterContactItem.sort_order.asc(), FooterContactItem.id.asc()
+    ).all()
+    for idx, rec in enumerate(items):
+        rec.sort_order = idx
+
+    pos = next((i for i, rec in enumerate(items) if rec.id == item_id), None)
+    if pos is None:
+        abort(404)
+
+    swap_pos = pos - 1 if direction == 'up' else pos + 1
+    if 0 <= swap_pos < len(items):
+        items[pos].sort_order, items[swap_pos].sort_order = items[swap_pos].sort_order, items[pos].sort_order
+        db.session.commit()
+
+    return redirect(url_for('analytics.edit_about', section='footer'))
+
+
+@analytics.route('/admin/footer/item/<int:item_id>/toggle', methods=['POST'])
+@login_required
+def toggle_footer_item(item_id):
+    """Show or hide a footer contact item."""
+    if not current_user.is_admin:
+        abort(403)
+    item = FooterContactItem.query.get_or_404(item_id)
+    item.is_visible = not bool(item.is_visible)
+    db.session.commit()
+    return redirect(url_for('analytics.edit_about', section='footer'))
+
+
+@analytics.route('/admin/footer/item/<int:item_id>/delete', methods=['POST'])
+@login_required
+def delete_footer_item(item_id):
+    """Delete a footer contact item permanently."""
+    if not current_user.is_admin:
+        abort(403)
+    item = FooterContactItem.query.get_or_404(item_id)
+    db.session.delete(item)
+    db.session.commit()
+    flash(_('Footer contact removed.'), 'info')
+    return redirect(url_for('analytics.edit_about', section='footer'))
 
 
 @analytics.route('/admin/faq/add', methods=['POST'])

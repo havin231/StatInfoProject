@@ -58,6 +58,7 @@ class User(db.Model, UserMixin):
     email_notifications_enabled = db.Column(db.Boolean, default=True)
     admin_email_notif_types = db.Column(db.Text, nullable=True)
     email_digest_mode = db.Column(db.String(20), nullable=False, default='instant')
+    accept_student_messages = db.Column(db.Boolean, nullable=False, default=True)
 
     # Profile Info (v0.8.0 / v0.9.0 / v0.9.1): Optional Gender, Birth Date, Bio & Privacy
     gender = db.Column(db.String(20), nullable=True)
@@ -456,6 +457,7 @@ class PageComment(db.Model):
     page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=False, index=True)
     parent_id = db.Column(db.Integer, db.ForeignKey('page_comment.id'), nullable=True, index=True)
     author_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
     guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
     comment_guest_id = db.Column(db.Integer, db.ForeignKey('comment_guest.id'), nullable=True)
     is_teacher_reply = db.Column(db.Boolean, default=False)
@@ -477,6 +479,7 @@ class PageComment(db.Model):
         order_by='PageComment.created_at.asc()'
     )
     author_user = db.relationship('User', foreign_keys=[author_user_id])
+    student_record = db.relationship('Student', foreign_keys=[student_record_id], backref='comments')
     guest_account = db.relationship('GuestAccount', foreign_keys=[guest_account_id], backref='comments')
     comment_guest = db.relationship('CommentGuest', foreign_keys=[comment_guest_id], backref='comments')
 
@@ -559,16 +562,18 @@ class TeacherRequest(db.Model):
 
 
 # ==========================================
-# 15. STUDENT RECORD MODEL (v0.9.0 - Code-Based, No Login)
+# 15. UNIFIED GUEST & STUDENT ACCOUNT MODEL (v0.9.0 / v0.9.7)
 # ==========================================
 class Student(db.Model):
     """
-    Code-based student records managed by Teachers & Admins (no password/login).
+    Unified 8-character code-based learner account for both Guests (is_student=False)
+    and Students (is_student=True, created/promoted by a Teacher or Admin).
     Named 'student_record' to avoid colliding with any legacy pre-v0.6.1 MySQL 'student' table.
     """
     __tablename__ = 'student_record'
 
     id = db.Column(db.Integer, primary_key=True)
+    is_student = db.Column(db.Boolean, nullable=False, default=True, index=True)
     name_en = db.Column(db.String(100), nullable=False)
     name_ku = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=True, index=True)
@@ -578,8 +583,10 @@ class Student(db.Model):
     portal_code = db.Column(db.String(16), unique=True, nullable=True, index=True)
     birth_date = db.Column(db.Date, nullable=False)
     gender = db.Column(db.String(20), nullable=False)
-    department_en = db.Column(db.String(100), nullable=False)
-    department_ku = db.Column(db.String(100), nullable=False)
+    department_en = db.Column(db.String(100), nullable=False, default='')
+    department_ku = db.Column(db.String(100), nullable=False, default='')
+    bio_en = db.Column(db.Text, nullable=True)
+    bio_ku = db.Column(db.Text, nullable=True)
     student_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
     linked_guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
@@ -592,14 +599,38 @@ class Student(db.Model):
     def age(self):
         return calculate_age(self.birth_date)
 
+    @property
+    def account_role(self):
+        return 'student' if bool(self.is_student) else 'guest'
+
+    @property
+    def access_code(self):
+        return self.student_code
+
     def display_name(self, lang='en'):
-        return self.name_ku if (lang == 'ku' and self.name_ku) else self.name_en
+        if lang == 'ku' and (self.name_ku or '').strip():
+            return self.name_ku.strip()
+        return (self.name_en or '').strip() or (self.name_ku or '').strip() or (
+            self.email.split('@')[0] if self.email else 'User'
+        )
+
+    def display_bio(self, lang='en'):
+        en_bio = (self.bio_en or '').strip()
+        ku_bio = (self.bio_ku or '').strip()
+        if lang == 'ku':
+            return ku_bio or en_bio
+        return en_bio or ku_bio
 
     def display_department(self, lang='en'):
-        return self.department_ku if (lang == 'ku' and self.department_ku) else self.department_en
+        en_dept = (self.department_en or '').strip()
+        ku_dept = (self.department_ku or '').strip()
+        if lang == 'ku':
+            return ku_dept or en_dept
+        return en_dept or ku_dept
 
     def __repr__(self):
-        return f"Student('{self.name_en}', Code: {self.student_code})"
+        role = 'Student' if self.is_student else 'Guest'
+        return f"Student({role}: '{self.name_en}', Code: {self.student_code})"
 
 
 # ==========================================
@@ -643,6 +674,7 @@ class PrivateExam(db.Model):
     title_kurdish = db.Column(db.String(200), nullable=True)
     access_token = db.Column(db.String(32), unique=True, nullable=False, index=True)
     is_active = db.Column(db.Boolean, default=True)
+    restrict_to_assigned_students = db.Column(db.Boolean, nullable=False, default=False)
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -660,8 +692,34 @@ class PrivateExam(db.Model):
             if link.private_question is not None
         ]
 
+    @property
+    def assigned_students(self):
+        return [
+            link.student
+            for link in sorted(self.student_links, key=lambda l: l.id)
+            if link.student is not None
+        ]
+
     def __repr__(self):
         return f"PrivateExam('{self.title}', Token: {self.access_token})"
+
+
+class PrivateExamStudent(db.Model):
+    """Per-student authorization link for a hidden PrivateExam."""
+    __tablename__ = 'private_exam_student'
+
+    id = db.Column(db.Integer, primary_key=True)
+    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=False, index=True)
+    assigned_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    private_exam = db.relationship('PrivateExam', backref=db.backref('student_links', lazy=True))
+    student = db.relationship('Student', backref=db.backref('private_exam_links', lazy=True))
+
+    __table_args__ = (db.UniqueConstraint('private_exam_id', 'student_id'),)
+
+    def __repr__(self):
+        return f"PrivateExamStudent(Exam: {self.private_exam_id}, Student: {self.student_id})"
 
 
 class PrivateQuestion(db.Model):
@@ -1168,3 +1226,40 @@ class AutomationRule(db.Model):
 
     def __repr__(self):
         return f"AutomationRule('{self.name}', Trigger: {self.trigger_event}, Enabled: {self.is_enabled})"
+
+
+# ==========================================
+# 23. FOOTER CONTACT ITEMS MODEL (v0.9.7)
+# ==========================================
+class FooterContactItem(db.Model):
+    """
+    Admin-managed contact & social links rendered in the global footer.
+    Supports customizable ordering, visibility, labels, icons, display modes, and colors.
+    """
+    __tablename__ = 'footer_contact_item'
+
+    id = db.Column(db.Integer, primary_key=True)
+    item_type = db.Column(db.String(30), nullable=False, default='custom')
+    label_en = db.Column(db.String(100), nullable=False)
+    label_ku = db.Column(db.String(100), nullable=True)
+    value = db.Column(db.String(300), nullable=False, default='')
+    url = db.Column(db.String(500), nullable=True)
+    icon_class = db.Column(db.String(80), nullable=False, default='fas fa-link')
+    display_mode = db.Column(db.String(30), nullable=False, default='icon_and_label')
+    color_style = db.Column(db.String(30), nullable=False, default='primary')
+    custom_color = db.Column(db.String(20), nullable=True)
+    is_visible = db.Column(db.Boolean, nullable=False, default=True)
+    sort_order = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def display_label(self, lang='en'):
+        en_lbl = (self.label_en or '').strip()
+        ku_lbl = (self.label_ku or '').strip()
+        return (ku_lbl or en_lbl) if lang == 'ku' else (en_lbl or ku_lbl)
+
+    def resolved_href(self):
+        from app.routes.helpers import normalize_contact_url
+        return normalize_contact_url(self.item_type, self.value, self.url) or '#'
+
+    def __repr__(self):
+        return f"FooterContactItem({self.item_type}: '{self.label_en}', Order: {self.sort_order})"

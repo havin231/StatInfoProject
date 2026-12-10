@@ -1,7 +1,7 @@
 from datetime import timedelta
 from flask import Flask, render_template, session
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import text, func, or_
 from flask_login import LoginManager
 from flask_bcrypt import Bcrypt
 from flask_wtf.csrf import CSRFProtect
@@ -78,6 +78,80 @@ login_manager = LoginManager()
 login_manager.login_view = 'auth.login'
 login_manager.login_message_category = 'info' # Bootstrap class for flash message
 
+def migrate_legacy_guests_to_unified_records():
+    """
+    Idempotently migrate any legacy `GuestAccount` rows into unified `Student` (`student_record`)
+    rows (`is_student=False`) and backfill `student_record_id` links on ExamResult, PageComment,
+    UserFeedback, and PortalNotification with zero data loss.
+    """
+    try:
+        from app.models import (
+            ExamResult, GuestAccount, PageComment, PortalNotification, Student, UserFeedback
+        )
+        from app.routes.helpers import generate_student_code
+
+        legacy_guests = GuestAccount.query.order_by(GuestAccount.id.asc()).all()
+        if not legacy_guests:
+            return
+
+        for ga in legacy_guests:
+            clean_email = (ga.email or '').strip().lower()
+            stu = Student.query.filter_by(linked_guest_account_id=ga.id).first()
+            if not stu and clean_email:
+                stu = Student.query.filter(func.lower(Student.email) == clean_email).first()
+
+            if not stu:
+                raw_code = (ga.guest_code or '').strip().upper()
+                if raw_code and not Student.query.filter_by(student_code=raw_code).first():
+                    code = raw_code
+                else:
+                    code = generate_student_code(8)
+                fallback_name = (ga.name or '').strip() or (clean_email.split('@')[0] if clean_email else 'Guest')
+                stu = Student(
+                    is_student=False,
+                    name_en=fallback_name[:100],
+                    name_ku=fallback_name[:100],
+                    email=clean_email or None,
+                    email_verified=bool(ga.email_verified),
+                    email_notifications_enabled=bool(ga.email_notifications_enabled),
+                    preferred_lang=ga.preferred_lang or 'en',
+                    portal_code=None,
+                    birth_date=ga.birth_date,
+                    gender=(ga.gender or 'male'),
+                    department_en='',
+                    department_ku='',
+                    bio_en=ga.personality_info,
+                    bio_ku=None,
+                    student_code=code,
+                    linked_guest_account_id=ga.id,
+                    created_at=ga.created_at,
+                )
+                db.session.add(stu)
+                db.session.flush()
+            else:
+                if not stu.linked_guest_account_id:
+                    stu.linked_guest_account_id = ga.id
+                if not (stu.bio_en or '').strip() and (ga.personality_info or '').strip():
+                    stu.bio_en = ga.personality_info
+
+            ExamResult.query.filter_by(
+                guest_account_id=ga.id, student_record_id=None
+            ).update({'student_record_id': stu.id}, synchronize_session=False)
+            PageComment.query.filter_by(
+                guest_account_id=ga.id, student_record_id=None
+            ).update({'student_record_id': stu.id}, synchronize_session=False)
+            UserFeedback.query.filter_by(
+                guest_account_id=ga.id, student_record_id=None
+            ).update({'student_record_id': stu.id}, synchronize_session=False)
+            PortalNotification.query.filter_by(
+                guest_account_id=ga.id, student_record_id=None
+            ).update({'student_record_id': stu.id}, synchronize_session=False)
+
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
 def create_app(config_class=Config):
     """
     Application Factory function.
@@ -91,31 +165,49 @@ def create_app(config_class=Config):
     def inject_locale():
         req_verif = True
         portal_ctx = None
+        footer_contacts = []
+        footer_cfg = {}
         try:
-            from app.models import EmailSettings, PortalNotification
+            from app.models import EmailSettings, FooterContactItem, PortalNotification
+            from app.routes.helpers import ensure_default_footer_contacts, get_footer_config
+
             es = EmailSettings.query.order_by(EmailSettings.id.asc()).first()
             if es is not None:
                 req_verif = bool(es.require_email_verification)
+
+            ensure_default_footer_contacts()
+            footer_contacts = (
+                FooterContactItem.query
+                .filter_by(is_visible=True)
+                .order_by(FooterContactItem.sort_order.asc(), FooterContactItem.id.asc())
+                .all()
+            )
+            footer_cfg = get_footer_config()
+
             from flask_login import current_user as _cu
             if not _cu.is_authenticated:
                 from app.routes.portal import get_active_portal_account
                 p_type, p_acc = get_active_portal_account()
                 if p_acc:
                     cur_lang = babel_get_locale().language
-                    p_name = p_acc.display_name(cur_lang) if p_type == 'student' else p_acc.display_name()
-                    if p_type == 'guest':
-                        unread_cnt = PortalNotification.query.filter_by(
-                            recipient_type='guest', guest_account_id=p_acc.id, is_read=False
-                        ).count()
-                    else:
-                        unread_cnt = PortalNotification.query.filter_by(
-                            recipient_type='student', student_record_id=p_acc.id, is_read=False
-                        ).count()
+                    p_name = p_acc.display_name(cur_lang)
+                    notif_cond = (PortalNotification.student_record_id == p_acc.id)
+                    if getattr(p_acc, 'linked_guest_account_id', None):
+                        notif_cond = or_(
+                            notif_cond,
+                            PortalNotification.guest_account_id == p_acc.linked_guest_account_id
+                        )
+                    unread_cnt = PortalNotification.query.filter(
+                        PortalNotification.is_read == False,
+                        notif_cond
+                    ).count()
                     portal_ctx = {
                         'type': p_type,
+                        'is_student': bool(getattr(p_acc, 'is_student', p_type == 'student')),
                         'id': p_acc.id,
                         'name': p_name,
                         'email': p_acc.email,
+                        'code': getattr(p_acc, 'student_code', ''),
                         'unread_count': unread_cnt,
                     }
         except Exception:
@@ -124,6 +216,8 @@ def create_app(config_class=Config):
             get_locale=babel_get_locale,
             email_verification_required=req_verif,
             current_portal_account=portal_ctx,
+            footer_contacts=footer_contacts,
+            footer_config=footer_cfg,
         )
 
     # --- INITIALIZE EXTENSIONS ---
@@ -242,6 +336,14 @@ def create_app(config_class=Config):
             "ALTER TABLE page_comment ADD COLUMN author_email VARCHAR(120)",
             "ALTER TABLE comment_guest ADD COLUMN email VARCHAR(120)",
             "ALTER TABLE exam_guest ADD COLUMN email VARCHAR(120)",
+            "ALTER TABLE user ADD COLUMN accept_student_messages BOOLEAN DEFAULT 1",
+            "ALTER TABLE student_record ADD COLUMN is_student BOOLEAN DEFAULT 1",
+            "ALTER TABLE student_record ADD COLUMN bio_en TEXT",
+            "ALTER TABLE student_record ADD COLUMN bio_ku TEXT",
+            "ALTER TABLE page_comment ADD COLUMN student_record_id INTEGER",
+            "ALTER TABLE private_exam ADD COLUMN restrict_to_assigned_students BOOLEAN DEFAULT 0",
+            "ALTER TABLE student_record MODIFY COLUMN department_en VARCHAR(100) NOT NULL DEFAULT ''",
+            "ALTER TABLE student_record MODIFY COLUMN department_ku VARCHAR(100) NOT NULL DEFAULT ''",
         ]:
             try:
                 with db.engine.connect() as conn:
@@ -249,6 +351,8 @@ def create_app(config_class=Config):
                     conn.commit()
             except Exception:
                 pass
+
+        migrate_legacy_guests_to_unified_records()
 
     @app.errorhandler(500)
     def handle_internal_error(err):

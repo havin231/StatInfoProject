@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, url_for, flash, redirect, abort, request
+from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify
 from flask_babel import gettext as _
 from flask_login import login_required, current_user
 from sqlalchemy import or_
@@ -8,7 +8,8 @@ from app.models import (
     User, Subject, Page, Question, Resource, ExamResult,
     SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     Student, StudentTeacher, TeacherRequest, GuestAccount, ErrorReport,
-    PrivateExam, PrivateQuestion, PrivateExamQuestion
+    PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
+    PortalNotification, PortalAccessToken, UserFeedback
 )
 from app.forms import (
     SubjectForm, TeacherSignupForm, TeacherEditForm,
@@ -16,11 +17,11 @@ from app.forms import (
     StudentManageForm
 )
 from app.routes.helpers import (
-    can_edit_subject, generate_student_code, generate_unique_portal_code, find_guest_by_email
+    can_edit_subject, generate_student_code, find_account_by_email
 )
 from app.email_service import (
     validate_real_email, verify_email_otp, send_templated_email,
-    mirror_admin_notification_emails
+    mirror_admin_notification_emails, dispatch_portal_notification
 )
 
 teacher = Blueprint('teacher', __name__)
@@ -111,6 +112,11 @@ def teacher_dashboard():
 
         # Initialize Self-Profile Form for the logged-in admin
         profile_form = TeacherProfileForm(obj=current_user)
+        student_count = Student.query.filter_by(is_student=True).count()
+        guest_count = Student.query.filter_by(is_student=False).count()
+        pending_feedback_count = UserFeedback.query.filter(
+            or_(UserFeedback.admin_reply == None, UserFeedback.admin_reply == '')
+        ).count()
 
         return render_template(
             'admin_dashboard.html',
@@ -125,6 +131,9 @@ def teacher_dashboard():
             unread_comments_count=unread_comments_count,
             pending_requests_count=pending_requests_count,
             open_errors_count=open_errors_count,
+            student_count=student_count,
+            guest_count=guest_count,
+            pending_feedback_count=pending_feedback_count,
             admin_notif_types=AdminNotification.NOTIFICATION_TYPES
         )
 
@@ -182,7 +191,9 @@ def update_own_profile():
         target_user.birth_date = form.birth_date.data
         target_user.bio = form.bio.data.strip() if form.bio.data else None
 
-        # Email Preferences (guarded so existing profile partial POSTs keep defaults)
+        # Email & Messaging Preferences (guarded so partial POSTs keep defaults)
+        if request.form.get('email_prefs_submitted') == '1' or 'accept_student_messages' in request.form:
+            target_user.accept_student_messages = bool(form.accept_student_messages.data)
         if request.form.get('email_prefs_submitted') == '1':
             target_user.email_notifications_enabled = bool(form.email_notifications_enabled.data)
             if form.email_digest_mode.data in ('instant', 'daily'):
@@ -392,6 +403,30 @@ def toggle_name_visibility():
     return redirect(request.referrer or url_for('teacher.teacher_dashboard'))
 
 
+@teacher.route('/teacher/toggle_student_messages', methods=['POST'])
+@login_required
+def toggle_student_messages():
+    """Allow a teacher or admin to opt out of (or re-enable) direct student/guest portal messages."""
+    target_uid = request.form.get('target_user_id', type=int)
+    if target_uid and target_uid != current_user.id:
+        if not current_user.is_admin:
+            abort(403)
+        target_user = User.query.get_or_404(target_uid)
+    else:
+        target_user = current_user
+
+    target_user.accept_student_messages = not bool(getattr(target_user, 'accept_student_messages', True))
+    try:
+        db.session.commit()
+        status = _('enabled') if target_user.accept_student_messages else _('disabled')
+        flash(_('Student & Guest messages are now %(status)s.', status=status), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating setting: %(error)s', error=str(e)), 'danger')
+
+    return redirect(request.referrer or url_for('teacher.teacher_dashboard'))
+
+
 @teacher.route('/subject/<int:subject_id>/toggle_my_name', methods=['POST'])
 @login_required
 def toggle_subject_name_visibility(subject_id):
@@ -581,6 +616,7 @@ def edit_teacher(teacher_id):
         target_staff.birth_date = form.birth_date.data
         target_staff.bio = form.bio.data.strip() if form.bio.data else None
         target_staff.show_name_on_subject = form.show_name_on_subject.data
+        target_staff.accept_student_messages = bool(form.accept_student_messages.data)
         target_staff.profile_public = bool(form.profile_public.data)
         target_staff.profile_show_name = bool(form.profile_show_name.data)
         target_staff.profile_show_bio = bool(form.profile_show_bio.data)
@@ -660,6 +696,7 @@ def delete_teacher(teacher_id):
             pe_ids = [pe.id for pe in PrivateExam.query.filter_by(subject_id=subj.id).all()]
             pq_ids = [pq.id for pq in PrivateQuestion.query.filter_by(subject_id=subj.id).all()]
             if pe_ids:
+                PrivateExamStudent.query.filter(PrivateExamStudent.private_exam_id.in_(pe_ids)).delete(synchronize_session=False)
                 PrivateExamQuestion.query.filter(PrivateExamQuestion.private_exam_id.in_(pe_ids)).delete(synchronize_session=False)
             if pq_ids:
                 PrivateExamQuestion.query.filter(PrivateExamQuestion.private_question_id.in_(pq_ids)).delete(synchronize_session=False)
@@ -955,13 +992,117 @@ def toggle_page_quiz_restriction(page_id):
 # STUDENT RECORD MANAGEMENT & ADMIN CROSS-TEACHER SHARING (v0.9.0)
 # ==============================================================================
 
+def _notify_guest_promoted(student_obj, teacher_users, actor_user):
+    """Send portal + email notice when a Guest is promoted to Student (keeping 8-char code)."""
+    acc_lang = student_obj.preferred_lang if student_obj.preferred_lang in ('en', 'ku') else 'en'
+    teacher_names = ', '.join([t.display_name(acc_lang) for t in teacher_users]) or actor_user.display_name(acc_lang)
+    dispatch_portal_notification(
+        recipient_type='student',
+        account_obj=student_obj,
+        notification_type='guest_promoted',
+        title=_('Your Account Has Been Upgraded to Student'),
+        message=_(
+            'Teacher %(teacher)s upgraded your account to Student while keeping your 8-character code %(code)s.',
+            teacher=teacher_names, code=student_obj.student_code
+        ),
+        sender_user_id=actor_user.id,
+        related_url=url_for('portal.my_account'),
+        email_template_key='guest_promoted_to_student' if student_obj.email else None,
+        email_context={
+            'name': student_obj.display_name(acc_lang),
+            'teacher_name': teacher_names,
+            'code': student_obj.student_code,
+            'portal_url': url_for('portal.portal_access', tab='signin', email=student_obj.email or '', _external=True),
+        },
+        force_email=True,
+    )
+    from app.automation_engine import emit_event
+    emit_event('guest_promoted', {
+        'student_name': student_obj.display_name('en'),
+        'actor_name': student_obj.display_name('en'),
+        'actor_type': 'student',
+        'actor_id': student_obj.id,
+        'actor_email': student_obj.email,
+        'student_code': student_obj.student_code,
+        'teacher_names': teacher_names,
+    })
+
+
+def _notify_student_new_teachers(student_obj, added_teachers, actor_user):
+    """Notify an existing Student when added to a new teacher (email respects notification pref)."""
+    if not added_teachers:
+        return
+    acc_lang = student_obj.preferred_lang if student_obj.preferred_lang in ('en', 'ku') else 'en'
+    teacher_names = ', '.join([t.display_name(acc_lang) for t in added_teachers])
+    dispatch_portal_notification(
+        recipient_type='student',
+        account_obj=student_obj,
+        notification_type='teacher_assigned',
+        title=_('New Teacher Assigned: %(teachers)s', teachers=teacher_names),
+        message=_(
+            'You have been added to %(teachers)s\'s student roster using your existing code %(code)s.',
+            teachers=teacher_names, code=student_obj.student_code
+        ),
+        sender_user_id=actor_user.id,
+        related_url=url_for('portal.my_account'),
+        email_template_key='student_new_teacher_assigned' if student_obj.email else None,
+        email_context={
+            'name': student_obj.display_name(acc_lang),
+            'teacher_name': teacher_names,
+            'code': student_obj.student_code,
+            'portal_url': url_for('portal.portal_access', tab='signin', email=student_obj.email or '', _external=True),
+        },
+        force_email=False,
+    )
+    from app.automation_engine import emit_event
+    emit_event('student_teacher_assigned', {
+        'student_name': student_obj.display_name('en'),
+        'actor_name': student_obj.display_name('en'),
+        'actor_type': 'student',
+        'actor_id': student_obj.id,
+        'actor_email': student_obj.email,
+        'student_code': student_obj.student_code,
+        'teacher_names': teacher_names,
+    })
+
+
+def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_ku='', bio_en=None, bio_ku=None):
+    """Shared logic: attach an existing Student or promote a Guest to Student for target_teachers."""
+    was_guest = not bool(account_obj.is_student)
+    account_obj.is_student = True
+    if dept_en and not (account_obj.department_en or '').strip():
+        account_obj.department_en = dept_en
+    if dept_ku and not (account_obj.department_ku or '').strip():
+        account_obj.department_ku = dept_ku
+    if bio_en and not (account_obj.bio_en or '').strip():
+        account_obj.bio_en = bio_en
+    if bio_ku and not (account_obj.bio_ku or '').strip():
+        account_obj.bio_ku = bio_ku
+
+    added_teachers = []
+    for t_obj in target_teachers:
+        if t_obj and not StudentTeacher.query.filter_by(student_id=account_obj.id, teacher_id=t_obj.id).first():
+            db.session.add(StudentTeacher(student_id=account_obj.id, teacher_id=t_obj.id))
+            added_teachers.append(t_obj)
+
+    db.session.commit()
+
+    if was_guest:
+        _notify_guest_promoted(account_obj, target_teachers, current_user)
+    elif added_teachers:
+        _notify_student_new_teachers(account_obj, added_teachers, current_user)
+
+    return was_guest, added_teachers
+
+
 @teacher.route('/staff/students', methods=['GET', 'POST'])
 @login_required
 def manage_students():
     """
-    Create and manage code-based Student records.
-    - Teachers see only students linked to them in StudentTeacher.
-    - Admins see all students and can assign/share any student across teachers.
+    Create, search, attach, promote, and manage unified code-based Students & Guests.
+    - Teachers see only students linked to them in StudentTeacher and can search/attach
+      existing Students or Guests by email/name without duplicating accounts.
+    - Admins see all accounts, can filter by role, create either Student or Guest, and share across teachers.
     """
     form = StudentManageForm()
     all_teachers = User.query.order_by(User.username.asc()).all()
@@ -972,12 +1113,65 @@ def manage_students():
             flash(email_err, 'danger')
             return redirect(url_for('teacher.manage_students'))
 
-        if Student.query.filter_by(email=clean_email).first():
-            flash(_('A student with email "%(email)s" already exists.', email=clean_email), 'danger')
+        account_role = (request.form.get('account_role') or request.form.get('account_type') or 'student').strip().lower()
+        if not current_user.is_admin:
+            account_role = 'student'
+        make_is_student = (account_role != 'guest')
+
+        dept_en = (form.department_en.data or '').strip()[:100]
+        dept_ku = (form.department_ku.data or '').strip()[:100]
+        bio_en = (form.bio_en.data or '').strip()[:1000] or None
+        bio_ku = (form.bio_ku.data or '').strip()[:1000] or None
+
+        existing = find_account_by_email(clean_email)
+        if existing:
+            target_tids = []
+            if current_user.is_admin:
+                for r in request.form.getlist('teacher_ids'):
+                    try:
+                        tid = int(r)
+                        if tid not in target_tids:
+                            target_tids.append(tid)
+                    except ValueError:
+                        continue
+            if not target_tids:
+                target_tids = [current_user.id]
+            target_teachers = [User.query.get(tid) for tid in target_tids if User.query.get(tid)]
+
+            try:
+                was_guest, added_teachers = _attach_account_to_teachers(
+                    existing, target_teachers,
+                    dept_en=dept_en, dept_ku=dept_ku, bio_en=bio_en, bio_ku=bio_ku,
+                )
+                if was_guest:
+                    flash(
+                        _('Promoted existing Guest "%(name)s" to Student (code preserved: %(code)s) and notified by email.',
+                          name=existing.name_en, code=existing.student_code),
+                        'success'
+                    )
+                elif added_teachers:
+                    flash(
+                        _('Existing Student "%(name)s" added to selected teacher roster (code: %(code)s).',
+                          name=existing.name_en, code=existing.student_code),
+                        'success'
+                    )
+                else:
+                    flash(
+                        _('Account "%(name)s" (%(code)s) is already linked to the selected teacher(s).',
+                          name=existing.name_en, code=existing.student_code),
+                        'info'
+                    )
+                return redirect(url_for('teacher.manage_students'))
+            except Exception as e:
+                db.session.rollback()
+                flash(_('Error linking existing account: %(error)s', error=str(e)), 'danger')
+                return redirect(url_for('teacher.manage_students'))
+
+        if make_is_student and (not dept_en or not dept_ku):
+            flash(_('Both English and Kurdish departments are required for Students.'), 'danger')
             return redirect(url_for('teacher.manage_students'))
 
         code = generate_student_code(8)
-        p_code = generate_unique_portal_code()
         matching_guest = GuestAccount.query.filter_by(email=clean_email).first()
         new_student = Student(
             name_en=form.name_en.data.strip(),
@@ -985,11 +1179,14 @@ def manage_students():
             email=clean_email,
             email_verified=True,
             email_notifications_enabled=True,
-            portal_code=p_code,
+            is_student=make_is_student,
+            portal_code=None,
             birth_date=form.birth_date.data,
             gender=form.gender.data,
-            department_en=form.department_en.data.strip(),
-            department_ku=form.department_ku.data.strip(),
+            department_en=dept_en,
+            department_ku=dept_ku,
+            bio_en=bio_en,
+            bio_ku=bio_ku,
             student_code=code,
             linked_guest_account_id=matching_guest.id if matching_guest else None,
             created_by_id=current_user.id
@@ -998,57 +1195,82 @@ def manage_students():
             db.session.add(new_student)
             db.session.flush()
 
-            if current_user.is_admin:
-                raw_tids = request.form.getlist('teacher_ids')
-                tids = []
-                for r in raw_tids:
-                    try:
-                        tid = int(r)
-                        if tid not in tids:
-                            tids.append(tid)
-                    except ValueError:
-                        continue
-                if not tids:
-                    tids = [current_user.id]
-                for tid in tids:
-                    db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=tid))
-            else:
-                db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=current_user.id))
+            if make_is_student:
+                if current_user.is_admin:
+                    raw_tids = request.form.getlist('teacher_ids')
+                    tids = []
+                    for r in raw_tids:
+                        try:
+                            tid = int(r)
+                            if tid not in tids:
+                                tids.append(tid)
+                        except ValueError:
+                            continue
+                    if not tids:
+                        tids = [current_user.id]
+                    for tid in tids:
+                        db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=tid))
+                else:
+                    db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=current_user.id))
 
             db.session.commit()
-            send_templated_email(
-                'student_account_welcome',
-                clean_email,
-                context={
+            if make_is_student:
+                send_templated_email(
+                    'student_account_welcome',
+                    clean_email,
+                    context={
+                        'name_en': new_student.name_en,
+                        'name_ku': new_student.name_ku,
+                        'email': clean_email,
+                        'student_code': code,
+                        'department_en': new_student.department_en or '-',
+                        'portal_url': url_for('portal.portal_access', tab='signin', email=clean_email, _external=True),
+                    },
+                    category='essential',
+                )
+                flash(_('Student "%(name)s" created with 8-char code %(code)s.', name=new_student.name_en, code=code), 'success')
+                from app.automation_engine import emit_event
+                emit_event('student_created', {
                     'name_en': new_student.name_en,
                     'name_ku': new_student.name_ku,
+                    'actor_type': 'student',
+                    'actor_id': new_student.id,
+                    'actor_name': new_student.name_en,
                     'email': clean_email,
-                    'student_code': code,
-                    'portal_code': p_code,
+                    'actor_email': clean_email,
                     'department_en': new_student.department_en,
-                    'portal_url': url_for('auth.login', _external=True),
-                },
-                category='essential',
-            )
-            flash(_('Student "%(name)s" created with code %(code)s.', name=new_student.name_en, code=code), 'success')
-            from app.automation_engine import emit_event
-            emit_event('student_created', {
-                'name_en': new_student.name_en,
-                'name_ku': new_student.name_ku,
-                'actor_type': 'student',
-                'actor_id': new_student.id,
-                'actor_name': new_student.name_en,
-                'email': clean_email,
-                'actor_email': clean_email,
-                'department_en': new_student.department_en,
-                'department_ku': new_student.department_ku,
-                'student_code': code,
-                'creator_name': current_user.username,
-            })
+                    'department_ku': new_student.department_ku,
+                    'student_code': code,
+                    'creator_name': current_user.username,
+                })
+            else:
+                send_templated_email(
+                    'guest_unified_code',
+                    clean_email,
+                    context={
+                        'name': new_student.display_name('en'),
+                        'code': code,
+                        'email': clean_email,
+                        'portal_url': url_for('portal.portal_access', tab='signin', email=clean_email, _external=True),
+                    },
+                    category='essential',
+                )
+                flash(_('Guest "%(name)s" created with 8-char code %(code)s.', name=new_student.name_en, code=code), 'success')
+                from app.automation_engine import emit_event
+                emit_event('guest_registered', {
+                    'name': new_student.name_en,
+                    'actor_type': 'guest',
+                    'actor_id': new_student.id,
+                    'actor_name': new_student.name_en,
+                    'email': clean_email,
+                    'actor_email': clean_email,
+                    'guest_code': code,
+                    'source': 'admin_created',
+                })
             return redirect(url_for('teacher.manage_students'))
         except Exception as e:
             db.session.rollback()
-            flash(_('Error creating student: %(error)s', error=str(e)), 'danger')
+            flash(_('Error creating account: %(error)s', error=str(e)), 'danger')
     elif request.method == 'POST':
         for errs in form.errors.values():
             for err in errs:
@@ -1056,6 +1278,9 @@ def manage_students():
 
     q_str = (request.args.get('q') or '').strip()
     filter_tid = request.args.get('teacher_id', type=int)
+    role_filter = (request.args.get('role') or 'students').strip().lower()
+    if role_filter not in ('students', 'guests', 'all'):
+        role_filter = 'students'
     inspected_teacher = None
     if current_user.is_admin:
         if filter_tid:
@@ -1063,13 +1288,22 @@ def manage_students():
             query = Student.query.join(StudentTeacher).filter(StudentTeacher.teacher_id == inspected_teacher.id)
         else:
             query = Student.query
+            if role_filter == 'students':
+                query = query.filter_by(is_student=True)
+            elif role_filter == 'guests':
+                query = query.filter_by(is_student=False)
     else:
-        query = Student.query.join(StudentTeacher).filter(StudentTeacher.teacher_id == current_user.id)
+        role_filter = 'students'
+        query = Student.query.join(StudentTeacher).filter(
+            StudentTeacher.teacher_id == current_user.id,
+            Student.is_student == True,
+        )
 
     if q_str:
         query = query.filter(or_(
             Student.name_en.ilike(f'%{q_str}%'),
             Student.name_ku.ilike(f'%{q_str}%'),
+            Student.email.ilike(f'%{q_str}%'),
             Student.student_code.ilike(f'%{q_str}%'),
             Student.department_en.ilike(f'%{q_str}%'),
             Student.department_ku.ilike(f'%{q_str}%'),
@@ -1082,8 +1316,101 @@ def manage_students():
         students=students_list,
         all_teachers=all_teachers,
         search_query=q_str,
+        role_filter=role_filter,
         inspected_teacher=inspected_teacher
     )
+
+
+@teacher.route('/staff/students/lookup')
+@login_required
+def lookup_accounts():
+    """AJAX search across all Students and Guests by email, bilingual name, or 8-char code."""
+    q_str = (request.args.get('q') or '').strip()
+    if len(q_str) < 2:
+        return jsonify({'results': []})
+
+    matches = (
+        Student.query
+        .filter(or_(
+            Student.email.ilike(f'%{q_str}%'),
+            Student.name_en.ilike(f'%{q_str}%'),
+            Student.name_ku.ilike(f'%{q_str}%'),
+            Student.student_code.ilike(f'%{q_str}%'),
+        ))
+        .order_by(Student.is_student.desc(), Student.name_en.asc())
+        .limit(15)
+        .all()
+    )
+    my_assigned_ids = {
+        lk.student_id for lk in StudentTeacher.query.filter_by(teacher_id=current_user.id).all()
+    }
+    return jsonify({
+        'results': [
+            {
+                'id': acc.id,
+                'name_en': acc.name_en,
+                'name_ku': acc.name_ku,
+                'email': acc.email or '',
+                'code': acc.student_code,
+                'role': 'student' if acc.is_student else 'guest',
+                'department_en': acc.department_en or '',
+                'department_ku': acc.department_ku or '',
+                'already_assigned': (acc.id in my_assigned_ids),
+            }
+            for acc in matches
+        ]
+    })
+
+
+@teacher.route('/staff/students/attach', methods=['POST'])
+@login_required
+def attach_existing_student():
+    """Attach an existing Student to teacher(s) or promote a Guest to Student with email alert."""
+    account_id = request.form.get('account_id', type=int)
+    if not account_id:
+        flash(_('Select a valid account to add.'), 'danger')
+        return redirect(url_for('teacher.manage_students'))
+
+    acc = Student.query.get_or_404(account_id)
+    dept_en = (request.form.get('department_en') or '').strip()[:100]
+    dept_ku = (request.form.get('department_ku') or '').strip()[:100]
+
+    target_tids = []
+    if current_user.is_admin:
+        for raw_tid in request.form.getlist('teacher_ids'):
+            try:
+                tid = int(raw_tid)
+                if tid not in target_tids:
+                    target_tids.append(tid)
+            except ValueError:
+                continue
+    if not target_tids:
+        target_tids = [current_user.id]
+    target_teachers = [User.query.get(tid) for tid in target_tids if User.query.get(tid)]
+
+    try:
+        was_guest, added_teachers = _attach_account_to_teachers(
+            acc, target_teachers, dept_en=dept_en, dept_ku=dept_ku
+        )
+        if was_guest:
+            flash(
+                _('Promoted Guest "%(name)s" to Student (code preserved: %(code)s) and notified them.',
+                  name=acc.name_en, code=acc.student_code),
+                'success'
+            )
+        elif added_teachers:
+            flash(
+                _('Added Student "%(name)s" to teacher roster and sent notification email (if enabled).',
+                  name=acc.name_en),
+                'success'
+            )
+        else:
+            flash(_('"%s" is already linked to the selected teacher(s).' % acc.name_en), 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error attaching account: %(error)s', error=str(e)), 'danger')
+
+    return redirect(request.referrer or url_for('teacher.manage_students'))
 
 
 @teacher.route('/staff/students/<int:student_id>/edit', methods=['GET', 'POST'])
@@ -1101,31 +1428,31 @@ def edit_student(student_id):
         if not email_ok:
             flash(email_err, 'danger')
             return render_template('teacher/edit_student.html', form=form, student=student)
-        dup_student = Student.query.filter_by(email=clean_email).first()
+        dup_student = find_account_by_email(clean_email)
         if dup_student and dup_student.id != student.id:
-            flash(_('A student with email "%(email)s" already exists.', email=clean_email), 'danger')
+            flash(_('An account with email "%(email)s" already exists.', email=clean_email), 'danger')
             return render_template('teacher/edit_student.html', form=form, student=student)
 
         student.name_en = form.name_en.data.strip()
         student.name_ku = form.name_ku.data.strip()
         student.email = clean_email
-        if not student.portal_code:
-            student.portal_code = generate_unique_portal_code()
         if not student.linked_guest_account_id:
             matching_guest = GuestAccount.query.filter_by(email=clean_email).first()
             if matching_guest:
                 student.linked_guest_account_id = matching_guest.id
         student.birth_date = form.birth_date.data
         student.gender = form.gender.data
-        student.department_en = form.department_en.data.strip()
-        student.department_ku = form.department_ku.data.strip()
+        student.department_en = (form.department_en.data or '').strip()[:100]
+        student.department_ku = (form.department_ku.data or '').strip()[:100]
+        student.bio_en = (form.bio_en.data or '').strip()[:1000] or None
+        student.bio_ku = (form.bio_ku.data or '').strip()[:1000] or None
         try:
             db.session.commit()
-            flash(_('Student information updated.'), 'success')
+            flash(_('Account information updated.'), 'success')
             return redirect(url_for('teacher.manage_students'))
         except Exception as e:
             db.session.rollback()
-            flash(_('Error updating student: %(error)s', error=str(e)), 'danger')
+            flash(_('Error updating account: %(error)s', error=str(e)), 'danger')
 
     return render_template('teacher/edit_student.html', form=form, student=student)
 
@@ -1142,7 +1469,25 @@ def regenerate_student_code(student_id):
     student.student_code = generate_student_code(8)
     try:
         db.session.commit()
-        flash(_('New student code generated: %(code)s', code=student.student_code), 'success')
+        s_lang = student.preferred_lang if student.preferred_lang in ('en', 'ku') else 'en'
+        if student.email:
+            dispatch_portal_notification(
+                recipient_type=student.account_role,
+                account_obj=student,
+                notification_type='code_regenerated',
+                title=_('New 8-Character Access Code Issued'),
+                message=_('Your new 8-character code is: %(code)s', code=student.student_code),
+                sender_user_id=current_user.id,
+                related_url=url_for('portal.my_account'),
+                email_template_key='student_code_regenerated',
+                email_context={
+                    'name': student.display_name(s_lang),
+                    'code': student.student_code,
+                    'portal_url': url_for('portal.portal_access', tab='signin', email=student.email, _external=True),
+                },
+                force_email=True,
+            )
+        flash(_('New 8-character code generated: %(code)s', code=student.student_code), 'success')
     except Exception as e:
         db.session.rollback()
         flash(_('Error regenerating code: %(error)s', error=str(e)), 'danger')
@@ -1158,18 +1503,25 @@ def delete_student(student_id):
         if not has_link:
             abort(403)
 
+    def _purge_student_record(s):
+        PortalNotification.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
+        PrivateExamStudent.query.filter_by(student_id=s.id).delete(synchronize_session=False)
+        StudentTeacher.query.filter_by(student_id=s.id).delete(synchronize_session=False)
+        ExamResult.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
+        PageComment.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
+        UserFeedback.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
+        PortalAccessToken.query.filter_by(account_id=s.id).delete(synchronize_session=False)
+        db.session.delete(s)
+
     try:
         if current_user.is_admin:
-            ExamResult.query.filter_by(student_record_id=student.id).update({'student_record_id': None})
-            StudentTeacher.query.filter_by(student_id=student.id).delete()
-            db.session.delete(student)
-            flash(_('Student deleted permanently.'), 'success')
+            _purge_student_record(student)
+            flash(_('Account deleted permanently.'), 'success')
         else:
             StudentTeacher.query.filter_by(student_id=student.id, teacher_id=current_user.id).delete()
             remaining = StudentTeacher.query.filter_by(student_id=student.id).count()
             if remaining == 0 and student.created_by_id == current_user.id:
-                ExamResult.query.filter_by(student_record_id=student.id).update({'student_record_id': None})
-                db.session.delete(student)
+                _purge_student_record(student)
             flash(_('Student removed from your roster.'), 'success')
         db.session.commit()
     except Exception as e:
@@ -1182,7 +1534,7 @@ def delete_student(student_id):
 @teacher.route('/admin/students/<int:student_id>/teachers', methods=['POST'])
 @login_required
 def assign_student_teachers(student_id):
-    """Admin-only: Assign/share an existing student across one or more teachers."""
+    """Admin-only: Assign/share an existing student across one or more teachers (notifies student)."""
     if not current_user.is_admin:
         abort(403)
 
@@ -1205,10 +1557,17 @@ def assign_student_teachers(student_id):
         for link in existing_links:
             if link.teacher_id not in selected_tids:
                 db.session.delete(link)
+        added_teachers = []
         for tid in selected_tids:
             if tid not in existing_tids:
-                db.session.add(StudentTeacher(student_id=student.id, teacher_id=tid))
+                t_obj = User.query.get(tid)
+                if t_obj:
+                    db.session.add(StudentTeacher(student_id=student.id, teacher_id=tid))
+                    added_teachers.append(t_obj)
+        student.is_student = True
         db.session.commit()
+        if added_teachers:
+            _notify_student_new_teachers(student, added_teachers, current_user)
         flash(_('Teacher assignments updated for "%(name)s".', name=student.name_en), 'success')
     except Exception as e:
         db.session.rollback()
@@ -1220,7 +1579,7 @@ def assign_student_teachers(student_id):
 @teacher.route('/admin/students/bulk_share', methods=['POST'])
 @login_required
 def bulk_share_students():
-    """Admin-only: Share all selected students with a target teacher."""
+    """Admin-only: Share all selected students with a target teacher (notifies students)."""
     if not current_user.is_admin:
         abort(403)
 
@@ -1231,18 +1590,22 @@ def bulk_share_students():
         return redirect(url_for('teacher.manage_students'))
 
     target_teacher = User.query.get_or_404(target_tid)
-    added = 0
+    added_students = []
     try:
         for raw_sid in raw_sids:
             try:
                 sid = int(raw_sid)
             except ValueError:
                 continue
-            if not StudentTeacher.query.filter_by(student_id=sid, teacher_id=target_teacher.id).first():
+            stu = Student.query.get(sid)
+            if stu and not StudentTeacher.query.filter_by(student_id=sid, teacher_id=target_teacher.id).first():
+                stu.is_student = True
                 db.session.add(StudentTeacher(student_id=sid, teacher_id=target_teacher.id))
-                added += 1
+                added_students.append(stu)
         db.session.commit()
-        flash(_('Shared %(count)s student(s) with %(teacher)s.', count=added, teacher=target_teacher.username), 'success')
+        for stu in added_students:
+            _notify_student_new_teachers(stu, [target_teacher], current_user)
+        flash(_('Shared %(count)s student(s) with %(teacher)s.', count=len(added_students), teacher=target_teacher.username), 'success')
     except Exception as e:
         db.session.rollback()
         flash(_('Error sharing students: %(error)s', error=str(e)), 'danger')

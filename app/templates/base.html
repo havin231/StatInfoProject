@@ -222,162 +222,109 @@
     </main>
 
     <!-- ==========================================
-         GLOBAL FOOTER FEEDBACK BOX (All Pages)
+         CUSTOMIZABLE GLOBAL FOOTER & FEEDBACK BUTTON
          ========================================== -->
+    {% set cur_lang = get_locale().language %}
     <footer id="site-feedback-footer" class="border-top py-4 mt-4 d-print-none mb-5 pb-5 mb-lg-0 pb-lg-4">
         <div class="container">
-            <div class="row justify-content-center">
-                <div class="col-lg-8">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                        <div>
-                            <i class="fas fa-comment-dots text-primary me-2"></i>
-                            <strong class="text-body-emphasis">{{ _('Send Feedback') }}</strong>
-                        </div>
-                        <small class="text-muted">{{ _('Share suggestions, report issues, or send feedback to the site administrators.') }}</small>
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 pb-3 border-bottom border-opacity-25">
+                <div>
+                    <div class="fw-bold text-body-emphasis d-flex align-items-center gap-2">
+                        <i class="fas fa-address-book text-primary"></i>
+                        <span>
+                            {{ footer_config.heading_ku if cur_lang == 'ku' and footer_config.heading_ku else footer_config.heading_en }}
+                        </span>
                     </div>
+                    <small class="text-muted">
+                        {{ _('Official contact channels, social profiles, and direct administrator feedback.') }}
+                    </small>
+                </div>
 
-                    {% if current_user.is_authenticated or current_portal_account %}
-                    <form method="POST" action="{{ url_for('public.submit_feedback') }}" class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <input type="hidden" name="next_url" value="{{ (request.full_path or request.path or '/').rstrip('?') or '/' }}">
-                        <input type="hidden" name="source_page" value="{{ request.path or '/' }}">
-                        <textarea name="feedback_text" id="footerFeedbackText" rows="2" dir="auto"
-                            class="form-control form-control-sm" required maxlength="2000"
-                            placeholder="{{ _('Write your feedback (English or Kurdish)...') }}"></textarea>
-                        <button type="submit" class="btn btn-primary btn-sm px-3 flex-shrink-0">
-                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Feedback') }}
-                        </button>
-                    </form>
+                {% if footer_config.show_feedback_btn %}
+                <a href="{{ url_for('public.feedback_page', **{'from': request.path}) }}"
+                   id="footerFeedbackBtn"
+                   class="btn btn-primary btn-sm fw-bold rounded-pill px-3 py-2 shadow-sm flex-shrink-0">
+                    <i class="fas fa-comment-dots me-1"></i>
+                    {{ footer_config.feedback_label_ku if cur_lang == 'ku' and footer_config.feedback_label_ku else footer_config.feedback_label_en }}
+                </a>
+                {% endif %}
+            </div>
+
+            {% if footer_contacts %}
+            <div class="pt-3 {% if footer_config.layout == 'cards' %}row g-2{% else %}d-flex flex-wrap align-items-center gap-2{% endif %}" id="footerContactsContainer">
+                {% for fc in footer_contacts %}
+                {% set href = fc.resolved_href() %}
+                {% set is_ext = href.startswith('http://') or href.startswith('https://') %}
+                {% set c_style = 'secondary' if fc.color_style == 'dark' else (fc.color_style or 'primary') %}
+                {% set text_fix = 'text-dark' if c_style in ('info', 'warning') else '' %}
+
+                {% if fc.color_style == 'custom' and fc.custom_color %}
+                    {% if footer_config.button_style == 'filled' %}
+                    {% set item_cls = 'btn btn-sm fw-semibold' %}
+                    {% set item_style = 'background-color: ' ~ fc.custom_color ~ '; border-color: ' ~ fc.custom_color ~ '; color: #ffffff;' %}
+                    {% elif footer_config.button_style == 'ghost' %}
+                    {% set item_cls = 'btn btn-sm btn-link text-decoration-none fw-semibold' %}
+                    {% set item_style = 'color: ' ~ fc.custom_color ~ ';' %}
                     {% else %}
-                    <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
-                        <textarea id="footerFeedbackText" rows="2" dir="auto"
-                            class="form-control form-control-sm" required maxlength="2000"
-                            placeholder="{{ _('Write your feedback (English or Kurdish)...') }}"></textarea>
-                        <button type="button" class="btn btn-primary btn-sm px-3 flex-shrink-0" onclick="openFooterFeedbackModal()">
-                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Feedback') }}
-                        </button>
-                    </div>
+                    {% set item_cls = 'btn btn-sm fw-semibold' %}
+                    {% set item_style = 'border-color: ' ~ fc.custom_color ~ '; color: ' ~ fc.custom_color ~ '; background: transparent;' %}
                     {% endif %}
+                {% else %}
+                    {% if footer_config.button_style == 'filled' %}
+                    {% set item_cls = 'btn btn-sm btn-' ~ c_style ~ ' ' ~ text_fix ~ ' fw-semibold' %}
+                    {% elif footer_config.button_style == 'ghost' %}
+                    {% set item_cls = 'btn btn-sm btn-link text-' ~ c_style ~ ' text-decoration-none fw-semibold' %}
+                    {% else %}
+                    {% set item_cls = 'btn btn-sm btn-outline-' ~ c_style ~ ' fw-semibold' %}
+                    {% endif %}
+                    {% set item_style = '' %}
+                {% endif %}
+
+                {% if footer_config.layout == 'cards' %}
+                <div class="col-6 col-sm-4 col-lg-3">
+                    <a href="{{ href }}" {% if is_ext %}target="_blank" rel="noopener noreferrer"{% endif %}
+                       class="{{ item_cls }} w-100 text-start d-flex align-items-center gap-2 py-2 px-3 rounded-3"
+                       {% if item_style %}style="{{ item_style }}"{% endif %}
+                       title="{{ fc.display_label(cur_lang) }}: {{ fc.value }}">
+                        <i class="{{ fc.icon_class }} fa-fw flex-shrink-0"></i>
+                        {% if fc.display_mode != 'icon_only' %}
+                        <span class="min-w-0 text-truncate">
+                            <span class="d-block small fw-bold text-truncate">{{ fc.display_label(cur_lang) }}</span>
+                            {% if fc.display_mode == 'icon_and_value' or fc.item_type in ('email', 'phone') %}
+                            <span class="d-block text-truncate opacity-75" style="font-size: 0.72rem;" dir="ltr">{{ fc.value }}</span>
+                            {% endif %}
+                        </span>
+                        {% endif %}
+                    </a>
+                </div>
+                {% else %}
+                <a href="{{ href }}" {% if is_ext %}target="_blank" rel="noopener noreferrer"{% endif %}
+                   class="{{ item_cls }} {% if footer_config.layout == 'pills' %}rounded-pill px-3{% endif %}"
+                   {% if item_style %}style="{{ item_style }}"{% endif %}
+                   title="{{ fc.display_label(cur_lang) }}: {{ fc.value }}"
+                   aria-label="{{ fc.display_label(cur_lang) }}">
+                    <i class="{{ fc.icon_class }}{% if fc.display_mode != 'icon_only' %} me-1{% endif %}"></i>
+                    {% if fc.display_mode == 'icon_and_value' %}
+                    <span dir="ltr">{{ fc.value }}</span>
+                    {% elif fc.display_mode == 'icon_and_label' %}
+                    <span>{{ fc.display_label(cur_lang) }}</span>
+                    {% endif %}
+                </a>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 small text-muted">
+                <span>&copy; {{ _('StatInfoPRO') }}</span>
+                <div class="d-flex gap-3">
+                    <a href="{{ url_for('public.about') }}" class="text-muted text-decoration-none">{{ _('About') }}</a>
+                    <a href="{{ url_for('public.about', tab='help') }}" class="text-muted text-decoration-none">{{ _('Help') }}</a>
+                    <a href="{{ url_for('portal.portal_access') }}" class="text-muted text-decoration-none">{{ _('Portal') }}</a>
                 </div>
             </div>
         </div>
     </footer>
-
-    {% if not current_user.is_authenticated and not current_portal_account %}
-    <!-- EXTERNAL GUEST DETAILS / CODE MODAL FOR FOOTER FEEDBACK -->
-    <div class="modal fade" id="footerFeedbackModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <form method="POST" action="{{ url_for('public.submit_feedback') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="next_url" value="{{ (request.full_path or request.path or '/').rstrip('?') or '/' }}">
-                    <input type="hidden" name="source_page" value="{{ request.path or '/' }}">
-                    <input type="hidden" name="feedback_text" id="ffHiddenText">
-
-                    <div class="modal-header">
-                        <h5 class="modal-title fw-bold">
-                            <i class="fas fa-comment-dots me-2 text-primary"></i>{{ _('Complete Your Feedback Details') }}
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="btn-group w-100 mb-3" role="group">
-                            <input type="radio" class="btn-check" name="guest_mode" id="ffModeDetails" value="details" checked onchange="switchFooterFeedbackMode('details')">
-                            <label class="btn btn-outline-primary btn-sm" for="ffModeDetails">
-                                <i class="fas fa-user me-1"></i>{{ _('Enter My Details') }}
-                            </label>
-                            <input type="radio" class="btn-check" name="guest_mode" id="ffModeCode" value="code" onchange="switchFooterFeedbackMode('code')">
-                            <label class="btn btn-outline-primary btn-sm" for="ffModeCode">
-                                <i class="fas fa-key me-1"></i>{{ _('Use My 8-Char Code') }}
-                            </label>
-                        </div>
-
-                        <div id="ffDetailsBox">
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-body-emphasis">
-                                    {{ _('Your Name') }} <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" name="author_name" id="ffAuthorName" dir="auto"
-                                    class="form-control" maxlength="100" placeholder="{{ _('Enter your name') }}" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-body-emphasis">
-                                    {{ _('Your Email') }} <span class="text-danger">*</span>
-                                </label>
-                                <div class="input-group">
-                                    <input type="email" name="author_email" id="ffAuthorEmail"
-                                        class="form-control" maxlength="120" placeholder="name@example.com" required>
-                                    {% if email_verification_required %}
-                                    <button type="button" class="btn btn-outline-primary btn-sm"
-                                        onclick="window.sendEmailOtp('ffAuthorEmail', 'guest', 'ffOtpStatus', this)">
-                                        <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
-                                    </button>
-                                    {% endif %}
-                                </div>
-                                <div id="ffOtpStatus" class="d-none"></div>
-                            </div>
-                            {% if email_verification_required %}
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-body-emphasis">
-                                    {{ _('Email Verification Code (6 Digits)') }} <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" name="email_otp" id="ffEmailOtp"
-                                    class="form-control font-monospace" maxlength="6" pattern="[0-9]{6}"
-                                    placeholder="{{ _('Enter the 6-digit code sent to your email') }}" required>
-                            </div>
-                            {% endif %}
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-body-emphasis">
-                                    {{ _('Your Birth Date') }} <span class="text-danger">*</span>
-                                </label>
-                                <input type="date" name="author_birth_date" id="ffAuthorDob" class="form-control" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label small fw-bold text-body-emphasis">
-                                    {{ _('About You / Personality') }}
-                                    <span class="text-muted fw-normal">({{ _('Optional') }})</span>
-                                </label>
-                                <textarea name="personality_info" id="ffPersonality" rows="2" dir="auto"
-                                    class="form-control" maxlength="500"
-                                    placeholder="{{ _('Optional: share your interests, hobbies, or personality...') }}"></textarea>
-                            </div>
-                            <div class="small text-muted">
-                                <i class="fas fa-key me-1 text-primary"></i>
-                                {{ _('An 8-character Guest Code will be emailed to you automatically so you can reuse it across Comments, Feedback, and Public Exams.') }}
-                            </div>
-                        </div>
-
-                        <div id="ffCodeBox" class="d-none">
-                            <label class="form-label small fw-bold text-body-emphasis">
-                                {{ _('Your 8-Char Guest Code') }} <span class="text-danger">*</span>
-                            </label>
-                            <input type="text" name="comment_guest_code" id="ffCodeInput"
-                                class="form-control font-monospace text-uppercase mb-3"
-                                placeholder="{{ _('Enter your 8-character code') }}">
-                            <div class="p-2 rounded border bg-body-tertiary">
-                                <div class="small text-muted mb-1">{{ _('Forgot your 8-char code? Resend it to your email:') }}</div>
-                                <div class="input-group input-group-sm">
-                                    <input type="email" id="ffResendEmail" class="form-control" placeholder="name@example.com">
-                                    <button type="button" class="btn btn-outline-secondary"
-                                        onclick="window.resendGuestCode('ffResendEmail', 'ffResendStatus', this)">
-                                        <i class="fas fa-envelope me-1"></i>{{ _('Resend Code') }}
-                                    </button>
-                                </div>
-                                <div id="ffResendStatus" class="d-none"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
-                        <button type="submit" class="btn btn-primary px-4">
-                            <i class="fas fa-check me-2"></i>{{ _('Submit Feedback') }}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-    {% endif %}
 
     <!-- ==========================================
          SCRIPTS
@@ -440,50 +387,7 @@
         updateIcons();
         updateLogo();
 
-        // Global footer feedback modal helpers
-        function openFooterFeedbackModal() {
-            const textEl = document.getElementById('footerFeedbackText');
-            if (!textEl || !textEl.value.trim()) {
-                if (textEl) textEl.reportValidity();
-                return;
-            }
-            const hiddenEl = document.getElementById('ffHiddenText');
-            if (hiddenEl) hiddenEl.value = textEl.value;
-            const modalEl = document.getElementById('footerFeedbackModal');
-            if (!modalEl) return;
-            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modal.show();
-        }
-
-        function switchFooterFeedbackMode(mode) {
-            const detailsBox = document.getElementById('ffDetailsBox');
-            const codeBox = document.getElementById('ffCodeBox');
-            const nameEl = document.getElementById('ffAuthorName');
-            const emailEl = document.getElementById('ffAuthorEmail');
-            const otpEl = document.getElementById('ffEmailOtp');
-            const dobEl = document.getElementById('ffAuthorDob');
-            const codeEl = document.getElementById('ffCodeInput');
-            if (!detailsBox || !codeBox) return;
-
-            if (mode === 'code') {
-                detailsBox.classList.add('d-none');
-                codeBox.classList.remove('d-none');
-                if (nameEl) nameEl.required = false;
-                if (emailEl) emailEl.required = false;
-                if (otpEl) otpEl.required = false;
-                if (dobEl) dobEl.required = false;
-                if (codeEl) codeEl.required = true;
-            } else {
-                detailsBox.classList.remove('d-none');
-                codeBox.classList.add('d-none');
-                if (nameEl) nameEl.required = true;
-                if (emailEl) emailEl.required = true;
-                if (otpEl) otpEl.required = true;
-                if (dobEl) dobEl.required = true;
-                if (codeEl) codeEl.required = false;
-            }
-        }
-
+        // Staff Email OTP helper (teacher applications & staff email updates)
         window.sendEmailOtp = async function (emailInputId, purpose, statusElId, btnEl) {
             const emailEl = document.getElementById(emailInputId);
             const statusEl = document.getElementById(statusElId);
@@ -512,17 +416,6 @@
                 if (res.ok && data.status === 'sent') {
                     statusEl.className = 'alert alert-success py-1 px-2 small mt-2';
                     statusEl.textContent = data.message;
-                } else if (data.status === 'already_used') {
-                    statusEl.className = 'alert alert-warning py-2 px-2 small mt-2';
-                    statusEl.textContent = data.message + ' ';
-                    const resendBtn = document.createElement('button');
-                    resendBtn.type = 'button';
-                    resendBtn.className = 'btn btn-link btn-sm p-0 fw-bold align-baseline';
-                    resendBtn.textContent = '{{ _("Resend My Code") }}';
-                    resendBtn.onclick = function () {
-                        window.resendGuestCode(emailInputId, statusElId, resendBtn);
-                    };
-                    statusEl.appendChild(resendBtn);
                 } else {
                     statusEl.className = 'alert alert-danger py-1 px-2 small mt-2';
                     statusEl.textContent = data.message || '{{ _("Failed to send verification code.") }}';
@@ -572,13 +465,6 @@
                 }
             }
         };
-
-        document.addEventListener('DOMContentLoaded', function () {
-            const ffModal = document.getElementById('footerFeedbackModal');
-            if (ffModal && ffModal.parentElement !== document.body) {
-                document.body.appendChild(ffModal);
-            }
-        });
 
         // Preserve vertical scroll position when switching language
         (function () {
@@ -641,48 +527,46 @@
         })();
     </script>
     <!--
-         MOBILE BOTTOM NAVIGATION (Instagram Style)
+         MOBILE BOTTOM NAVIGATION (Labeled Touch-Friendly Bar)
          Visible only on screens < lg (d-lg-none)
-         Using 'navbar' class to inherit theme background/blur
     -->
-    <nav class="navbar fixed-bottom border-top d-lg-none d-flex justify-content-around py-3 shadow-lg"
-        style="padding-bottom: env(safe-area-inset-bottom); background-color: var(--bg-card) !important; backdrop-filter: blur(var(--backdrop-blur));">
+    <nav class="navbar fixed-bottom border-top d-lg-none d-flex justify-content-around py-2 shadow-lg mobile-bottom-nav"
+        style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); background-color: var(--bg-card) !important; backdrop-filter: blur(var(--backdrop-blur));">
         {% set ep = request.endpoint or '' %}
-        <!-- Home -->
-        <a href="/" class="text-reset text-decoration-none text-center flex-grow-1">
-            <i
-                class="fa-solid fa-house fa-2x {{ 'text-highlight' if ep == 'public.index' else 'text-muted' }}"></i>
+        <a href="/" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if ep == 'public.index' else 'text-muted' }}">
+            <i class="fa-solid fa-house fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Home') }}</span>
         </a>
 
-        <!-- Stats -->
-        <a href="/public/stats" class="text-reset text-decoration-none text-center flex-grow-1">
-            <i
-                class="fa-solid fa-chart-simple fa-2x {{ 'text-highlight' if 'stats' in ep else 'text-muted' }}"></i>
+        <a href="/public/stats" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'stats' in ep else 'text-muted' }}">
+            <i class="fa-solid fa-chart-simple fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Stats') }}</span>
         </a>
 
-        <!-- Tools (Mobile) - Public -->
-        <a href="/toolbase" class="text-reset text-decoration-none text-center flex-grow-1">
-            <i
-                class="fa-solid fa-toolbox fa-2x {{ 'text-highlight' if 'toolbase' in ep else 'text-muted' }}"></i>
+        <a href="/toolbase" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'toolbase' in ep else 'text-muted' }}">
+            <i class="fa-solid fa-toolbox fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Tools') }}</span>
         </a>
 
-        <!-- Profile / Login -->
+        <a href="{{ url_for('public.feedback_page') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if ep == 'public.feedback_page' else 'text-muted' }}">
+            <i class="fa-solid fa-comment-dots fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Feedback') }}</span>
+        </a>
+
         {% if current_user.is_authenticated %}
-        <!-- Logged in as Teacher -->
-        <a href="/teacher/dashboard" class="text-reset text-decoration-none text-center flex-grow-1">
-            <i
-                class="fa-solid fa-user-tie fa-2x {{ 'text-highlight' if 'teacher' in ep else 'text-muted' }}"></i>
+        <a href="/teacher/dashboard" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'teacher' in ep or 'admin' in ep or 'content' in ep else 'text-muted' }}">
+            <i class="fa-solid fa-user-tie fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Staff') }}</span>
         </a>
         {% elif current_portal_account %}
-        <a href="{{ url_for('portal.my_account') }}" class="text-reset text-decoration-none text-center flex-grow-1">
-            <i
-                class="fa-solid fa-user-circle fa-2x {{ 'text-highlight' if 'portal' in ep else 'text-muted' }}"></i>
+        <a href="{{ url_for('portal.my_account') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'portal' in ep else 'text-muted' }}">
+            <i class="fa-solid fa-user-circle fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Portal') }}</span>
         </a>
         {% else %}
-        <!-- Guest -> Login -->
-        <a href="/login" class="text-reset text-decoration-none text-center flex-grow-1">
-            <i
-                class="fa-solid fa-right-to-bracket fa-2x {{ 'text-highlight' if 'login' in request.endpoint else 'text-muted' }}"></i>
+        <a href="{{ url_for('portal.portal_access') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'portal' in ep or 'login' in ep else 'text-muted' }}">
+            <i class="fa-solid fa-right-to-bracket fa-lg d-block mb-1"></i>
+            <span class="mobile-nav-label">{{ _('Sign In') }}</span>
         </a>
         {% endif %}
     </nav>

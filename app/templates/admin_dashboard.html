@@ -1,538 +1,612 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Headquarters') }}{% endblock %}
+{% block title %}{{ _('Admin Headquarters') }}{% endblock %}
 
 {% block content %}
 {% set cur_lang = get_locale().language %}
-<div class="row g-4">
 
-    <!--
-        LEFT SIDEBAR: Admin Tools & Settings
-        Hidden during printing to save ink and focus on the roster.
-    -->
-    <div class="col-lg-3 order-lg-last d-print-none">
+<!-- ADMIN HQ HEADER -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 d-print-none">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="fas fa-shield-halved me-2 text-highlight"></i>{{ _('Admin Headquarters') }}
+        </h1>
+        <p class="text-muted small mb-0">{{ _('Organized control center for alerts, curriculum, accounts, footer, and system maintenance.') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('teacher.view_teacher', teacher_id=current_user.id) }}" class="btn btn-sm btn-outline-primary">
+            <i class="fas fa-chalkboard me-1"></i>{{ _('My Teacher View') }}
+        </a>
+        <a href="{{ url_for('analytics.admin_stats') }}" class="btn btn-sm btn-primary">
+            <i class="fas fa-chart-pie me-1"></i>{{ _('Analytics') }}
+        </a>
+        <button class="btn btn-sm btn-outline-secondary d-none d-md-inline-block" onclick="window.print()">
+            <i class="fas fa-print me-1"></i>{{ _('Print Staff Roster') }}
+        </button>
+    </div>
+</div>
 
-        <!-- MOBILE ONLY: Logout Button -->
-        <div class="d-lg-none mb-3 d-grid">
-            <a href="/logout" class="btn btn-outline-danger shadow-sm">
-                <i class="fas fa-sign-out-alt me-2"></i>{{ _('Logout') }}
-            </a>
+<!-- 4-COLUMN KPI SUMMARY STRIP -->
+<div class="row g-3 mb-4 d-print-none">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100 card-accent">
+            <div class="card-body p-3">
+                <div class="small text-muted">{{ _('Subjects') }}</div>
+                <div class="h3 fw-bold mb-1">{{ subjects|length }}</div>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="switchAdminTab('adminTabSubjects')">
+                    {{ _('Manage Curriculum') }} &rarr;
+                </button>
+            </div>
         </div>
-
-        <!-- ADMIN NOTIFICATIONS CARD (Permanent until Admin deletes + Unread Comments Counter) -->
-        <div class="card mb-4 shadow-sm card-accent">
-            <div class="card-header bg-transparent fw-bold text-muted text-uppercase small border-bottom d-flex justify-content-between align-items-center py-2">
-                <span><i class="fas fa-bell me-2 text-primary"></i>{{ _('Admin Notifications') }}</span>
-                <div class="d-flex align-items-center gap-1">
-                    {% if notifications %}
-                    <span class="badge bg-primary rounded-pill">{{ notifications|length }}</span>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100 card-accent">
+            <div class="card-body p-3">
+                <div class="small text-muted">{{ _('Staff & Requests') }}</div>
+                <div class="h3 fw-bold mb-1">
+                    {{ teachers|length }}
+                    {% if pending_requests_count %}
+                    <span class="badge bg-warning text-dark fs-6 align-middle ms-1">{{ pending_requests_count }} {{ _('Pending') }}</span>
                     {% endif %}
-                    <a href="{{ url_for('admin.admin_notifications_page') }}" class="btn btn-sm btn-link p-0 ms-1" title="{{ _('View All Notifications') }}">
-                        <i class="fas fa-external-link-alt small"></i>
-                    </a>
+                </div>
+                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" onclick="switchAdminTab('adminTabPeople')">
+                    {{ _('Manage Staff') }} &rarr;
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100 card-accent">
+            <div class="card-body p-3">
+                <div class="small text-muted">{{ _('Students & Guests') }}</div>
+                <div class="h3 fw-bold mb-1">{{ student_count|default(0) }} / {{ guest_count|default(0) }}</div>
+                <div class="d-flex gap-2 small">
+                    <a href="{{ url_for('teacher.manage_students') }}" class="text-decoration-none">{{ _('Students') }}</a>
+                    <span class="text-muted">&bull;</span>
+                    <a href="{{ url_for('portal.admin_guests') }}" class="text-decoration-none">{{ _('Guests') }}</a>
                 </div>
             </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100 card-accent">
             <div class="card-body p-3">
-                {% if unread_comments_count and unread_comments_count > 0 %}
-                <a href="{{ url_for('admin.admin_comments') }}"
-                    class="d-flex justify-content-between align-items-center p-2 mb-2 rounded border border-info bg-info-subtle text-info-emphasis text-decoration-none small fw-bold">
-                    <span><i class="fas fa-comments me-2"></i>{{ _('%(count)s New Comment(s)', count=unread_comments_count) }}</span>
-                    <span class="badge bg-info text-dark">{{ _('View') }}</span>
-                </a>
-                {% endif %}
+                <div class="small text-muted">{{ _('Inbox & Alerts') }}</div>
+                <div class="h3 fw-bold mb-1">
+                    {{ notifications|length }}
+                    {% if open_errors_count %}
+                    <span class="badge bg-danger fs-6 align-middle ms-1">{{ open_errors_count }} {{ _('500s') }}</span>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2 small">
+                    <a href="{{ url_for('portal.admin_feedback') }}" class="text-decoration-none">{{ pending_feedback_count|default(0) }} {{ _('Feedback') }}</a>
+                    <span class="text-muted">&bull;</span>
+                    <a href="{{ url_for('admin.admin_comments') }}" class="text-decoration-none">{{ unread_comments_count or 0 }} {{ _('Comments') }}</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-                {% if pending_requests_count and pending_requests_count > 0 %}
-                <a href="{{ url_for('admin.admin_teacher_requests') }}"
-                    class="d-flex justify-content-between align-items-center p-2 mb-2 rounded border border-warning bg-warning-subtle text-warning-emphasis text-decoration-none small fw-bold">
-                    <span><i class="fas fa-user-clock me-2"></i>{{ _('%(count)s Pending Request(s)', count=pending_requests_count) }}</span>
-                    <span class="badge bg-warning text-dark">{{ _('Review') }}</span>
-                </a>
-                {% endif %}
+<!-- ADMIN HQ WORKSPACE TABS -->
+<ul class="nav nav-pills flex-wrap gap-2 mb-4 p-2 rounded border bg-body-tertiary d-print-none" id="adminHqTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-semibold" id="adminTabOverviewBtn" data-bs-toggle="pill"
+            data-bs-target="#adminTabOverview" type="button" role="tab">
+            <i class="fas fa-bell me-1"></i>{{ _('Overview & Alerts') }}
+            {% if notifications|length %}<span class="badge bg-danger ms-1">{{ notifications|length }}</span>{% endif %}
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="adminTabSubjectsBtn" data-bs-toggle="pill"
+            data-bs-target="#adminTabSubjects" type="button" role="tab">
+            <i class="fas fa-book-open me-1"></i>{{ _('Subjects & Curriculum') }}
+            <span class="badge bg-secondary ms-1">{{ subjects|length }}</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="adminTabPeopleBtn" data-bs-toggle="pill"
+            data-bs-target="#adminTabPeople" type="button" role="tab">
+            <i class="fas fa-users me-1"></i>{{ _('People & Accounts') }}
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-semibold" id="adminTabSystemBtn" data-bs-toggle="pill"
+            data-bs-target="#adminTabSystem" type="button" role="tab">
+            <i class="fas fa-sliders-h me-1"></i>{{ _('Site & System') }}
+        </button>
+    </li>
+</ul>
 
-                <div class="d-flex flex-column gap-2 small" style="max-height: 300px; overflow-y: auto;">
-                    {% for notif in notifications[:10] %}
-                    {% set is_tmsg = (notif.notification_type == 'teacher_message') %}
-                    {% set is_treq = (notif.notification_type == 'teacher_request') %}
-                    {% set is_ufb = (notif.notification_type == 'user_feedback') %}
-                    {% set is_err = (notif.notification_type == 'error_report') %}
-                    {% set is_creq = (notif.notification_type == 'account_change_request') %}
-                    {% set is_pmsg = (notif.notification_type == 'portal_message') %}
-                    {% set is_rule = (notif.notification_type == 'automation_rule') %}
-                    <div class="p-2 rounded border {% if is_err %}border-danger border-2 bg-danger-subtle{% elif is_rule %}border-success border-2 bg-success-subtle{% elif is_creq %}border-warning border-2 bg-warning-subtle{% elif is_tmsg or is_pmsg %}border-primary border-2 bg-primary-subtle{% elif is_treq %}border-warning bg-warning-subtle{% elif is_ufb %}border-info border-2 bg-info-subtle{% else %}bg-body-tertiary{% endif %}">
-                        <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
-                            <span class="badge {% if is_err %}bg-danger{% elif is_rule %}bg-success{% elif is_creq %}bg-warning text-dark{% elif is_tmsg or is_pmsg %}bg-primary{% elif is_treq %}bg-warning text-dark{% elif is_ufb %}bg-info text-dark{% elif notif.notification_type == 'comment_added' %}bg-info-subtle text-info-emphasis border border-info-subtle{% else %}bg-success-subtle text-success-emphasis border border-success-subtle{% endif %} text-uppercase" style="font-size: 0.65rem;">
-                                {% if is_err %}
-                                    <i class="fas fa-bug me-1"></i>{{ _('Error 500') }}
-                                {% elif is_rule %}
-                                    <i class="fas fa-bolt me-1"></i>{{ _('Automation Rule') }}
-                                {% elif is_creq %}
-                                    <i class="fas fa-user-edit me-1"></i>{{ _('Change Request') }}
-                                {% elif is_pmsg %}
-                                    <i class="fas fa-comment-alt me-1"></i>{{ _('Portal Message') }}
-                                {% elif is_tmsg %}
-                                    <i class="fas fa-envelope me-1"></i>{{ _('Teacher Message') }}
-                                {% elif is_treq %}
-                                    <i class="fas fa-user-plus me-1"></i>{{ _('Signup Request') }}
-                                {% elif is_ufb %}
-                                    <i class="fas fa-comment-dots me-1"></i>{{ _('User Feedback') }}
-                                {% elif notif.notification_type == 'comment_added' %}
-                                    <i class="fas fa-comment me-1"></i>{{ _('New Comment') }}
-                                {% else %}
-                                    {{ notif.notification_type }}
+<div class="tab-content" id="adminHqTabContent">
+
+    <!-- ========================================================
+         TAB 1: OVERVIEW & ALERTS
+         ======================================================== -->
+    <div class="tab-pane fade show active d-print-none" id="adminTabOverview" role="tabpanel">
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm card-accent">
+                    <div class="card-header bg-transparent fw-bold d-flex justify-content-between align-items-center py-3">
+                        <span>
+                            <i class="fas fa-bell me-2 text-primary"></i>{{ _('Admin Notifications') }}
+                            {% if notifications %}<span class="badge bg-primary rounded-pill ms-1">{{ notifications|length }}</span>{% endif %}
+                        </span>
+                        <a href="{{ url_for('admin.admin_notifications_page') }}" class="btn btn-sm btn-outline-primary">
+                            {{ _('Open Notifications Center') }} &rarr;
+                        </a>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="row g-2 mb-3">
+                            {% if unread_comments_count and unread_comments_count > 0 %}
+                            <div class="col-md-6">
+                                <a href="{{ url_for('admin.admin_comments') }}"
+                                    class="d-flex justify-content-between align-items-center p-2 rounded border border-info bg-info-subtle text-info-emphasis text-decoration-none small fw-bold">
+                                    <span><i class="fas fa-comments me-2"></i>{{ _('%(count)s New Comment(s)', count=unread_comments_count) }}</span>
+                                    <span class="badge bg-info text-dark">{{ _('View') }}</span>
+                                </a>
+                            </div>
+                            {% endif %}
+                            {% if pending_requests_count and pending_requests_count > 0 %}
+                            <div class="col-md-6">
+                                <a href="{{ url_for('admin.admin_teacher_requests') }}"
+                                    class="d-flex justify-content-between align-items-center p-2 rounded border border-warning bg-warning-subtle text-warning-emphasis text-decoration-none small fw-bold">
+                                    <span><i class="fas fa-user-clock me-2"></i>{{ _('%(count)s Pending Request(s)', count=pending_requests_count) }}</span>
+                                    <span class="badge bg-warning text-dark">{{ _('Review') }}</span>
+                                </a>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="d-flex flex-column gap-2 small" style="max-height: 440px; overflow-y: auto;">
+                            {% for notif in notifications[:12] %}
+                            {% set is_tmsg = (notif.notification_type == 'teacher_message') %}
+                            {% set is_treq = (notif.notification_type == 'teacher_request') %}
+                            {% set is_ufb = (notif.notification_type == 'user_feedback') %}
+                            {% set is_err = (notif.notification_type == 'error_report') %}
+                            {% set is_creq = (notif.notification_type == 'account_change_request') %}
+                            {% set is_pmsg = (notif.notification_type == 'portal_message') %}
+                            {% set is_rule = (notif.notification_type == 'automation_rule') %}
+                            <div class="p-3 rounded border {% if is_err %}border-danger bg-danger-subtle{% elif is_rule %}border-success bg-success-subtle{% elif is_creq or is_treq %}border-warning bg-warning-subtle{% elif is_tmsg or is_pmsg %}border-primary bg-primary-subtle{% elif is_ufb %}border-info bg-info-subtle{% else %}bg-body-tertiary{% endif %}">
+                                <div class="d-flex justify-content-between align-items-center mb-1 gap-2 flex-wrap">
+                                    <span class="badge {% if is_err %}bg-danger{% elif is_rule %}bg-success{% elif is_creq or is_treq %}bg-warning text-dark{% elif is_tmsg or is_pmsg %}bg-primary{% elif is_ufb %}bg-info text-dark{% else %}bg-secondary{% endif %} text-uppercase" style="font-size: 0.68rem;">
+                                        {% if is_err %}<i class="fas fa-bug me-1"></i>{{ _('Error 500') }}
+                                        {% elif is_rule %}<i class="fas fa-bolt me-1"></i>{{ _('Automation Rule') }}
+                                        {% elif is_creq %}<i class="fas fa-user-edit me-1"></i>{{ _('Change Request') }}
+                                        {% elif is_pmsg %}<i class="fas fa-comment-alt me-1"></i>{{ _('Portal Message') }}
+                                        {% elif is_tmsg %}<i class="fas fa-envelope me-1"></i>{{ _('Teacher Message') }}
+                                        {% elif is_treq %}<i class="fas fa-user-plus me-1"></i>{{ _('Signup Request') }}
+                                        {% elif is_ufb %}<i class="fas fa-comment-dots me-1"></i>{{ _('User Feedback') }}
+                                        {% elif notif.notification_type == 'comment_added' %}<i class="fas fa-comment me-1"></i>{{ _('New Comment') }}
+                                        {% else %}{{ notif.notification_type }}
+                                        {% endif %}
+                                    </span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <small class="text-muted">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                        <form method="POST" action="{{ url_for('admin.check_admin_notification', notif_id=notif.id) }}" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2" title="{{ _('Mark as Read') }}">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('teacher.delete_admin_notification', notif_id=notif.id) }}" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="{{ _('Dismiss') }}">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                                {% if notif.actor_name %}
+                                <div class="small fw-bold text-primary mb-1">{{ _('From') }}: {{ notif.actor_name }}</div>
                                 {% endif %}
-                            </span>
-                            <div class="d-flex align-items-center gap-1">
-                                <small class="text-muted" style="font-size: 0.7rem;">{{ notif.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
-                                <form method="POST" action="{{ url_for('admin.check_admin_notification', notif_id=notif.id) }}" class="d-inline">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-link btn-sm p-0 text-success" title="{{ _('Mark as Read') }}">
-                                        <i class="fas fa-check"></i>
-                                    </button>
-                                </form>
-                                <form method="POST" action="{{ url_for('teacher.delete_admin_notification', notif_id=notif.id) }}" class="d-inline">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-link btn-sm p-0 text-muted" title="{{ _('Dismiss') }}">
-                                        <i class="fas fa-times"></i>
-                                    </button>
-                                </form>
+                                {% if notif.title %}
+                                <div class="fw-bold text-body-emphasis mb-1">{{ notif.title }}</div>
+                                {% endif %}
+                                <p class="mb-1 text-body-emphasis" style="white-space: pre-wrap;">{{ notif.message }}</p>
+                                {% if is_treq %}
+                                <a href="{{ url_for('admin.admin_teacher_requests') }}" class="btn btn-sm btn-warning py-0 px-2 mt-1">
+                                    <i class="fas fa-user-check me-1"></i>{{ _('Review Request') }}
+                                </a>
+                                {% elif notif.related_subject and notif.related_page %}
+                                <a href="{{ url_for('public.view_page', slug=notif.related_subject.slug, page_id=notif.related_page.id) }}#comments-section"
+                                    class="btn btn-sm btn-outline-primary py-0 px-2 mt-1">
+                                    <i class="fas fa-external-link-alt me-1"></i>{{ _('View Lesson') }}
+                                </a>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <div class="text-center py-4 text-muted">
+                                <i class="fas fa-check-circle fa-2x mb-2 d-block text-success"></i>
+                                {{ _('No new notifications') }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <!-- MESSAGE TEACHERS CARD -->
+                <div class="card mb-4 shadow-sm border-warning">
+                    <div class="card-header bg-warning-subtle text-warning-emphasis fw-bold text-uppercase small py-2">
+                        <i class="fas fa-bullhorn me-2"></i>{{ _('Message Teachers') }}
+                    </div>
+                    <div class="card-body">
+                        <form method="POST" action="{{ url_for('teacher.send_teacher_message') }}">
+                            {{ admin_message_form.hidden_tag() }}
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Send To') }}</label>
+                                {{ admin_message_form.recipient_id(class="form-select form-select-sm") }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Message Subject') }}</label>
+                                {{ admin_message_form.title(class="form-control form-control-sm", placeholder=_('e.g., Schedule Update')) }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">{{ _('Message') }}</label>
+                                {{ admin_message_form.message(class="form-control form-control-sm", rows="3", placeholder=_('Write your message to the teacher(s)...')) }}
+                            </div>
+                            <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">
+                                <i class="fas fa-paper-plane me-1"></i>{{ _('Send Message') }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- QUICK SHORTCUTS -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-transparent fw-bold small text-uppercase text-muted">
+                        {{ _('Quick Hubs') }}
+                    </div>
+                    <div class="card-body d-grid gap-2">
+                        <a href="{{ url_for('portal.admin_feedback') }}" class="btn btn-outline-info btn-sm text-start">
+                            <i class="fas fa-comment-dots me-2"></i>{{ _('User Feedback & Replies') }}
+                        </a>
+                        <a href="{{ url_for('admin.admin_comments') }}" class="btn btn-outline-info btn-sm text-start d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-comments me-2"></i>{{ _('Lecture Comments') }}</span>
+                            {% if unread_comments_count %}<span class="badge bg-info text-dark">{{ unread_comments_count }}</span>{% endif %}
+                        </a>
+                        <a href="{{ url_for('analytics.edit_about', section='footer') }}" class="btn btn-outline-primary btn-sm text-start">
+                            <i class="fas fa-address-book me-2"></i>{{ _('Footer Contacts & Layout') }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================
+         TAB 2: SUBJECTS & CURRICULUM
+         ======================================================== -->
+    <div class="tab-pane fade d-print-none" id="adminTabSubjects" role="tabpanel">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card card-accent shadow-sm">
+                    <div class="card-body">
+                        <h6 class="fw-bold small text-uppercase mb-3">
+                            <i class="fas fa-book me-2 text-highlight"></i>{{ _('Create New Subject') }}
+                        </h6>
+                        <form method="POST" action="/teacher/add_subject">
+                            {{ subject_form.hidden_tag() }}
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Subject Name') }}</label>
+                                {{ subject_form.name(class="form-control form-control-sm", placeholder="e.g., Economics 101") }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Subject Name (Kurdish)') }}</label>
+                                {{ subject_form.name_kurdish(class="form-control form-control-sm", dir="rtl", placeholder="e.g., ئابووری ١٠١") }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('URL Slug') }}</label>
+                                {{ subject_form.slug(class="form-control form-control-sm font-monospace", placeholder="e.g., econ-101") }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Primary Teacher') }}</label>
+                                {{ subject_form.teacher_id(class="form-select form-select-sm") }}
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Additional Teachers (Optional)') }}</label>
+                                <div class="border rounded p-2 bg-body-tertiary" style="max-height: 110px; overflow-y: auto;">
+                                    {% for t in teachers %}
+                                    <div class="form-check form-check-sm">
+                                        <input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ t.id }}" id="new_subj_t_{{ t.id }}">
+                                        <label class="form-check-label small" for="new_subj_t_{{ t.id }}">{{ t.username }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Description') }}</label>
+                                {{ subject_form.description(class="form-control form-control-sm", rows="2", placeholder=_('Brief summary...')) }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">{{ _('Description (Kurdish)') }}</label>
+                                {{ subject_form.description_kurdish(class="form-control form-control-sm", dir="rtl", rows="2", placeholder="کورتەیەکی بابەتەکە...") }}
+                            </div>
+                            <button type="submit" class="btn btn-lime btn-sm w-100">{{ _('Initialize Subject') }}</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="row g-3">
+                    {% for sub in subjects %}
+                    <div class="col-md-6">
+                        <div class="card h-100 shadow-sm">
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start mb-2 gap-1 flex-wrap">
+                                    <h5 class="card-title text-truncate mb-0" title="{{ sub.display_name(cur_lang) }}">{{ sub.display_name(cur_lang) }}</h5>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% if sub.teacher_assignments %}
+                                            {% for assign in sub.teacher_assignments %}
+                                            <span class="badge bg-body-secondary text-body border">{{ assign.teacher.display_name(cur_lang) }}</span>
+                                            {% endfor %}
+                                        {% else %}
+                                            <span class="badge bg-body-secondary text-body border">{{ sub.teacher.display_name(cur_lang) }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <p class="small text-muted flex-grow-1">{{ (sub.display_description(cur_lang) or '') | truncate(70) }}</p>
+
+                                <div class="mt-auto pt-3 border-top">
+                                    <form method="POST" action="/subject/{{ sub.id }}/toggle_visibility" class="mb-2">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <div class="d-flex align-items-center justify-content-between">
+                                            <span class="small">
+                                                <i class="fas fa-globe me-1 text-muted"></i>
+                                                {% if sub.is_public %}
+                                                <span class="text-success fw-semibold">{{ _('Public') }}</span>
+                                                {% else %}
+                                                <span class="text-danger fw-semibold">{{ _('Hidden') }}</span>
+                                                {% endif %}
+                                            </span>
+                                            <button type="submit" class="btn btn-sm {% if sub.is_public %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+                                                {% if sub.is_public %}<i class="fas fa-eye-slash me-1"></i>{{ _('Hide') }}
+                                                {% else %}<i class="fas fa-eye me-1"></i>{{ _('Show') }}{% endif %}
+                                            </button>
+                                        </div>
+                                    </form>
+
+                                    {% set assigned_tids = sub.teacher_assignments | map(attribute='teacher_id') | list %}
+                                    <div class="mb-2">
+                                        <button class="btn btn-sm btn-outline-secondary w-100 d-flex justify-content-between align-items-center"
+                                            type="button" data-bs-toggle="collapse" data-bs-target="#assignTeachers{{ sub.id }}">
+                                            <span><i class="fas fa-users me-1"></i>{{ _('Assign Teachers') }} ({{ assigned_tids|length }})</span>
+                                            <i class="fas fa-chevron-down small"></i>
+                                        </button>
+                                        <div class="collapse mt-2" id="assignTeachers{{ sub.id }}">
+                                            <form method="POST" action="/admin/subject/{{ sub.id }}/teachers" class="border rounded p-2 bg-body-tertiary">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <div style="max-height: 120px; overflow-y: auto;" class="mb-2">
+                                                    {% for t in teachers %}
+                                                    <div class="form-check form-check-sm">
+                                                        <input class="form-check-input" type="checkbox" name="teacher_ids"
+                                                            value="{{ t.id }}" id="sub_{{ sub.id }}_t_{{ t.id }}"
+                                                            {% if t.id in assigned_tids %}checked{% endif %}>
+                                                        <label class="form-check-label small" for="sub_{{ sub.id }}_t_{{ t.id }}">{{ t.username }}</label>
+                                                    </div>
+                                                    {% endfor %}
+                                                </div>
+                                                <button type="submit" class="btn btn-sm btn-primary w-100">
+                                                    <i class="fas fa-save me-1"></i>{{ _('Save Teachers') }}
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+
+                                    <form method="POST" action="/admin/transfer/subject/{{ sub.id }}" class="mb-2">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <div class="input-group input-group-sm">
+                                            <select name="new_teacher_id" class="form-select form-select-sm" required>
+                                                <option value="">{{ _('Transfer to...') }}</option>
+                                                {% for t in teachers %}
+                                                    {% if t.id != sub.teacher_id %}
+                                                    <option value="{{ t.id }}">{{ t.username }}</option>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-outline-secondary"
+                                                onclick="return confirm('{{ _('Transfer this subject to another teacher?') }}')">
+                                                <i class="fas fa-exchange-alt"></i>
+                                            </button>
+                                        </div>
+                                    </form>
+
+                                    <div class="d-flex gap-2">
+                                        <a href="/subject/{{ sub.slug }}" class="btn btn-sm btn-outline-primary flex-grow-1">
+                                            <i class="fas fa-folder-open me-1"></i>{{ _('Open') }}
+                                        </a>
+                                        <a href="/teacher/edit/subject/{{ sub.id }}" class="btn btn-sm btn-outline-secondary">
+                                            <i class="fas fa-edit me-1"></i>{{ _('Edit') }}
+                                        </a>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        {% if (is_tmsg or is_ufb) and notif.actor_name %}
-                        <div class="small fw-bold {{ 'text-primary' if is_tmsg else 'text-info-emphasis' }} mb-1">{{ _('From') }}: {{ notif.actor_name }}</div>
-                        {% endif %}
-                        {% if notif.title %}
-                        <div class="fw-bold text-body-emphasis mb-1" style="line-height: 1.3;">{{ notif.title }}</div>
-                        {% endif %}
-                        <p class="mb-1 text-body-emphasis" style="line-height: 1.35; white-space: pre-wrap;">{{ notif.message }}</p>
-                        {% if is_treq %}
-                        <a href="{{ url_for('admin.admin_teacher_requests') }}" class="btn btn-sm btn-warning py-0 px-2 mt-1" style="font-size: 0.75rem;">
-                            <i class="fas fa-user-check me-1"></i>{{ _('Review Request') }}
-                        </a>
-                        {% elif notif.related_subject and notif.related_page %}
-                        <a href="{{ url_for('public.view_page', slug=notif.related_subject.slug, page_id=notif.related_page.id) }}#comments-section"
-                            class="btn btn-sm btn-outline-primary py-0 px-2 mt-1" style="font-size: 0.75rem;">
-                            <i class="fas fa-external-link-alt me-1"></i>{{ _('View Lesson') }}
-                        </a>
-                        {% endif %}
                     </div>
                     {% else %}
-                    {% if not unread_comments_count and not pending_requests_count %}
-                    <div class="text-center py-3 text-muted">
-                        <i class="fas fa-check-circle mb-2 d-block"></i>
-                        {{ _('No new notifications') }}
+                    <div class="col-12">
+                        <div class="alert alert-info text-center py-4">{{ _('No subjects created yet.') }}</div>
                     </div>
-                    {% endif %}
                     {% endfor %}
                 </div>
-                <div class="text-center mt-2 border-top pt-2">
-                    <a href="{{ url_for('admin.admin_notifications_page') }}" class="small text-decoration-none">
-                        {{ _('Open Notifications Center') }} →
-                    </a>
-                </div>
             </div>
         </div>
+    </div>
 
-        <!-- SEND MESSAGE TO TEACHERS CARD -->
-        <div class="card mb-4 shadow-sm border-warning">
-            <div class="card-header bg-warning-subtle text-warning-emphasis fw-bold text-uppercase small py-2">
-                <i class="fas fa-bullhorn me-2"></i>{{ _('Message Teachers') }}
+    <!-- ========================================================
+         TAB 3: PEOPLE & ACCOUNTS
+         ======================================================== -->
+    <div class="tab-pane fade" id="adminTabPeople" role="tabpanel">
+        <!-- Quick Account Hubs Row -->
+        <div class="row g-3 mb-4 d-print-none">
+            <div class="col-sm-6 col-md-3">
+                <a href="{{ url_for('teacher.manage_students') }}" class="card shadow-sm h-100 text-decoration-none">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="fas fa-user-graduate fa-2x text-primary"></i>
+                        <div>
+                            <div class="fw-bold text-body-emphasis">{{ _('Manage Students') }}</div>
+                            <small class="text-muted">{{ student_count|default(0) }} {{ _('Enrolled') }}</small>
+                        </div>
+                    </div>
+                </a>
             </div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('teacher.send_teacher_message') }}">
-                    {{ admin_message_form.hidden_tag() }}
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold text-body-emphasis">{{ _('Send To') }}</label>
-                        {{ admin_message_form.recipient_id(class="form-select form-select-sm") }}
+            <div class="col-sm-6 col-md-3">
+                <a href="{{ url_for('portal.admin_guests') }}" class="card shadow-sm h-100 text-decoration-none">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="fas fa-users fa-2x text-info"></i>
+                        <div>
+                            <div class="fw-bold text-body-emphasis">{{ _('Guest Accounts') }}</div>
+                            <small class="text-muted">{{ guest_count|default(0) }} {{ _('Registered') }}</small>
+                        </div>
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold text-body-emphasis">{{ _('Message Subject') }}</label>
-                        {{ admin_message_form.title(class="form-control form-control-sm", placeholder=_('e.g., Schedule Update')) }}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-body-emphasis">{{ _('Message') }}</label>
-                        {{ admin_message_form.message(class="form-control form-control-sm", rows="3", placeholder=_('Write your message to the teacher(s)...')) }}
-                    </div>
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-warning btn-sm fw-bold">
-                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Message') }}
-                        </button>
-                    </div>
-                </form>
+                </a>
             </div>
-        </div>
-
-        <!-- ADMIN OWN PROFILE CARD -->
-        <div class="card mb-4 shadow-sm">
-            <div class="card-body">
-                <button class="btn btn-outline-secondary btn-sm w-100 d-flex justify-content-between align-items-center"
-                    type="button" data-bs-toggle="collapse" data-bs-target="#adminOwnProfileCollapse">
-                    <span><i class="fas fa-user-cog me-2"></i>{{ _('Edit My Profile') }}</span>
-                    <i class="fas fa-chevron-down small"></i>
+            <div class="col-sm-6 col-md-3">
+                <a href="{{ url_for('admin.admin_teacher_requests') }}" class="card shadow-sm h-100 text-decoration-none">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="fas fa-user-plus fa-2x text-warning"></i>
+                        <div>
+                            <div class="fw-bold text-body-emphasis">{{ _('Teacher Requests') }}</div>
+                            <small class="text-muted">{{ pending_requests_count or 0 }} {{ _('Pending') }}</small>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <button type="button" class="card shadow-sm h-100 w-100 text-start border-0" data-bs-toggle="collapse" data-bs-target="#adminOwnProfileCollapse">
+                    <div class="card-body d-flex align-items-center gap-3">
+                        <i class="fas fa-user-cog fa-2x text-success"></i>
+                        <div>
+                            <div class="fw-bold text-body-emphasis">{{ _('Edit My Profile') }}</div>
+                            <small class="text-muted">{{ current_user.username }}</small>
+                        </div>
+                    </div>
                 </button>
-                <div class="collapse mt-3" id="adminOwnProfileCollapse">
+            </div>
+        </div>
+
+        <!-- COLLAPSIBLE ADMIN PROFILE & EMAIL ALERT MIRRORING -->
+        <div class="collapse mb-4 d-print-none" id="adminOwnProfileCollapse">
+            <div class="card shadow-sm card-accent">
+                <div class="card-header bg-transparent fw-bold">{{ _('Edit My Profile & Email Mirroring Preferences') }}</div>
+                <div class="card-body">
                     <form method="POST" action="{{ url_for('teacher.update_own_profile') }}">
                         {{ profile_form.hidden_tag() }}
                         <input type="hidden" name="email_prefs_submitted" value="1">
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold">{{ _('Full Name') }}</label>
-                            {{ profile_form.username(class="form-control form-control-sm") }}
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold">{{ _('Full Name (Kurdish)') }}</label>
-                            {{ profile_form.username_kurdish(class="form-control form-control-sm") }}
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold">{{ _('Gender (Optional)') }}</label>
-                            {{ profile_form.gender(class="form-select form-select-sm") }}
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold">{{ _('Birth Date (Optional)') }}</label>
-                            {{ profile_form.birth_date(class="form-control form-control-sm", type="date") }}
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold">{{ _('Bio (Optional)') }}</label>
-                            {{ profile_form.bio(class="form-control form-control-sm", rows="2", placeholder=_('Optional short bio...')) }}
-                        </div>
-                        <div class="p-2 mb-2 rounded border bg-body-tertiary">
-                            <div class="small fw-bold text-primary mb-1"><i class="fas fa-user-shield me-1"></i>{{ _('Public Profile Privacy') }}</div>
-                            <div class="form-check form-switch small mb-1">
-                                {{ profile_form.profile_public(class="form-check-input", role="switch") }}
-                                {{ profile_form.profile_public.label(class="form-check-label fw-bold") }}
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('Full Name') }}</label>
+                                {{ profile_form.username(class="form-control form-control-sm") }}
                             </div>
-                            <div class="form-check form-switch small mb-1">
-                                {{ profile_form.profile_show_name(class="form-check-input", role="switch") }}
-                                {{ profile_form.profile_show_name.label(class="form-check-label") }}
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">{{ _('Full Name (Kurdish)') }}</label>
+                                {{ profile_form.username_kurdish(class="form-control form-control-sm", dir="rtl") }}
                             </div>
-                            <div class="form-check form-switch small mb-1">
-                                {{ profile_form.profile_show_bio(class="form-check-input", role="switch") }}
-                                {{ profile_form.profile_show_bio.label(class="form-check-label") }}
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold">{{ _('Gender') }}</label>
+                                {{ profile_form.gender(class="form-select form-select-sm") }}
                             </div>
-                            <div class="form-check form-switch small mb-1">
-                                {{ profile_form.profile_show_age(class="form-check-input", role="switch") }}
-                                {{ profile_form.profile_show_age.label(class="form-check-label") }}
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold">{{ _('Birth Date') }}</label>
+                                {{ profile_form.birth_date(class="form-control form-control-sm", type="date") }}
                             </div>
-                            <div class="form-check form-switch small">
-                                {{ profile_form.profile_show_gender(class="form-check-input", role="switch") }}
-                                {{ profile_form.profile_show_gender.label(class="form-check-label") }}
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">{{ _('Bio (Optional)') }}</label>
+                                {{ profile_form.bio(class="form-control form-control-sm", rows="2") }}
                             </div>
-                        </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">{{ _('New Password') }}</label>
+                                {{ profile_form.new_password(class="form-control form-control-sm") }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold">{{ _('Confirm Password') }}</label>
+                                {{ profile_form.confirm_password(class="form-control form-control-sm") }}
+                            </div>
 
-                        <!-- ADMIN EMAIL NOTIFICATION MIRRORING PREFERENCES -->
-                        <div class="p-2 mb-2 rounded border bg-body-tertiary">
-                            <div class="small fw-bold text-primary mb-1"><i class="fas fa-envelope-open me-1"></i>{{ _('Admin Email Alerts') }}</div>
-                            <div class="form-check form-switch small mb-2">
-                                {{ profile_form.email_notifications_enabled(class="form-check-input", role="switch") }}
-                                {{ profile_form.email_notifications_enabled.label(class="form-check-label fw-bold") }}
-                            </div>
-                            <div class="mb-2 small">
-                                <label class="form-label small mb-1">{{ _('Delivery Mode') }}</label>
-                                {{ profile_form.email_digest_mode(class="form-select form-select-sm") }}
-                            </div>
-                            {% set enabled_types = current_user.get_admin_email_notif_types() %}
-                            {% set ntype_labels = {
-                                'error_report': _('Server Errors (500)'),
-                                'user_feedback': _('User Feedback'),
-                                'teacher_request': _('Teacher Signup Requests'),
-                                'teacher_message': _('Teacher Messages'),
-                                'comment_added': _('Lecture Comments'),
-                                'account_change_request': _('Account Change Requests'),
-                                'portal_message': _('Portal Messages'),
-                                'backup_alert': _('Backup Alerts'),
-                                'page_added': _('Lectures Added'),
-                                'page_edited': _('Lectures Edited'),
-                                'question_added': _('Questions Added'),
-                                'question_edited': _('Questions Edited')
-                            } %}
-                            <div class="small fw-bold text-muted mb-1">{{ _('Email me when:') }}</div>
-                            <div style="max-height: 140px; overflow-y: auto;" class="border rounded p-1 bg-body">
-                                {% for ntype in admin_notif_types %}
-                                <div class="form-check form-check-sm">
-                                    <input class="form-check-input" type="checkbox" name="admin_email_notif_types"
-                                        value="{{ ntype }}" id="admNotifType_{{ ntype }}"
-                                        {% if ntype in enabled_types %}checked{% endif %}>
-                                    <label class="form-check-label small" for="admNotifType_{{ ntype }}">{{ ntype_labels.get(ntype, ntype) }}</label>
+                            <div class="col-md-6">
+                                <div class="p-3 rounded border bg-body-tertiary h-100">
+                                    <div class="small fw-bold text-primary mb-2">{{ _('Public Profile & Messaging Privacy') }}</div>
+                                    <div class="form-check form-switch small mb-1">
+                                        {{ profile_form.accept_student_messages(class="form-check-input", role="switch") }}
+                                        {{ profile_form.accept_student_messages.label(class="form-check-label fw-bold") }}
+                                    </div>
+                                    <div class="form-check form-switch small mb-1">
+                                        {{ profile_form.profile_public(class="form-check-input", role="switch") }}
+                                        {{ profile_form.profile_public.label(class="form-check-label fw-bold") }}
+                                    </div>
+                                    <div class="form-check form-switch small mb-1">
+                                        {{ profile_form.profile_show_name(class="form-check-input", role="switch") }}
+                                        {{ profile_form.profile_show_name.label(class="form-check-label") }}
+                                    </div>
+                                    <div class="form-check form-switch small mb-1">
+                                        {{ profile_form.profile_show_bio(class="form-check-input", role="switch") }}
+                                        {{ profile_form.profile_show_bio.label(class="form-check-label") }}
+                                    </div>
+                                    <div class="form-check form-switch small mb-1">
+                                        {{ profile_form.profile_show_age(class="form-check-input", role="switch") }}
+                                        {{ profile_form.profile_show_age.label(class="form-check-label") }}
+                                    </div>
+                                    <div class="form-check form-switch small">
+                                        {{ profile_form.profile_show_gender(class="form-check-input", role="switch") }}
+                                        {{ profile_form.profile_show_gender.label(class="form-check-label") }}
+                                    </div>
                                 </div>
-                                {% endfor %}
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="p-3 rounded border bg-body-tertiary h-100">
+                                    <div class="small fw-bold text-primary mb-2">{{ _('Admin Email Alerts') }}</div>
+                                    <div class="form-check form-switch small mb-2">
+                                        {{ profile_form.email_notifications_enabled(class="form-check-input", role="switch") }}
+                                        {{ profile_form.email_notifications_enabled.label(class="form-check-label fw-bold") }}
+                                    </div>
+                                    <div class="mb-2 small">
+                                        {{ profile_form.email_digest_mode(class="form-select form-select-sm") }}
+                                    </div>
+                                    {% set enabled_types = current_user.get_admin_email_notif_types() %}
+                                    {% set ntype_labels = {
+                                        'error_report': _('Server Errors (500)'),
+                                        'user_feedback': _('User Feedback'),
+                                        'teacher_request': _('Teacher Signup Requests'),
+                                        'teacher_message': _('Teacher Messages'),
+                                        'comment_added': _('Lecture Comments'),
+                                        'account_change_request': _('Account Change Requests'),
+                                        'portal_message': _('Portal Messages'),
+                                        'backup_alert': _('Backup Alerts'),
+                                        'page_added': _('Lectures Added'),
+                                        'page_edited': _('Lectures Edited'),
+                                        'question_added': _('Questions Added'),
+                                        'question_edited': _('Questions Edited')
+                                    } %}
+                                    <div style="max-height: 120px; overflow-y: auto;" class="border rounded p-2 bg-body">
+                                        {% for ntype in admin_notif_types %}
+                                        <div class="form-check form-check-sm">
+                                            <input class="form-check-input" type="checkbox" name="admin_email_notif_types"
+                                                value="{{ ntype }}" id="admNotifType_{{ ntype }}"
+                                                {% if ntype in enabled_types %}checked{% endif %}>
+                                            <label class="form-check-label small" for="admNotifType_{{ ntype }}">{{ ntype_labels.get(ntype, ntype) }}</label>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-bold">{{ _('New Password (Optional)') }}</label>
-                            {{ profile_form.new_password(class="form-control form-control-sm", placeholder=_('Leave empty to keep current')) }}
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold">{{ _('Confirm New Password') }}</label>
-                            {{ profile_form.confirm_password(class="form-control form-control-sm") }}
-                        </div>
-                        <div class="d-grid gap-1">
-                            <button type="submit" class="btn btn-primary btn-sm">{{ _('Save Profile') }}</button>
-                            <a href="{{ url_for('public.teacher_public_profile', user_id=current_user.id) }}" class="btn btn-link btn-sm text-decoration-none">
-                                <i class="fas fa-id-card me-1"></i>{{ _('View Public Profile') }}
-                            </a>
+                        <div class="mt-3 d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary btn-sm px-4">{{ _('Save Profile') }}</button>
                         </div>
                     </form>
                 </div>
             </div>
         </div>
 
-        <!-- GLOBAL ACTIONS CARD -->
+        <!-- TEACHING STAFF ROSTER -->
         <div class="card mb-4 shadow-sm">
-            <div class="card-header bg-transparent fw-bold text-muted text-uppercase small border-bottom-0">
-                {{ _('System Management') }}
-            </div>
-            <div class="card-body d-grid gap-2">
-                <a href="{{ url_for('analytics.admin_stats') }}" class="btn btn-primary btn-sm fw-bold">
-                    <i class="fas fa-chart-pie me-2"></i>{{ _('Detailed Statistics') }}
-                </a>
-                <a href="{{ url_for('teacher.manage_students') }}" class="btn btn-outline-primary btn-sm">
-                    <i class="fas fa-user-graduate me-2"></i>{{ _('Manage Students') }}
-                </a>
-                <a href="{{ url_for('portal.admin_guests') }}" class="btn btn-outline-primary btn-sm">
-                    <i class="fas fa-users me-2"></i>{{ _('Guest Accounts') }}
-                </a>
-                <a href="{{ url_for('portal.admin_feedback') }}" class="btn btn-outline-info btn-sm">
-                    <i class="fas fa-comment-dots me-2"></i>{{ _('User Feedback & Replies') }}
-                </a>
-                <a href="{{ url_for('admin.admin_comments') }}" class="btn btn-outline-info btn-sm d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-comments me-2"></i>{{ _('Lecture Comments') }}</span>
-                    {% if unread_comments_count %}<span class="badge bg-info text-dark">{{ unread_comments_count }}</span>{% endif %}
-                </a>
-                <a href="{{ url_for('admin.admin_teacher_requests') }}" class="btn btn-outline-warning btn-sm d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-user-plus me-2"></i>{{ _('Teacher Requests') }}</span>
-                    {% if pending_requests_count %}<span class="badge bg-warning text-dark">{{ pending_requests_count }}</span>{% endif %}
-                </a>
-                <a href="{{ url_for('admin.admin_notifications_page') }}" class="btn btn-outline-secondary btn-sm d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-bell me-2"></i>{{ _('Notifications Hub') }}</span>
-                    {% if total_notifications_count %}<span class="badge bg-secondary">{{ total_notifications_count }}</span>{% endif %}
-                </a>
-                <a href="{{ url_for('admin.admin_emails') }}" class="btn btn-outline-primary btn-sm">
-                    <i class="fas fa-envelope-open-text me-2"></i>{{ _('Automated Emails & Settings') }}
-                </a>
-                <a href="{{ url_for('admin.admin_errors') }}" class="btn btn-outline-danger btn-sm d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-bug me-2"></i>{{ _('Error Tracker (500)') }}</span>
-                    {% if open_errors_count %}<span class="badge bg-danger">{{ open_errors_count }}</span>{% endif %}
-                </a>
-                <a href="{{ url_for('admin.admin_security') }}" class="btn btn-outline-dark btn-sm">
-                    <i class="fas fa-shield-alt me-2"></i>{{ _('Security & Audit Log') }}
-                </a>
-                <hr class="text-muted opacity-25 my-1">
-                <a href="/admin/system/commands" class="btn btn-outline-body btn-sm">
-                    <i class="fas fa-terminal me-2"></i>{{ _('System Commands') }}
-                </a>
-                <a href="/toolbase" class="btn btn-outline-body btn-sm">
-                    <i class="fas fa-toolbox me-2"></i>{{ _('Tool Base') }}
-                </a>
-                <a href="/admin/edit/about" class="btn btn-outline-body btn-sm">
-                    <i class="fas fa-globe me-2"></i>{{ _('Edit About Us & Help') }}
-                </a>
-
-                <hr class="text-muted opacity-25 my-2">
-
-                <!-- FULL BACKUP BUTTON -->
-                <a href="{{ url_for('analytics.export_full_backup') }}" class="btn btn-outline-success btn-sm">
-                    <i class="fas fa-file-archive me-2"></i>{{ _('Download Full Backup (.zip)') }}
-                </a>
-
-                <hr class="text-muted opacity-25 my-2">
-
-                <!-- RESTORE CENTER BUTTON -->
-                <a href="/admin/system/restore" class="btn btn-outline-danger btn-sm">
-                    <i class="fas fa-biohazard me-2"></i>{{ _('Restore System') }}
-                </a>
-            </div>
-        </div>
-
-        <!-- CREATE SUBJECT FORM -->
-        <div class="card mb-4 card-accent shadow-sm">
-            <div class="card-body">
-                <h6 class="fw-bold small text-uppercase mb-3"><i class="fas fa-book me-2 text-highlight"></i>{{
-                    _('Create New Subject') }}</h6>
-                <form method="POST" action="/teacher/add_subject">
-                    {{ subject_form.hidden_tag() }}
-
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Subject Name') }}</label>
-                        {{ subject_form.name(class="form-control form-control-sm", placeholder="e.g., Economics 101") }}
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Subject Name (Kurdish)') }}</label>
-                        {{ subject_form.name_kurdish(class="form-control form-control-sm", placeholder="e.g., ئابووری ١٠١") }}
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('URL Slug') }}</label>
-                        {{ subject_form.slug(class="form-control form-control-sm font-monospace", placeholder="e.g.,
-                        econ-101") }}
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Primary Teacher') }}</label>
-                        {{ subject_form.teacher_id(class="form-select form-select-sm") }}
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-bold">{{ _('Additional Teachers (Optional)') }}</label>
-                        <div class="border rounded p-2" style="max-height: 110px; overflow-y: auto;">
-                            {% for t in teachers %}
-                            <div class="form-check form-check-sm">
-                                <input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ t.id }}" id="new_subj_t_{{ t.id }}">
-                                <label class="form-check-label small" for="new_subj_t_{{ t.id }}">{{ t.username }}</label>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Description') }}</label>
-                        {{ subject_form.description(class="form-control form-control-sm", rows="2", placeholder="Brief
-                        summary of the subject...") }}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Description (Kurdish)') }}</label>
-                        {{ subject_form.description_kurdish(class="form-control form-control-sm", rows="2", placeholder="کورتەیەکی بابەتەکە...") }}
-                    </div>
-
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-lime btn-sm w-100">{{ _('Initialize Subject') }}</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!--
-        CENTER: Staff Management
-        This section expands to full width when printing.
-    -->
-    <div class="col-lg-9">
-
-        <!-- GLOBAL SUBJECT MANAGEMENT -->
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-            <h1 class="h3 mb-0">{{ _('Global Subject Control') }}</h1>
-            <a href="{{ url_for('teacher.view_teacher', teacher_id=current_user.id) }}" class="btn btn-sm btn-outline-primary">
-                <i class="fas fa-chalkboard me-1"></i>{{ _('My Teacher View') }}
-            </a>
-        </div>
-
-        <div class="row g-4 mb-5">
-            {% for sub in subjects %}
-            <div class="col-md-6 col-xl-4">
-                <div class="card h-100 shadow-sm">
-                    <div class="card-body d-flex flex-column">
-                        <div class="d-flex justify-content-between align-items-start mb-2 gap-1 flex-wrap">
-                            <h5 class="card-title text-truncate mb-0" title="{{ sub.display_name(cur_lang) }}">{{ sub.display_name(cur_lang) }}</h5>
-                            <div class="d-flex flex-wrap gap-1">
-                                {% if sub.teacher_assignments %}
-                                    {% for assign in sub.teacher_assignments %}
-                                    <span class="badge bg-body-secondary text-body border">{{ assign.teacher.display_name(cur_lang) }}</span>
-                                    {% endfor %}
-                                {% else %}
-                                    <span class="badge bg-body-secondary text-body border">{{ sub.teacher.display_name(cur_lang) }}</span>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <p class="small text-muted flex-grow-1">{{ (sub.display_description(cur_lang) or '') | truncate(60) }}</p>
-
-                        <div class="mt-auto pt-3 border-top">
-                            <!-- Visibility Toggle (Form POST) -->
-                            <form method="POST" action="/subject/{{ sub.id }}/toggle_visibility" class="mb-2">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="d-flex align-items-center justify-content-between">
-                                    <span class="small">
-                                        <i class="fas fa-globe me-1 text-muted"></i>
-                                        {% if sub.is_public %}
-                                        <span class="text-success">{{ _('Public') }}</span>
-                                        {% else %}
-                                        <span class="text-danger">{{ _('Hidden') }}</span>
-                                        {% endif %}
-                                    </span>
-                                    <button type="submit"
-                                        class="btn btn-sm {% if sub.is_public %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
-                                        {% if sub.is_public %}
-                                        <i class="fas fa-eye-slash me-1"></i>{{ _('Hide') }}
-                                        {% else %}
-                                        <i class="fas fa-eye me-1"></i>{{ _('Show') }}
-                                        {% endif %}
-                                    </button>
-                                </div>
-                            </form>
-
-                            <!-- Multi-Teacher Assignment (Collapsible) -->
-                            {% set assigned_tids = sub.teacher_assignments | map(attribute='teacher_id') | list %}
-                            <div class="mb-2">
-                                <button class="btn btn-sm btn-outline-secondary w-100 d-flex justify-content-between align-items-center"
-                                    type="button" data-bs-toggle="collapse" data-bs-target="#assignTeachers{{ sub.id }}">
-                                    <span><i class="fas fa-users me-1"></i>{{ _('Assign Teachers') }} ({{ assigned_tids|length }})</span>
-                                    <i class="fas fa-chevron-down small"></i>
-                                </button>
-                                <div class="collapse mt-2" id="assignTeachers{{ sub.id }}">
-                                    <form method="POST" action="/admin/subject/{{ sub.id }}/teachers" class="border rounded p-2 bg-body-tertiary">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <div style="max-height: 120px; overflow-y: auto;" class="mb-2">
-                                            {% for t in teachers %}
-                                            <div class="form-check form-check-sm">
-                                                <input class="form-check-input" type="checkbox" name="teacher_ids"
-                                                    value="{{ t.id }}" id="sub_{{ sub.id }}_t_{{ t.id }}"
-                                                    {% if t.id in assigned_tids %}checked{% endif %}>
-                                                <label class="form-check-label small" for="sub_{{ sub.id }}_t_{{ t.id }}">
-                                                    {{ t.username }}
-                                                </label>
-                                            </div>
-                                            {% endfor %}
-                                        </div>
-                                        <button type="submit" class="btn btn-sm btn-primary w-100">
-                                            <i class="fas fa-save me-1"></i>{{ _('Save Teachers') }}
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-
-                            <!-- Transfer Subject Form -->
-                            <form method="POST" action="/admin/transfer/subject/{{ sub.id }}" class="mb-2">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="input-group input-group-sm">
-                                    <select name="new_teacher_id" class="form-select form-select-sm" required>
-                                        <option value="">{{ _('Transfer to...') }}</option>
-                                        {% for t in teachers %}
-                                            {% if t.id != sub.teacher_id %}
-                                            <option value="{{ t.id }}">{{ t.username }}</option>
-                                            {% endif %}
-                                        {% endfor %}
-                                    </select>
-                                    <button type="submit" class="btn btn-outline-secondary"
-                                            onclick="return confirm('{{ _('Transfer this subject to another teacher?') }}')">
-                                        <i class="fas fa-exchange-alt"></i>
-                                    </button>
-                                </div>
-                            </form>
-
-                            <div class="d-flex gap-2 mt-2">
-                                <a href="/subject/{{ sub.slug }}" class="btn btn-sm btn-outline-primary flex-grow-1">
-                                    <i class="fas fa-folder-open me-1"></i>{{ _('Open') }}
-                                </a>
-                                <a href="/teacher/edit/subject/{{ sub.id }}" class="btn btn-sm btn-outline-secondary"
-                                    title="{{ _('Edit Subject') }}">
-                                    <i class="fas fa-edit me-1"></i>{{ _('Edit') }}
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1 class="h3 mb-0">{{ _('Admin Headquarters') }}</h1>
-            <!-- Print Button (Hidden on mobile and print) -->
-            <button class="btn btn-sm btn-outline-secondary d-none d-md-inline-block d-print-none"
-                onclick="window.print()">
-                <i class="fas fa-print me-2"></i>{{ _('Print Staff Roster') }}
-            </button>
-        </div>
-
-        <!-- TEACHER LIST TABLE -->
-        <div class="card mb-4 shadow-sm">
-            <div
-                class="card-header bg-transparent fw-bold d-flex justify-content-between align-items-center border-bottom-0 py-3">
+            <div class="card-header bg-transparent fw-bold d-flex justify-content-between align-items-center py-3">
                 <span><i class="fas fa-chalkboard-teacher me-2 text-highlight"></i>{{ _('Teaching Staff') }}</span>
             </div>
-
             <div class="table-responsive border-0">
                 <table class="table align-middle mb-0">
                     <thead class="bg-body-secondary">
@@ -540,11 +614,7 @@
                             <th class="ps-3">{{ _('Name') }}</th>
                             <th class="d-none d-sm-table-cell">{{ _('Email') }}</th>
                             <th>{{ _('Subjects Assigned') }}</th>
-
-                            <!-- PRINT ONLY HEADER: For writing passwords manually -->
                             <th class="d-none d-print-table-cell" style="width: 150px;">{{ _('Manual Password') }}</th>
-
-                            <!-- SCREEN ONLY HEADER: Edit buttons -->
                             <th class="text-end pe-3 d-print-none">{{ _('Actions') }}</th>
                         </tr>
                     </thead>
@@ -553,43 +623,35 @@
                         <tr>
                             <td class="ps-3">
                                 <div class="fw-bold">{{ t.username }}</div>
-                                <!-- Admin Badge Indicator -->
                                 {% if t.is_admin %}
-                                <span class="badge bg-warning border border-warning-subtle"
-                                    style="font-size: 0.65rem;">{{ _('ADMIN') }}</span>
+                                <span class="badge bg-warning text-dark border border-warning-subtle" style="font-size: 0.65rem;">{{ _('ADMIN') }}</span>
+                                {% endif %}
+                                {% if not t.accept_student_messages %}
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis border" style="font-size: 0.65rem;">{{ _('Messages Off') }}</span>
                                 {% endif %}
                             </td>
                             <td class="d-none d-sm-table-cell small text-muted">{{ t.email }}</td>
                             <td>
                                 <div class="d-flex flex-wrap gap-1">
                                     {% for assign in t.subject_assignments %}
-                                    <span class="badge bg-body-secondary text-body border fw-normal">{{ assign.subject.name
-                                        }}</span>
+                                    <span class="badge bg-body-secondary text-body border fw-normal">{{ assign.subject.name }}</span>
                                     {% else %}
                                     <span class="small text-muted fst-italic">{{ _('None') }}</span>
                                     {% endfor %}
                                 </div>
                             </td>
-
-                            <!-- PRINT ONLY CELL: A blank line for writing -->
                             <td class="d-none d-print-table-cell">
                                 <div style="border-bottom: 1px solid #000; height: 30px; width: 100%;"></div>
                             </td>
-
-                            <!-- SCREEN ONLY ACTIONS -->
                             <td class="text-end pe-3 d-print-none">
                                 <div class="btn-group shadow-sm">
-                                    <a href="/admin/edit/teacher/{{ t.id }}"
-                                        class="btn btn-sm btn-outline-secondary border" title="{{ _('Edit Profile') }}">
+                                    <a href="/admin/edit/teacher/{{ t.id }}" class="btn btn-sm btn-outline-secondary border" title="{{ _('Edit Profile') }}">
                                         <i class="fas fa-edit"></i>
                                     </a>
-                                    <a href="/admin/view_teacher/{{ t.id }}"
-                                        class="btn btn-sm btn-outline-primary border"
-                                        title="{{ _('View Dashboard As...') }}">
+                                    <a href="/admin/view_teacher/{{ t.id }}" class="btn btn-sm btn-outline-primary border" title="{{ _('View Dashboard As...') }}">
                                         <i class="fas fa-eye"></i>
                                     </a>
-                                    <a href="/admin/delete/teacher/{{ t.id }}"
-                                        class="btn btn-sm btn-outline-danger border"
+                                    <a href="/admin/delete/teacher/{{ t.id }}" class="btn btn-sm btn-outline-danger border"
                                         onclick="return confirm('{{ _('Delete') }} {{ t.username }}? {{ _('This removes all their subjects and questions!') }}')"
                                         title="{{ _('Delete Account') }}">
                                         <i class="fas fa-trash"></i>
@@ -599,8 +661,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="5" class="text-center py-5 text-muted">{{ _('No staff members found. Use the
-                                form below to add the first teacher.') }}</td>
+                            <td colspan="5" class="text-center py-5 text-muted">{{ _('No staff members found.') }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -608,10 +669,10 @@
             </div>
         </div>
 
-        <!-- QUICK ADD TEACHER FORM (Screen Only) -->
+        <!-- QUICK REGISTER STAFF -->
         <div class="card d-print-none shadow-sm">
             <div class="card-body bg-body-tertiary">
-                <h6 class="fw-bold small mb-3">{{ _('Quick Register Staff') }}</h6>
+                <h6 class="fw-bold small mb-3"><i class="fas fa-user-plus me-2 text-primary"></i>{{ _('Quick Register Staff') }}</h6>
                 <form method="POST" action="/admin/add_teacher">
                     {{ teacher_form.hidden_tag() }}
                     <div class="row g-2 align-items-end">
@@ -619,7 +680,7 @@
                             {{ teacher_form.username(class="form-control form-control-sm", placeholder=_('Full Name')) }}
                         </div>
                         <div class="col-md-3">
-                            {{ teacher_form.username_kurdish(class="form-control form-control-sm", placeholder=_('Kurdish Name')) }}
+                            {{ teacher_form.username_kurdish(class="form-control form-control-sm", dir="rtl", placeholder=_('Kurdish Name')) }}
                         </div>
                         <div class="col-md-3">
                             {{ teacher_form.email(class="form-control form-control-sm", placeholder=_('Email')) }}
@@ -655,67 +716,127 @@
             </div>
         </div>
     </div>
+
+    <!-- ========================================================
+         TAB 4: SITE & SYSTEM
+         ======================================================== -->
+    <div class="tab-pane fade d-print-none" id="adminTabSystem" role="tabpanel">
+        <div class="row g-4">
+            <!-- CONTENT & FOOTER -->
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100 card-accent">
+                    <div class="card-header bg-transparent fw-bold">{{ _('Content, Help & Footer') }}</div>
+                    <div class="card-body d-grid gap-2">
+                        <a href="{{ url_for('analytics.edit_about', section='about') }}" class="btn btn-outline-primary btn-sm text-start">
+                            <i class="fas fa-globe me-2"></i>{{ _('Edit About Us, Help & FAQs') }}
+                        </a>
+                        <a href="{{ url_for('analytics.edit_about', section='footer') }}" class="btn btn-outline-primary btn-sm text-start">
+                            <i class="fas fa-address-book me-2"></i>{{ _('Manage Footer Contacts & Layout') }}
+                        </a>
+                        <a href="{{ url_for('portal.admin_feedback') }}" class="btn btn-outline-info btn-sm text-start">
+                            <i class="fas fa-comment-dots me-2"></i>{{ _('User Feedback & Replies') }}
+                        </a>
+                        <a href="/toolbase" class="btn btn-outline-secondary btn-sm text-start">
+                            <i class="fas fa-toolbox me-2"></i>{{ _('Tool Base') }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EMAILS & ANALYTICS -->
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100 card-accent">
+                    <div class="card-header bg-transparent fw-bold">{{ _('Communications & Analytics') }}</div>
+                    <div class="card-body d-grid gap-2">
+                        <a href="{{ url_for('analytics.admin_stats') }}" class="btn btn-outline-primary btn-sm text-start">
+                            <i class="fas fa-chart-pie me-2"></i>{{ _('Detailed Statistics & Export') }}
+                        </a>
+                        <a href="{{ url_for('admin.admin_emails') }}" class="btn btn-outline-primary btn-sm text-start">
+                            <i class="fas fa-envelope-open-text me-2"></i>{{ _('Automated Emails & Settings') }}
+                        </a>
+                        <a href="{{ url_for('admin.admin_notifications_page') }}" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-bell me-2"></i>{{ _('Notifications Hub') }}</span>
+                            {% if total_notifications_count %}<span class="badge bg-secondary">{{ total_notifications_count }}</span>{% endif %}
+                        </a>
+                        <a href="{{ url_for('admin.admin_comments') }}" class="btn btn-outline-info btn-sm text-start d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-comments me-2"></i>{{ _('Lecture Comments') }}</span>
+                            {% if unread_comments_count %}<span class="badge bg-info text-dark">{{ unread_comments_count }}</span>{% endif %}
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECURITY & OPS -->
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100 card-accent">
+                    <div class="card-header bg-transparent fw-bold">{{ _('Security & Diagnostics') }}</div>
+                    <div class="card-body d-grid gap-2">
+                        <a href="{{ url_for('admin.admin_errors') }}" class="btn btn-outline-danger btn-sm text-start d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-bug me-2"></i>{{ _('Error Tracker (500)') }}</span>
+                            {% if open_errors_count %}<span class="badge bg-danger">{{ open_errors_count }}</span>{% endif %}
+                        </a>
+                        <a href="{{ url_for('admin.admin_security') }}" class="btn btn-outline-secondary btn-sm text-start">
+                            <i class="fas fa-shield-alt me-2"></i>{{ _('Security & Audit Log') }}
+                        </a>
+                        <a href="/admin/system/commands" class="btn btn-outline-secondary btn-sm text-start">
+                            <i class="fas fa-terminal me-2"></i>{{ _('System Commands') }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BACKUP & RESTORE -->
+            <div class="col-md-6">
+                <div class="card shadow-sm h-100 card-accent">
+                    <div class="card-header bg-transparent fw-bold">{{ _('Backup & Disaster Recovery') }}</div>
+                    <div class="card-body d-grid gap-2">
+                        <a href="{{ url_for('analytics.export_full_backup') }}" class="btn btn-outline-success btn-sm text-start">
+                            <i class="fas fa-file-archive me-2"></i>{{ _('Download Full Backup (.zip)') }}
+                        </a>
+                        <a href="/admin/system/restore" class="btn btn-outline-danger btn-sm text-start">
+                            <i class="fas fa-biohazard me-2"></i>{{ _('Restore / Auto-Backup / Wipe System') }}
+                        </a>
+                        <a href="/logout" class="btn btn-outline-danger btn-sm text-start d-lg-none">
+                            <i class="fas fa-sign-out-alt me-2"></i>{{ _('Logout') }}
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
-<!--
-    PRINT MEDIA QUERIES
-    These styles activate only when the user presses CTRL+P or clicks the Print button.
--->
+<script>
+function switchAdminTab(tabPaneId) {
+    const triggerBtn = document.querySelector(`#adminHqTabs button[data-bs-target="#${tabPaneId}"]`);
+    if (triggerBtn && window.bootstrap) {
+        new bootstrap.Tab(triggerBtn).show();
+    }
+}
+document.addEventListener('DOMContentLoaded', function () {
+    const savedTab = sessionStorage.getItem('admin_hq_active_tab');
+    if (savedTab && document.getElementById(savedTab)) {
+        switchAdminTab(savedTab);
+    }
+    document.querySelectorAll('#adminHqTabs button[data-bs-toggle="pill"]').forEach(btn => {
+        btn.addEventListener('shown.bs.tab', e => {
+            const targetId = (e.target.getAttribute('data-bs-target') || '').replace('#', '');
+            if (targetId) sessionStorage.setItem('admin_hq_active_tab', targetId);
+        });
+    });
+});
+</script>
+
 <style>
     @media print {
-
-        /* Hide UI elements not needed on paper */
-        .navbar,
-        .alert,
-        footer,
-        .d-print-none {
-            display: none !important;
-        }
-
-        /* Expand content to full width */
-        .container,
-        .row,
-        .col-lg-9 {
-            max-width: 100% !important;
-            width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-        }
-
-        /* Flatten cards for print */
-        .card {
-            border: none !important;
-            box-shadow: none !important;
-        }
-
-        .card-header {
-            display: none !important;
-        }
-
-        /* Add borders to table for readability */
-        table {
-            width: 100% !important;
-            border: 1px solid #000 !important;
-            border-collapse: collapse !important;
-        }
-
-        th,
-        td {
-            border: 1px solid #000 !important;
-            padding: 10px !important;
-            color: black !important;
-        }
-
-        /* Ensure badges print visibly */
-        .badge {
-            border: 1px solid #000 !important;
-            color: #000 !important;
-        }
-
-        /* Reveal the manual password column */
-        .d-print-table-cell {
-            display: table-cell !important;
-        }
+        .navbar, .alert, footer, .d-print-none { display: none !important; }
+        .tab-pane#adminTabPeople { display: block !important; opacity: 1 !important; }
+        .card { border: none !important; box-shadow: none !important; }
+        .card-header { display: none !important; }
+        table { width: 100% !important; border: 1px solid #000 !important; border-collapse: collapse !important; }
+        th, td { border: 1px solid #000 !important; padding: 10px !important; color: black !important; }
+        .badge { border: 1px solid #000 !important; color: #000 !important; }
+        .d-print-table-cell { display: table-cell !important; }
     }
 </style>
 {% endblock %}

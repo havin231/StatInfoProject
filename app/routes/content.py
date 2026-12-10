@@ -10,12 +10,16 @@ from app import db
 from app.models import (
     User, Subject, Page, Question, Resource, ExamResult,
     SystemCommand, SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
-    PrivateExam, PrivateQuestion, PrivateExamQuestion, GuestAccount, Student
+    PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
+    GuestAccount, Student, StudentTeacher
 )
 from app.forms import (
     SubjectForm, PageForm, QuestionForm, BulkImportForm, ResourceForm, PrivateExamCreateForm
 )
-from app.routes.helpers import can_edit_subject, generate_private_exam_token, get_reply_display_name
+from app.routes.helpers import (
+    can_edit_subject, generate_private_exam_token, get_reply_display_name,
+    find_account_by_email
+)
 
 content = Blueprint('content', __name__)
 
@@ -398,6 +402,7 @@ def delete_subject(subject_id):
         pe_ids = [pe.id for pe in PrivateExam.query.filter_by(subject_id=subj_record.id).all()]
         pq_ids = [pq.id for pq in PrivateQuestion.query.filter_by(subject_id=subj_record.id).all()]
         if pe_ids:
+            PrivateExamStudent.query.filter(PrivateExamStudent.private_exam_id.in_(pe_ids)).delete(synchronize_session=False)
             PrivateExamQuestion.query.filter(PrivateExamQuestion.private_exam_id.in_(pe_ids)).delete(synchronize_session=False)
         if pq_ids:
             PrivateExamQuestion.query.filter(PrivateExamQuestion.private_question_id.in_(pq_ids)).delete(synchronize_session=False)
@@ -614,41 +619,30 @@ def reply_page_comment(slug, page_id, comment_id):
             db.session.add(reply)
             db.session.commit()
 
-            # Dispatch personal portal notification + email (respecting teacher anonymity & mute toggle)
-            from sqlalchemy import func
+            # Dispatch personal portal notification + email via unified Student record
             from app.email_service import dispatch_portal_notification
             lesson_url = url_for('public.view_page', slug=slug, page_id=page_id) + '#comments-section'
 
-            guest_obj = (
-                GuestAccount.query.get(parent_comment.guest_account_id)
-                if parent_comment.guest_account_id else None
+            target_acc = (
+                Student.query.get(parent_comment.student_record_id)
+                if parent_comment.student_record_id else None
             )
-            if not guest_obj and parent_comment.author_email:
-                guest_obj = GuestAccount.query.filter(
-                    func.lower(GuestAccount.email) == parent_comment.author_email.lower()
-                ).first()
+            legacy_guest = None
+            if not target_acc and parent_comment.guest_account_id:
+                legacy_guest = GuestAccount.query.get(parent_comment.guest_account_id)
+                if legacy_guest and legacy_guest.email:
+                    target_acc = find_account_by_email(legacy_guest.email)
+            if not target_acc and parent_comment.author_email:
+                target_acc = find_account_by_email(parent_comment.author_email)
 
-            student_obj = (
-                Student.query.filter_by(linked_guest_account_id=guest_obj.id).first()
-                if guest_obj else None
-            )
-            if not student_obj and parent_comment.author_email:
-                student_obj = Student.query.filter(
-                    func.lower(Student.email) == parent_comment.author_email.lower()
-                ).first()
-
-            emailed_addrs = set()
-            for rec_type, rec_obj in (('guest', guest_obj), ('student', student_obj)):
-                if not rec_obj:
-                    continue
+            rec_obj = target_acc or legacy_guest
+            rec_type = target_acc.account_role if target_acc else ('guest' if legacy_guest else None)
+            if rec_obj and rec_type:
                 rec_lang = getattr(rec_obj, 'preferred_lang', 'en') or 'en'
                 replier_label = get_reply_display_name(reply, target_subject, rec_lang)
                 subj_label = target_subject.display_name(rec_lang)
                 page_label = target_page.display_title(rec_lang)
                 rec_email = (getattr(rec_obj, 'email', None) or '').strip().lower()
-                should_email = bool(rec_email and rec_email not in emailed_addrs)
-                if should_email:
-                    emailed_addrs.add(rec_email)
                 dispatch_portal_notification(
                     recipient_type=rec_type,
                     account_obj=rec_obj,
@@ -657,7 +651,7 @@ def reply_page_comment(slug, page_id, comment_id):
                     message=reply.comment_text,
                     sender_user_id=current_user.id,
                     related_url=lesson_url,
-                    email_template_key='portal_comment_reply' if should_email else None,
+                    email_template_key='portal_comment_reply' if rec_email else None,
                     email_context={
                         'replier': replier_label,
                         'subject': subj_label,
@@ -668,8 +662,8 @@ def reply_page_comment(slug, page_id, comment_id):
 
             flash(_('Reply posted.'), 'success')
             from app.automation_engine import emit_event
-            target_actor_type = 'guest' if guest_obj else ('student' if student_obj else '')
-            target_actor_id = guest_obj.id if guest_obj else (student_obj.id if student_obj else None)
+            target_actor_type = rec_type or ''
+            target_actor_id = rec_obj.id if rec_obj else None
             emit_event('comment_replied', {
                 'replier_name': get_reply_display_name(reply, target_subject, 'en'),
                 'author_name': parent_comment.author_name,
@@ -991,10 +985,62 @@ def delete_question(question_id):
 # SECTION 11: HIDDEN EXAMS QUESTION BANK SHEET & AUTO-GENERATED LINKS (v0.9.1)
 # ==============================================================================
 
+def _eligible_students_for_user(user_obj):
+    """Return enrolled Student records this staff user may assign to a hidden exam."""
+    if user_obj.is_admin:
+        return Student.query.filter_by(is_student=True).order_by(Student.name_en.asc()).all()
+    return (
+        Student.query
+        .join(StudentTeacher)
+        .filter(Student.is_student == True, StudentTeacher.teacher_id == user_obj.id)
+        .order_by(Student.name_en.asc())
+        .all()
+    )
+
+
+def _notify_students_hidden_exam(private_exam, students, teacher_user):
+    """Deliver portal notification + email with the hidden exam link and the student's 8-char code."""
+    if not students:
+        return 0
+    from app.email_service import dispatch_portal_notification
+    exam_url = url_for('public.take_private_exam', token=private_exam.access_token, _external=True)
+    sent_count = 0
+    for s in students:
+        s_lang = s.preferred_lang if s.preferred_lang in ('en', 'ku') else 'en'
+        exam_title = private_exam.display_title(s_lang)
+        subj_name = private_exam.subject.display_name(s_lang) if private_exam.subject else ''
+        t_name = teacher_user.display_name(s_lang)
+        dispatch_portal_notification(
+            recipient_type='student',
+            account_obj=s,
+            notification_type='hidden_exam_assigned',
+            title=_('Hidden Exam Assigned: %(title)s', title=exam_title),
+            message=_(
+                'Your teacher %(teacher)s assigned you the hidden exam "%(title)s" (%(subject)s).\n'
+                'Exam Link: %(url)s\nYour 8-Char Access Code: %(code)s',
+                teacher=t_name, title=exam_title, subject=subj_name, url=exam_url, code=s.student_code
+            ),
+            sender_user_id=teacher_user.id,
+            related_url=url_for('public.take_private_exam', token=private_exam.access_token),
+            email_template_key='hidden_exam_assigned' if s.email else None,
+            email_context={
+                'name': s.display_name(s_lang),
+                'teacher_name': t_name,
+                'subject_name': subj_name,
+                'exam_title': exam_title,
+                'exam_url': exam_url,
+                'code': s.student_code,
+            },
+            force_email=True,
+        )
+        sent_count += 1
+    return sent_count
+
+
 @content.route('/teacher/builder/private_exams', methods=['GET'])
 @login_required
 def builder_private_exams():
-    """Dedicated Hidden Quiz & Exam Question Bank Sheet + Auto-Generated Exam Links."""
+    """Dedicated Hidden Quiz & Exam Question Bank Sheet + Auto-Generated Per-Student Exam Links."""
     sid_param = request.args.get('subject', type=int)
     if not sid_param:
         abort(404)
@@ -1007,6 +1053,16 @@ def builder_private_exams():
     ).order_by(PrivateExam.created_at.desc()).all()
 
     exams_meta = [{'id': pe.id, 'title': pe.title, 'title_kurdish': pe.title_kurdish or ''} for pe in private_exams]
+
+    eligible_students = _eligible_students_for_user(current_user)
+    exam_assigned_ids = {
+        pe.id: {s.id for s in pe.assigned_students}
+        for pe in private_exams
+    }
+    exam_assigned_students = {
+        pe.id: list(pe.assigned_students)
+        for pe in private_exams
+    }
 
     all_pqs = PrivateQuestion.query.filter_by(
         subject_id=target_subject.id
@@ -1035,6 +1091,9 @@ def builder_private_exams():
         subject=target_subject,
         private_exams=private_exams,
         exams_meta=exams_meta,
+        eligible_students=eligible_students,
+        exam_assigned_ids=exam_assigned_ids,
+        exam_assigned_students=exam_assigned_students,
         questions_json=pqs_json,
         exam_form=PrivateExamCreateForm(),
         import_form=BulkImportForm()
@@ -1044,13 +1103,32 @@ def builder_private_exams():
 @content.route('/teacher/private_exam/<int:subject_id>/create', methods=['POST'])
 @login_required
 def create_private_exam(subject_id):
-    """Create a new hidden exam link with an auto-generated access token."""
+    """Create a hidden exam link restricted to chosen students and email them link + code."""
     target_subject = Subject.query.get_or_404(subject_id)
     if not can_edit_subject(target_subject):
         abort(403)
 
     form = PrivateExamCreateForm()
     if form.validate_on_submit():
+        eligible = _eligible_students_for_user(current_user)
+        eligible_by_id = {s.id: s for s in eligible}
+
+        select_all = request.form.get('select_all_students') in ('on', '1', 'true')
+        if select_all:
+            selected_students = eligible
+        else:
+            raw_ids = request.form.getlist('student_ids')
+            seen_ids = set()
+            selected_students = []
+            for raw_id in raw_ids:
+                try:
+                    sid = int(raw_id)
+                except ValueError:
+                    continue
+                if sid in eligible_by_id and sid not in seen_ids:
+                    seen_ids.add(sid)
+                    selected_students.append(eligible_by_id[sid])
+
         token = generate_private_exam_token(16)
         new_pe = PrivateExam(
             subject_id=target_subject.id,
@@ -1058,12 +1136,21 @@ def create_private_exam(subject_id):
             title_kurdish=form.title_kurdish.data.strip() if form.title_kurdish.data else None,
             access_token=token,
             is_active=True,
+            restrict_to_assigned_students=True,
             created_by_id=current_user.id
         )
         try:
             db.session.add(new_pe)
+            db.session.flush()
+            for stu in selected_students:
+                db.session.add(PrivateExamStudent(private_exam_id=new_pe.id, student_id=stu.id))
             db.session.commit()
-            flash(_('Hidden exam "%(title)s" created with a new link.', title=new_pe.title), 'success')
+            notified = _notify_students_hidden_exam(new_pe, selected_students, current_user)
+            flash(
+                _('Hidden exam "%(title)s" created for %(count)s student(s) (%(notified)s notified with link & code).',
+                  title=new_pe.title, count=len(selected_students), notified=notified),
+                'success'
+            )
         except Exception as e:
             db.session.rollback()
             flash(_('Error creating hidden exam: %(error)s', error=str(e)), 'danger')
@@ -1073,6 +1160,60 @@ def create_private_exam(subject_id):
                 flash(str(err), 'danger')
 
     return redirect(url_for('content.builder_private_exams', subject=target_subject.id))
+
+
+@content.route('/teacher/private_exam/<int:exam_id>/students', methods=['POST'])
+@login_required
+def update_private_exam_students(exam_id):
+    """Update the assigned student list for a hidden exam and notify newly added students."""
+    pe = PrivateExam.query.get_or_404(exam_id)
+    if not can_edit_subject(pe.subject):
+        abort(403)
+
+    eligible = _eligible_students_for_user(current_user)
+    eligible_by_id = {s.id: s for s in eligible}
+
+    select_all = request.form.get('select_all_students') in ('on', '1', 'true')
+    if select_all:
+        new_sids = list(eligible_by_id.keys())
+    else:
+        new_sids = []
+        for raw_id in request.form.getlist('student_ids'):
+            try:
+                sid = int(raw_id)
+            except ValueError:
+                continue
+            if sid in eligible_by_id and sid not in new_sids:
+                new_sids.append(sid)
+
+    existing_links = PrivateExamStudent.query.filter_by(private_exam_id=pe.id).all()
+    existing_sids = {lk.student_id for lk in existing_links}
+    target_set = set(new_sids)
+
+    try:
+        for lk in existing_links:
+            if lk.student_id in eligible_by_id and lk.student_id not in target_set:
+                db.session.delete(lk)
+        newly_added_students = []
+        for sid in new_sids:
+            if sid not in existing_sids:
+                db.session.add(PrivateExamStudent(private_exam_id=pe.id, student_id=sid))
+                newly_added_students.append(eligible_by_id[sid])
+        pe.restrict_to_assigned_students = True
+        db.session.commit()
+
+        if newly_added_students:
+            _notify_students_hidden_exam(pe, newly_added_students, current_user)
+        flash(
+            _('Updated assigned students for "%(title)s" (%(added)s new student(s) emailed).',
+              title=pe.title, added=len(newly_added_students)),
+            'success'
+        )
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error updating assigned students: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('content.builder_private_exams', subject=pe.subject_id))
 
 
 @content.route('/teacher/private_exam/<int:exam_id>/regenerate_link', methods=['POST'])
@@ -1105,6 +1246,7 @@ def delete_private_exam(exam_id):
     subj_id = pe.subject_id
     try:
         ExamResult.query.filter_by(private_exam_id=pe.id).update({'private_exam_id': None})
+        PrivateExamStudent.query.filter_by(private_exam_id=pe.id).delete()
         PrivateExamQuestion.query.filter_by(private_exam_id=pe.id).delete()
         db.session.delete(pe)
         db.session.commit()

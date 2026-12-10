@@ -1,7 +1,10 @@
+import json
+import re
 import secrets
 from flask import url_for
 from flask_login import current_user
 from flask_babel import gettext as _
+from sqlalchemy import func
 
 
 def can_edit_subject(subject, user=current_user):
@@ -88,34 +91,57 @@ def generate_unique_portal_code():
             return code
 
 
+def find_account_by_email(raw_email):
+    """Return the unified Guest/Student record matching normalized email (case-insensitive), or None."""
+    email = (raw_email or '').strip().lower()
+    if not email:
+        return None
+    from app.models import Student
+    return Student.query.filter(func.lower(Student.email) == email).first()
+
+
+def find_account_by_code(raw_code):
+    """Return the unified Guest/Student record matching uppercase 8-char access code, or None."""
+    code = (raw_code or '').strip().upper()
+    if not code:
+        return None
+    from app.models import Student
+    return Student.query.filter(func.upper(Student.student_code) == code).first()
+
+
 def find_guest_by_email(raw_email):
     """
-    Return the first Guest record matching a normalized email address across
-    GuestAccount, legacy CommentGuest, or legacy ExamGuest.
+    Return the first account/guest record matching a normalized email address across
+    unified Student, legacy GuestAccount, legacy CommentGuest, or legacy ExamGuest.
     """
     email = (raw_email or '').strip().lower()
     if not email:
         return None
-    from app.models import GuestAccount, CommentGuest, ExamGuest
-    ga = GuestAccount.query.filter_by(email=email).first()
+    from app.models import Student, GuestAccount, CommentGuest, ExamGuest
+    uni = Student.query.filter(func.lower(Student.email) == email).first()
+    if uni:
+        return uni
+    ga = GuestAccount.query.filter(func.lower(GuestAccount.email) == email).first()
     if ga:
         return ga
-    cg = CommentGuest.query.filter_by(email=email).first()
+    cg = CommentGuest.query.filter(func.lower(CommentGuest.email) == email).first()
     if cg:
         return cg
-    return ExamGuest.query.filter_by(email=email).first()
+    return ExamGuest.query.filter(func.lower(ExamGuest.email) == email).first()
 
 
 def resolve_guest_by_code(raw_code):
     """
-    Look up an 8-char Guest Code across GuestAccount ('unified'),
-    legacy CommentGuest ('comment_legacy'), and legacy ExamGuest ('exam_legacy').
-    Returns (kind_str, obj) or (None, None).
+    Look up an 8-char code across unified Student, legacy GuestAccount,
+    legacy CommentGuest, and legacy ExamGuest. Returns (kind_str, obj) or (None, None).
     """
     code = (raw_code or '').strip().upper()
     if not code:
         return None, None
-    from app.models import GuestAccount, CommentGuest, ExamGuest
+    from app.models import Student, GuestAccount, CommentGuest, ExamGuest
+    uni = Student.query.filter(func.upper(Student.student_code) == code).first()
+    if uni:
+        return ('student' if uni.is_student else 'unified'), uni
     ga = GuestAccount.query.filter_by(guest_code=code).first()
     if ga:
         return 'unified', ga
@@ -141,11 +167,11 @@ def generate_private_exam_token(length=16):
 
 def can_student_access_subject(student, subject):
     """
-    Verify that a Student is authorized to take hidden/restricted exams in `subject`.
+    Verify that a Student (is_student=True) is authorized to take hidden/restricted exams in `subject`.
     Returns True if `StudentTeacher` links `student.id` to `subject.teacher_id` OR to
     any teacher currently assigned to `subject` via `SubjectTeacher`.
     """
-    if not student or not subject:
+    if not student or not bool(getattr(student, 'is_student', True)) or not subject:
         return False
     from app.models import StudentTeacher, SubjectTeacher
     subject_teacher_ids = {
@@ -162,6 +188,203 @@ def can_student_access_subject(student, subject):
         StudentTeacher.teacher_id.in_(subject_teacher_ids)
     ).first()
     return link is not None
+
+
+def can_student_access_private_exam(student, private_exam):
+    """
+    Verify whether a unified account is permitted to open & submit a hidden `PrivateExam`.
+    - Guests (is_student=False) are ALWAYS denied.
+    - When `restrict_to_assigned_students` is True, only explicitly assigned students
+      in `PrivateExamStudent` are permitted.
+    - Legacy pre-v0.9.7 exams (restrict_to_assigned_students=False) fall back to
+      `can_student_access_subject`.
+    """
+    if not student or not bool(getattr(student, 'is_student', False)) or not private_exam:
+        return False
+    if bool(getattr(private_exam, 'restrict_to_assigned_students', False)):
+        from app.models import PrivateExamStudent
+        return PrivateExamStudent.query.filter_by(
+            private_exam_id=private_exam.id,
+            student_id=student.id
+        ).first() is not None
+    return can_student_access_subject(student, private_exam.subject)
+
+
+CONTACT_TYPE_DEFAULTS = {
+    'email': {'label_en': 'Email', 'label_ku': 'ئیمەیڵ', 'icon': 'fas fa-envelope', 'color': 'primary'},
+    'phone': {'label_en': 'Phone', 'label_ku': 'ژمارەی مۆبایل', 'icon': 'fas fa-phone', 'color': 'success'},
+    'facebook': {'label_en': 'Facebook', 'label_ku': 'فەیسبووک', 'icon': 'fab fa-facebook', 'color': 'primary'},
+    'instagram': {'label_en': 'Instagram', 'label_ku': 'ئینستاگرام', 'icon': 'fab fa-instagram', 'color': 'danger'},
+    'x': {'label_en': 'X', 'label_ku': 'ئێکس (X)', 'icon': 'fab fa-x-twitter', 'color': 'secondary'},
+    'whatsapp': {'label_en': 'WhatsApp', 'label_ku': 'واتساپ', 'icon': 'fab fa-whatsapp', 'color': 'success'},
+    'telegram': {'label_en': 'Telegram', 'label_ku': 'تێلیگرام', 'icon': 'fab fa-telegram', 'color': 'info'},
+    'youtube': {'label_en': 'YouTube', 'label_ku': 'یوتیوب', 'icon': 'fab fa-youtube', 'color': 'danger'},
+    'linkedin': {'label_en': 'LinkedIn', 'label_ku': 'لینکدئین', 'icon': 'fab fa-linkedin', 'color': 'primary'},
+    'website': {'label_en': 'Website', 'label_ku': 'ماڵپەڕ', 'icon': 'fas fa-globe', 'color': 'info'},
+    'custom': {'label_en': 'Link', 'label_ku': 'بەستەر', 'icon': 'fas fa-link', 'color': 'secondary'},
+}
+
+
+def normalize_contact_url(item_type, value, explicit_url=None):
+    """Build a safe clickable href (mailto:, tel:, or https://...) for a FooterContactItem."""
+    t = (item_type or 'custom').strip().lower()
+    raw_url = (explicit_url or '').strip()
+    raw_val = (value or '').strip()
+    target = raw_url or raw_val
+    if not target:
+        return None
+
+    low = target.lower()
+    if low.startswith(('javascript:', 'data:', 'vbscript:')):
+        return None
+
+    if t == 'email' and not raw_url:
+        clean_em = raw_val.replace('mailto:', '', 1).strip()
+        return f'mailto:{clean_em}' if '@' in clean_em else None
+    if t == 'phone' and not raw_url:
+        clean_ph = re.sub(r'[^0-9+\-() ]', '', raw_val.replace('tel:', '', 1)).strip()
+        digits = re.sub(r'[^0-9+]', '', clean_ph)
+        return f'tel:{digits}' if digits else None
+
+    if low.startswith(('http://', 'https://', 'mailto:', 'tel:')):
+        return target
+
+    handle = target.lstrip('@').strip('/')
+    if not handle:
+        return None
+    if t == 'facebook':
+        if 'facebook.com' in low or 'fb.com' in low:
+            return f'https://{target.lstrip("/")}'
+        return f'https://facebook.com/{handle}'
+    if t == 'instagram':
+        if 'instagram.com' in low:
+            return f'https://{target.lstrip("/")}'
+        return f'https://instagram.com/{handle}'
+    if t == 'x':
+        if 'x.com' in low or 'twitter.com' in low:
+            return f'https://{target.lstrip("/")}'
+        return f'https://x.com/{handle}'
+    if t == 'telegram':
+        if 't.me' in low or 'telegram.me' in low:
+            return f'https://{target.lstrip("/")}'
+        return f'https://t.me/{handle}'
+    if t == 'whatsapp':
+        digits = re.sub(r'[^0-9]', '', handle)
+        return f'https://wa.me/{digits}' if digits else f'https://{target}'
+
+    return f'https://{target}'
+
+
+DEFAULT_FOOTER_CONFIG = {
+    'heading_en': 'Connect With Us',
+    'heading_ku': 'پەیوەندیمان پێوە بکە',
+    'layout': 'pills',
+    'button_style': 'outline',
+    'show_feedback_btn': True,
+    'feedback_label_en': 'Send Feedback',
+    'feedback_label_ku': 'ناردنی فیدباک',
+}
+
+
+def get_footer_config():
+    """Return global Admin-editable footer appearance settings from SiteInfo('footer_config')."""
+    from app.models import SiteInfo
+    cfg = dict(DEFAULT_FOOTER_CONFIG)
+    try:
+        rec = SiteInfo.query.filter_by(key='footer_config').first()
+        if rec and (rec.content or '').strip():
+            parsed = json.loads(rec.content)
+            if isinstance(parsed, dict):
+                for k in DEFAULT_FOOTER_CONFIG:
+                    if k in parsed and parsed[k] is not None:
+                        cfg[k] = parsed[k]
+    except Exception:
+        pass
+    return cfg
+
+
+def ensure_default_footer_contacts():
+    """Seed the 5 starter footer contact items (Email, Phone, Facebook, Instagram, X) when empty."""
+    from app import db
+    from app.models import EmailSettings, FooterContactItem
+    existing = FooterContactItem.query.order_by(
+        FooterContactItem.sort_order.asc(), FooterContactItem.id.asc()
+    ).all()
+    if existing:
+        return existing
+    try:
+        es = EmailSettings.query.order_by(EmailSettings.id.asc()).first()
+        site_email = (es.sender_email if es and es.sender_email and not es.sender_email.endswith('.local') else '')
+        starter = [
+            FooterContactItem(
+                item_type='email',
+                label_en='Website Email',
+                label_ku='ئیمەیڵی ماڵپەڕ',
+                value=site_email,
+                url='',
+                icon_class='fas fa-envelope',
+                display_mode='icon_and_value',
+                color_style='primary',
+                is_visible=bool(site_email),
+                sort_order=1,
+            ),
+            FooterContactItem(
+                item_type='phone',
+                label_en='Phone',
+                label_ku='ژمارەی مۆبایل',
+                value='',
+                url='',
+                icon_class='fas fa-phone',
+                display_mode='icon_and_value',
+                color_style='success',
+                is_visible=False,
+                sort_order=2,
+            ),
+            FooterContactItem(
+                item_type='facebook',
+                label_en='Facebook',
+                label_ku='فەیسبووک',
+                value='',
+                url='',
+                icon_class='fab fa-facebook',
+                display_mode='icon_and_label',
+                color_style='primary',
+                is_visible=False,
+                sort_order=3,
+            ),
+            FooterContactItem(
+                item_type='instagram',
+                label_en='Instagram',
+                label_ku='ئینستاگرام',
+                value='',
+                url='',
+                icon_class='fab fa-instagram',
+                display_mode='icon_and_label',
+                color_style='danger',
+                is_visible=False,
+                sort_order=4,
+            ),
+            FooterContactItem(
+                item_type='x',
+                label_en='X',
+                label_ku='ئێکس (X)',
+                value='',
+                url='',
+                icon_class='fab fa-x-twitter',
+                display_mode='icon_and_label',
+                color_style='secondary',
+                is_visible=False,
+                sort_order=5,
+            ),
+        ]
+        db.session.add_all(starter)
+        db.session.commit()
+        return FooterContactItem.query.order_by(
+            FooterContactItem.sort_order.asc(), FooterContactItem.id.asc()
+        ).all()
+    except Exception:
+        db.session.rollback()
+        return []
 
 
 def _should_show_teacher_in_comment(comment, subject):

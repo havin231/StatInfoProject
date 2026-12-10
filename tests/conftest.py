@@ -18,14 +18,65 @@ class TestConfig(Config):
     RATELIMIT_ENABLED = False
 
 
-def verify_otp_for_email(app, client, email, purpose='guest'):
-    """Request a real 6-digit OTP via /api/email/send-otp and return it from the app outbox."""
+def verify_otp_for_email(app, client, email, purpose='teacher_apply'):
+    """Request a real 6-digit OTP via /api/email/send-otp (staff/teacher_apply) and return it."""
     resp = client.post('/api/email/send-otp', json={'email': email, 'purpose': purpose})
     assert resp.status_code == 200, f"OTP send failed: {resp.get_data(as_text=True)}"
     key = f"{purpose}:{email.strip().lower()}"
     otp = app.extensions['last_otp_by_email'][key]
     assert len(otp) == 6
     return otp
+
+
+def signup_and_login_guest(
+    client,
+    email,
+    name_en='Guest Learner',
+    name_ku='میوانی تاقیکردنەوە',
+    birth_date='2003-05-10',
+    gender='male',
+    bio_en='',
+    bio_ku='',
+):
+    """Sign up (or reuse) a Guest Student record using the v0.9.7 8-char code portal flow and log in."""
+    from app.models import Student
+    norm = email.strip().lower()
+    existing = Student.query.filter_by(email=norm).first()
+    if not existing:
+        resp = client.post(
+            '/portal/signup',
+            data={
+                'email': norm,
+                'name_en': name_en,
+                'name_ku': name_ku or name_en,
+                'birth_date': birth_date,
+                'gender': gender,
+                'bio_en': bio_en,
+                'bio_ku': bio_ku,
+            },
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        existing = Student.query.filter_by(email=norm).first()
+    assert existing is not None, f'Failed to create/find portal account for {norm}'
+    login_resp = client.post(
+        '/portal/access',
+        data={'email': norm, 'access_code': existing.student_code},
+        follow_redirects=True,
+    )
+    assert login_resp.status_code == 200
+    return existing, existing.student_code
+
+
+def login_portal_account(client, email, code):
+    """Authenticate a client session as a Student or Guest via /portal/access."""
+    resp = client.post(
+        '/portal/access',
+        data={'email': email.strip().lower(), 'access_code': code.strip().upper()},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    return resp
 
 
 @pytest.fixture(scope='function')

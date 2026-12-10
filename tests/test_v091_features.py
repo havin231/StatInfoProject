@@ -23,7 +23,7 @@ from app.models import (
     PrivateExam, PrivateQuestion, PrivateExamQuestion,
     CommentGuest, ExamGuest, GuestAccount
 )
-from tests.conftest import verify_otp_for_email
+from tests.conftest import verify_otp_for_email, signup_and_login_guest, login_portal_account
 
 
 def _make_teacher(db, username, email, pw='teacher2pw'):
@@ -90,22 +90,16 @@ def test_comment_modal_outside_cards_and_direct_teacher_comments(app, client, db
     guest_page = client.get(f'/subject/{sample_subject.slug}/page/{sample_page.id}')
     html = guest_page.data.decode('utf-8')
     assert 'id="commentsCollapse"' in html
-    assert 'id="commentDetailsModal"' in html
-    # #commentDetailsModal is placed after the closing card containers
-    assert html.index('id="commentsCollapse"') < html.index('id="commentDetailsModal"')
-    assert 'document.body.appendChild(modalEl)' in html
+    assert 'Sign In / Sign Up to Comment' in html
 
-    # Visitor posts a comment with real verified email + OTP
-    otp = verify_otp_for_email(app, client, 'soran91@example.com')
+    # Signed-in Guest posts a comment directly using their account profile
+    signup_and_login_guest(client, 'soran91@example.com', name_en='Soran', birth_date='2004-08-08')
     client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'author_name': 'Soran',
-        'author_email': 'soran91@example.com',
-        'email_otp': otp,
-        'author_birth_date': '2004-08-08',
         'comment_text': 'Question from guest',
     })
     guest_comment = PageComment.query.filter_by(author_name='Soran').first()
     assert guest_comment is not None
+    client.get('/portal/logout')
 
     # Assigned teacher posts a direct top-level comment (NO author_name or birth_date sent)
     client.post('/login', data={'email': 'teacher@test.com', 'password': 'teacher123'})
@@ -191,12 +185,12 @@ def test_hidden_exam_question_bank_and_multi_links(client, db, admin_user, teach
     client.post('/login', data={'email': 'teacher@test.com', 'password': 'teacher123'})
     assert client.get(f'/teacher/builder/private_exams?subject={sample_subject.id}').status_code == 200
 
-    # Create two hidden exam links
+    # Create two hidden exam links (select all teacher's students so Zana is authorized)
     client.post(f'/teacher/private_exam/{sample_subject.id}/create', data={
-        'title': 'Group A Hidden Exam', 'title_kurdish': 'تاقیکردنەوەی گرووپی A',
+        'title': 'Group A Hidden Exam', 'title_kurdish': 'تاقیکردنەوەی گرووپی A', 'select_all_students': 'on',
     })
     client.post(f'/teacher/private_exam/{sample_subject.id}/create', data={
-        'title': 'Group B Hidden Quiz', 'title_kurdish': 'کویزی گرووپی B',
+        'title': 'Group B Hidden Quiz', 'title_kurdish': 'کویزی گرووپی B', 'select_all_students': 'on',
     })
     pe_a = PrivateExam.query.filter_by(title='Group A Hidden Exam').first()
     pe_b = PrivateExam.query.filter_by(title='Group B Hidden Quiz').first()
@@ -228,11 +222,17 @@ def test_hidden_exam_question_bank_and_multi_links(client, db, admin_user, teach
     assert exp.status_code == 200 and 'Shared Q1' in exp.data.decode('utf-8-sig')
     client.get('/logout')
 
-    # Guest hits hidden exam link -> gated, NOT questions
+    # Anonymous visitor hitting hidden exam link redirects to portal login; signed-in Guest is blocked 403
+    anon_gated = client.get(f'/exam/link/{pe_a.access_token}')
+    assert anon_gated.status_code == 302
+    assert '/portal/access' in anon_gated.headers['Location']
+
+    signup_and_login_guest(client, 'unauth.guest@example.com', name_en='Unauth Guest')
     gated = client.get(f'/exam/link/{pe_a.access_token}')
-    assert gated.status_code == 200
+    assert gated.status_code == 403
     assert b'Shared Q1' not in gated.data
     assert b'Student Code' in gated.data
+    client.get('/portal/logout')
 
     # Unlock with Student Code and submit
     unlock = client.post(f'/exam/link/{pe_a.access_token}/unlock', data={'student_code': 'HIDDEN99'}, follow_redirects=True)
@@ -355,50 +355,45 @@ def test_optional_comment_guest_code_generation_and_reuse(app, client, db, teach
     db.session.add(eg)
     db.session.commit()
 
-    # 1. Missing email/OTP -> blocked cleanly (no GuestAccount created)
-    client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Nadia', 'author_birth_date': '2004-04-04',
-        'comment_text': 'No email provided',
+    # 1. Missing required details on signup -> blocked cleanly (no Student/Guest created)
+    client.post('/portal/signup', data={
+        'name_en': 'Nadia', 'name_ku': 'نادیە', 'email': 'nadia@example.com', 'birth_date': '',
     })
-    assert GuestAccount.query.count() == 0
+    assert Student.query.filter_by(email='nadia@example.com').count() == 0
 
-    # 2. Verified real email + OTP -> 8-char unified GuestAccount code auto-generated & emailed/flashed
-    otp = verify_otp_for_email(app, client, 'hoshiar@example.com')
+    # 2. Portal Sign Up -> 8-char unified Guest code auto-generated & emailed (no 6-digit OTP)
+    ga, ga_code = signup_and_login_guest(
+        client, 'hoshiar@example.com', name_en='Hoshiar', birth_date='2003-03-03', bio_en='Enjoys calculus'
+    )
+    assert ga.is_student is False and len(ga_code) == 8
     resp_gen = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'details',
-        'author_name': 'Hoshiar', 'author_email': 'hoshiar@example.com', 'email_otp': otp,
-        'author_birth_date': '2003-03-03',
-        'personality_info': 'Enjoys calculus',
         'comment_text': 'First comment with code',
     }, follow_redirects=True)
-    assert GuestAccount.query.count() == 1
-    ga = GuestAccount.query.first()
-    assert len(ga.guest_code) >= 8
-    assert ga.guest_code.encode() in resp_gen.data
+    assert resp_gen.status_code == 200
+    assert b'First comment with code' in resp_gen.data
+    client.get('/portal/logout')
 
-    # 3. Reuse unified GuestAccount code without re-entering email/name/DOB
+    # 3. Reuse unified Guest 8-char code via Email + Code sign in without re-entering DOB/details
+    login_portal_account(client, 'hoshiar@example.com', ga_code)
     resp_reuse = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'code',
-        'comment_guest_code': ga.guest_code,
         'comment_text': 'Second comment via saved code',
     }, follow_redirects=True)
     assert resp_reuse.status_code == 200
     assert b'Second comment via saved code' in resp_reuse.data
     c2 = PageComment.query.filter_by(comment_text='Second comment via saved code').first()
-    assert c2 is not None and c2.guest_account_id == ga.id and c2.author_name == 'Hoshiar'
+    assert c2 is not None and c2.student_record_id == ga.id and c2.author_name == 'Hoshiar'
+    client.get('/portal/logout')
 
-    # 4. Legacy ExamGuest code MUST NOT work for comment codes
-    bad = client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'guest_mode': 'code',
-        'comment_guest_code': 'EXAMONLY1',
-        'comment_text': 'Cross-table should fail',
+    # 4. Legacy ExamGuest code MUST NOT work for portal login
+    bad = client.post('/portal/access', data={
+        'email': 'hoshiar@example.com',
+        'access_code': 'EXAMONLY1',
     }, follow_redirects=True)
-    assert b'Invalid Guest Code' in bad.data
+    assert b'Incorrect 8-character code' in bad.data
 
 
 def test_optional_exam_guest_code_reuse_separation_and_21csv_backup(app, client, db, admin_user, teacher_user, sample_subject, sample_page, sample_questions):
-    """Unified GuestAccount codes are auto-generated on verified email, reusable for public exams/quizzes, blocked on hidden student exams, and preserved in 26-CSV backup."""
+    """Unified Guest 8-char codes work across public exams/quizzes, stay blocked on hidden student exams, and preserve 34-CSV backup."""
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
     quiz_q = Question(question_text='Quiz Q1', option_a='A', option_b='B', option_c='C', option_d='D',
                       correct_answer='A', subject_id=sample_subject.id, page_id=sample_page.id)
@@ -411,46 +406,40 @@ def test_optional_exam_guest_code_reuse_separation_and_21csv_backup(app, client,
     db.session.add(PrivateExamQuestion(private_exam_id=pe.id, private_question_id=pq.id))
     db.session.commit()
 
-    # 1. Missing email/OTP -> blocked cleanly (no GuestAccount created)
-    client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest', 'taker_birth_date': '2003-01-01', 'taker_gender': 'female',
+    # 1. Unauthenticated exam POST redirects to portal access
+    anon_sub = client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         f'q_{sample_questions[0].id}': 'A',
     })
-    assert GuestAccount.query.count() == 0
+    assert anon_sub.status_code == 302
+    assert '/portal/access' in anon_sub.headers['Location']
 
-    # 2. Verified real email + OTP -> 8-char unified GuestAccount created, NOT Student
-    otp = verify_otp_for_email(app, client, 'guesttaker@example.com')
+    # 2. Portal Guest sign up -> unified Guest (is_student=False), NOT enrolled Student
+    ga, ga_code = signup_and_login_guest(
+        client, 'guesttaker@example.com', name_en='Guest Taker', birth_date='2001-09-09', gender='male'
+    )
+    assert Student.query.filter_by(is_student=False).count() == 1
+    assert Student.query.filter_by(is_student=True).count() == 0
     gen_resp = client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest', 'taker_name': 'Guest Taker', 'taker_email': 'guesttaker@example.com',
-        'email_otp': otp, 'taker_birth_date': '2001-09-09', 'taker_gender': 'male',
         f'q_{sample_questions[0].id}': 'A', f'q_{sample_questions[1].id}': 'A', f'q_{sample_questions[2].id}': 'A',
     }, follow_redirects=True)
-    assert GuestAccount.query.count() == 1 and Student.query.count() == 0
-    ga = GuestAccount.query.first()
-    assert len(ga.guest_code) >= 8
-    assert ga.guest_code.encode() in gen_resp.data
+    assert b'Examination Submitted. Score: 3/4 (75%)' in gen_resp.data
+    assert len(ga_code) == 8
 
-    # 3. Reuse unified GuestAccount code on Lecture Quiz without re-entering email/DOB/gender
+    # 3. Signed-in Guest takes Lecture Quiz seamlessly with the same account
     reuse_resp = client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         'page_id': str(sample_page.id),
-        'taker_mode': 'guest_code',
-        'exam_guest_code': ga.guest_code,
         f'q_{quiz_q.id}': 'A',
     }, follow_redirects=True)
     assert b'Examination Submitted. Score: 1/1 (100%)' in reuse_resp.data
-    assert ExamResult.query.filter_by(page_id=sample_page.id, guest_account_id=ga.id).count() == 1
+    assert ExamResult.query.filter_by(page_id=sample_page.id, student_record_id=ga.id).count() == 1
 
-    # 4. Legacy CommentGuest code is rejected as Exam guest code
-    bad_gc = client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest_code', 'exam_guest_code': 'COMMONLY1', f'q_{sample_questions[0].id}': 'A',
-    }, follow_redirects=True)
-    assert b'Invalid Guest Code' in bad_gc.data
+    # 4. Guest account CANNOT unlock PrivateExam or student-only exam
+    deny_priv = client.post(f'/exam/link/{pe.access_token}/unlock', data={'student_code': ga_code}, follow_redirects=True)
+    assert deny_priv.status_code == 403
+    assert b'Access denied' in deny_priv.data
+    client.get('/portal/logout')
 
-    # 5. GuestAccount code CANNOT unlock PrivateExam or student-only exam
-    deny_priv = client.post(f'/exam/link/{pe.access_token}/unlock', data={'student_code': ga.guest_code}, follow_redirects=True)
-    assert b'Invalid or unauthorized Student Code' in deny_priv.data
-
-    # 6. Full 26-CSV backup -> wipe -> restore preserves PrivateExam, PrivateQuestion, PrivateExamQuestion, GuestAccount, CommentGuest, and privacy flags
+    # 5. Full 34-CSV backup -> wipe -> restore preserves PrivateExam, PrivateQuestion, PrivateExamQuestion, Guest, CommentGuest, and privacy flags
     teacher_user.profile_public = False
     teacher_user.profile_show_bio = False
     db.session.commit()
@@ -458,7 +447,7 @@ def test_optional_exam_guest_code_reuse_separation_and_21csv_backup(app, client,
     client.post('/login', data={'email': 'admin@test.com', 'password': 'admin123'})
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
-        assert len(set(zf.namelist())) == 32
+        assert len(set(zf.namelist())) == 34
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'})
     client.post('/setup', data={
@@ -472,7 +461,7 @@ def test_optional_exam_guest_code_reuse_separation_and_21csv_backup(app, client,
     assert PrivateExam.query.filter_by(access_token='PRIVTOKEN1234567').count() == 1
     assert PrivateQuestion.query.filter_by(question_text='Secret Q').count() == 1
     assert PrivateExamQuestion.query.count() == 1
-    assert GuestAccount.query.filter_by(guest_code=ga.guest_code).count() == 1
+    assert Student.query.filter_by(student_code=ga_code, is_student=False).count() == 1
     assert CommentGuest.query.filter_by(guest_code='COMMONLY1').count() == 1
     restored_t = User.query.filter_by(email='teacher@test.com').first()
     assert restored_t.profile_public is False and restored_t.profile_show_bio is False

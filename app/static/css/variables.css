@@ -1,54 +1,77 @@
-/* 
+/*
    =========================================
-   SCHOOL LMS - VARIABLES & THEMES
+   SCHOOL LMS - VARIABLES & HARMONIZED THEMES
    =========================================
 */
 
-/* 1. ROOT VARIABLES (The Foundation) */
 :root {
-    /* Semantic Color Names - Defaults */
-    --primary-hue: 80; /* Lime Green Base */
-    --primary-color: hsl(var(--primary-hue), 70%, 40%);
-    --primary-glow: hsl(var(--primary-hue), 70%, 40%, 0.5);
-    
-    --bg-body: #f8f9fa;
+    --primary-hue: 84;
+    --primary-color: #4d7c0f;
+    --primary-hover: #3f6212;
+    --primary-glow: rgba(77, 124, 15, 0.35);
+    --btn-primary-bg: #4d7c0f;
+    --btn-primary-text: #ffffff;
+    --btn-lime-bg: #84cc16;
+    --btn-lime-text: #0f172a;
+
+    --bg-body: #f1f5f9;
     --bg-card: #ffffff;
-    --text-main: #212529;
-    --text-muted: #6c757d;
-    
-    --border-radius: 12px;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f8fafc;
+    --text-main: #0f172a;
+    --text-muted: #475569;
+
+    --border-radius: 14px;
     --border-width: 1px;
-    --border-color: rgba(0,0,0,0.1);
-    
-    --shadow-sm: 0 2px 4px rgba(0,0,0,0.05);
-    --shadow-lg: 0 10px 15px rgba(0,0,0,0.1);
-    
+    --border-color: rgba(15, 23, 42, 0.12);
+
+    --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 12px 28px rgba(15, 23, 42, 0.12);
+
     --font-main: "Segoe UI", system-ui, -apple-system, sans-serif;
-    --backdrop-blur: 0px;
+    --backdrop-blur: 10px;
 }
 
-/* 2. THEME: ACADEMIC GLASS (Modern, Soft, Friendly) */
 [data-theme="glass"] {
-    --border-radius: 20px;
+    --border-radius: 16px;
     --font-main: "Segoe UI", system-ui, -apple-system, sans-serif;
     --backdrop-blur: 12px;
 }
 
-/* Glass - Light Mode */
+/* Academic Glass - Light Mode */
 [data-theme="glass"][data-bs-theme="light"] {
-    --bg-body: linear-gradient(135deg, #e0eaec 0%, #f0f2f5 100%);
-    --bg-card: rgba(255, 255, 255, 0.7); /* Translucent */
-    --border-color: rgba(255, 255, 255, 0.6);
-    --shadow-lg: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
-    --primary-color: #7ab800; /* Original School Lime */
+    --bg-body: linear-gradient(135deg, #e4eef1 0%, #f1f5f9 100%);
+    --bg-card: rgba(255, 255, 255, 0.88);
+    --bg-surface: #ffffff;
+    --bg-elevated: #f8fafc;
+    --border-color: rgba(15, 23, 42, 0.10);
+    --shadow-lg: 0 10px 30px rgba(15, 23, 42, 0.10);
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    --primary-color: #4d7c0f;
+    --primary-hover: #3f6212;
+    --btn-primary-bg: #4d7c0f;
+    --btn-primary-text: #ffffff;
+    --btn-lime-bg: #84cc16;
+    --btn-lime-text: #0f172a;
 }
 
-/* Glass - Dark Mode */
+/* Academic Glass - Dark Mode (High-Contrast Slate + Emerald) */
 [data-theme="glass"][data-bs-theme="dark"] {
-    --bg-body: linear-gradient(135deg, #1a1c20 0%, #0f1012 100%);
-    --bg-card: rgba(30, 30, 35, 0.6); /* Translucent Dark */
-    --border-color: rgba(255, 255, 255, 0.08);
-    --text-main: #e0e0e0;
-    --text-muted: #a0a0a0;
-    --primary-color: #9cdb24; /* Lighter Lime for contrast */
+    --bg-body: linear-gradient(135deg, #0b1120 0%, #111827 100%);
+    --bg-card: rgba(22, 30, 46, 0.88);
+    --bg-surface: #161e2e;
+    --bg-elevated: #1e293b;
+    --border-color: rgba(148, 163, 184, 0.18);
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+    --primary-color: #4ade80;
+    --primary-hover: #22c55e;
+    --primary-glow: rgba(74, 222, 128, 0.28);
+    --btn-primary-bg: #15803d;
+    --btn-primary-text: #ffffff;
+    --btn-lime-bg: #84cc16;
+    --btn-lime-text: #052e16;
 }

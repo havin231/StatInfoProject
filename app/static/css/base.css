@@ -1,4 +1,4 @@
-/* 
+/*
    =========================================
    SCHOOL LMS - BASE STYLES
    =========================================
@@ -7,7 +7,6 @@
 body {
     background: var(--bg-body);
     background-attachment: fixed;
-    /* Keeps gradient stable on scroll */
     color: var(--text-main);
     font-family: var(--font-main);
     transition: background 0.3s ease, color 0.3s ease;
@@ -25,5 +24,21 @@ h6 {
 }
 
 .text-highlight {
-    color: var(--primary-color);
+    color: var(--primary-color) !important;
+}
+
+[data-bs-theme="dark"] {
+    color-scheme: dark;
+    --bs-body-bg: #0f172a;
+    --bs-body-color: #f1f5f9;
+    --bs-secondary-color: #94a3b8;
+    --bs-tertiary-bg: #1e293b;
+    --bs-secondary-bg: #161e2e;
+    --bs-border-color: rgba(148, 163, 184, 0.20);
+}
+
+@media (max-width: 991.98px) {
+    body {
+        padding-bottom: 5.5rem;
+    }
 }

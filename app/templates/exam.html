@@ -30,114 +30,45 @@
                     <i class="fas fa-id-card me-2 text-primary"></i>{{ _('Participant Information') }}
                 </div>
                 <div class="card-body">
-                    {% if is_restricted and unlocked_student %}
-                        <input type="hidden" name="taker_mode" value="student">
+                    {% if unlocked_student %}
                         <input type="hidden" name="student_code" value="{{ unlocked_student.student_code }}">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <div>
                                 <span class="badge bg-success me-2"><i class="fas fa-check-circle me-1"></i>{{ _('Verified Student') }}</span>
                                 <strong class="text-body-emphasis">{{ unlocked_student.display_name(cur_lang) }}</strong>
+                                {% if unlocked_student.display_department(cur_lang) %}
                                 <span class="text-muted small ms-2">({{ unlocked_student.display_department(cur_lang) }})</span>
+                                {% endif %}
                             </div>
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border font-monospace">{{ unlocked_student.student_code }}</span>
                         </div>
-                    {% else %}
-                        {% if not is_restricted %}
-                        <div class="btn-group w-100 mb-3 flex-wrap" role="group">
-                            <input type="radio" class="btn-check" name="taker_mode" id="modeGuest" value="guest" {% if not unlocked_student %}checked{% endif %} onchange="switchTakerMode('guest')">
-                            <label class="btn btn-outline-primary btn-sm" for="modeGuest">
-                                <i class="fas fa-user me-1"></i>{{ _('Visitor / Guest') }}
-                            </label>
-
-                            <input type="radio" class="btn-check" name="taker_mode" id="modeGuestCode" value="guest_code" onchange="switchTakerMode('guest_code')">
-                            <label class="btn btn-outline-primary btn-sm" for="modeGuestCode">
-                                <i class="fas fa-key me-1"></i>{{ _('Guest Exam Code') }}
-                            </label>
-
-                            <input type="radio" class="btn-check" name="taker_mode" id="modeStudent" value="student" {% if unlocked_student %}checked{% endif %} onchange="switchTakerMode('student')">
-                            <label class="btn btn-outline-primary btn-sm" for="modeStudent">
-                                <i class="fas fa-graduation-cap me-1"></i>{{ _('I have a Student Code') }}
-                            </label>
-                        </div>
-                        {% else %}
-                        <input type="hidden" name="taker_mode" value="student">
-                        {% endif %}
-
-                        <!-- GUEST INTAKE FIELDS -->
-                        <div id="guestFields" {% if unlocked_student or is_restricted %}class="d-none"{% endif %}>
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ _('Name (Optional)') }}</label>
-                                    <input type="text" name="taker_name" id="taker_name" class="form-control form-control-sm" placeholder="{{ _('Optional') }}">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ _('Birth Date') }} <span class="text-danger">*</span></label>
-                                    <input type="date" name="taker_birth_date" id="taker_birth_date" class="form-control form-control-sm" {% if not unlocked_student and not is_restricted %}required{% endif %}>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ _('Gender') }} <span class="text-danger">*</span></label>
-                                    <select name="taker_gender" id="taker_gender" class="form-select form-select-sm" {% if not unlocked_student and not is_restricted %}required{% endif %}>
-                                        <option value="">{{ _('Select Gender') }}</option>
-                                        <option value="male">{{ _('Male') }}</option>
-                                        <option value="female">{{ _('Female') }}</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-8">
-                                    <label class="form-label small fw-bold">{{ _('Your Email') }} <span class="text-danger">*</span></label>
-                                    <div class="input-group input-group-sm">
-                                        <input type="email" name="taker_email" id="taker_email" class="form-control"
-                                            placeholder="name@example.com" {% if not unlocked_student and not is_restricted %}required{% endif %}>
-                                        {% if email_verification_required %}
-                                        <button type="button" class="btn btn-outline-primary"
-                                            onclick="window.sendEmailOtp('taker_email', 'guest', 'examOtpStatus', this)">
-                                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send 6-Digit Code') }}
-                                        </button>
-                                        {% endif %}
-                                    </div>
-                                    <div id="examOtpStatus" class="d-none"></div>
-                                </div>
-                                {% if email_verification_required %}
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ _('Email Verification Code') }} <span class="text-danger">*</span></label>
-                                    <input type="text" name="email_otp" id="taker_email_otp"
-                                        class="form-control form-control-sm font-monospace" maxlength="6" pattern="[0-9]{6}"
-                                        placeholder="{{ _('6-digit code') }}" {% if not unlocked_student and not is_restricted %}required{% endif %}>
-                                </div>
+                    {% elif portal_account %}
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <span class="badge {{ 'bg-primary' if portal_account.is_student else 'bg-info text-dark' }} me-2">
+                                    <i class="fas fa-user-check me-1"></i>
+                                    {{ _('Student') if portal_account.is_student else _('Guest') }}
+                                </span>
+                                <strong class="text-body-emphasis">{{ portal_account.display_name(cur_lang) }}</strong>
+                                {% if portal_account.email %}
+                                <span class="text-muted small ms-2">{{ portal_account.email }}</span>
                                 {% endif %}
                             </div>
-                            <div class="small text-muted mt-3">
-                                <i class="fas fa-key me-1 text-primary"></i>
-                                {{ _('Your unified 8-character Guest Code will be emailed automatically after submitting (separate from Student Codes).') }}
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border font-monospace">{{ portal_account.student_code }}</span>
+                        </div>
+                    {% elif is_staff_viewer %}
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <span class="badge bg-success me-2"><i class="fas fa-chalkboard-teacher me-1"></i>{{ _('Staff Preview') }}</span>
+                                <strong class="text-body-emphasis">{{ current_user.display_name(cur_lang) }}</strong>
                             </div>
                         </div>
-
-                        <!-- GUEST CODE FIELD -->
-                        <div id="guestCodeField" class="d-none">
-                            <label class="form-label small fw-bold">{{ _('8-Char Guest Code') }} <span class="text-danger">*</span></label>
-                            <input type="text" name="exam_guest_code" id="exam_guest_code"
-                                   class="form-control form-control-sm font-monospace text-uppercase mb-2"
-                                   placeholder="{{ _('Enter your 8-character Guest Code') }}">
-                            <div class="p-2 rounded border bg-body-tertiary">
-                                <div class="small text-muted mb-1">{{ _('Forgot your 8-char code? Resend it to your email:') }}</div>
-                                <div class="input-group input-group-sm">
-                                    <input type="email" id="examResendEmail" class="form-control" placeholder="name@example.com">
-                                    <button type="button" class="btn btn-outline-secondary"
-                                        onclick="window.resendGuestCode('examResendEmail', 'examResendStatus', this)">
-                                        <i class="fas fa-envelope me-1"></i>{{ _('Resend Code') }}
-                                    </button>
-                                </div>
-                                <div id="examResendStatus" class="d-none"></div>
-                            </div>
-                        </div>
-
-                        <!-- STUDENT CODE FIELD -->
-                        <div id="studentCodeField" {% if not unlocked_student and not is_restricted %}class="d-none"{% endif %}>
+                    {% else %}
+                        <div id="studentCodeField">
                             <label class="form-label small fw-bold">{{ _('Student Code') }} <span class="text-danger">*</span></label>
                             <input type="text" name="student_code" id="student_code"
                                    class="form-control form-control-sm font-monospace text-uppercase"
-                                   value="{{ unlocked_student.student_code if unlocked_student else '' }}"
-                                   placeholder="{{ _('Enter your 8+ character Student Code') }}"
-                                   {% if unlocked_student or is_restricted %}required{% endif %}>
+                                   placeholder="{{ _('Enter your 8-character Code') }}" required>
                         </div>
                     {% endif %}
                 </div>
@@ -177,7 +108,7 @@
                 <div class="display-1 text-warning mb-3"><i class="fas fa-clipboard-list"></i></div>
                 <h4>{{ _('No Questions Found') }}</h4>
                 <p>{{ _('There are no questions assigned to this exam/lecture yet.') }}</p>
-                <a href="/subject/{{ subject.slug }}" class="btn btn-outline-dark mt-3">{{ _('Go Back') }}</a>
+                <a href="/subject/{{ subject.slug }}" class="btn btn-outline-secondary mt-3">{{ _('Go Back') }}</a>
             </div>
             {% endfor %}
 

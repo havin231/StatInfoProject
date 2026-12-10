@@ -8,17 +8,18 @@ from app import db, bcrypt, limiter
 from app.models import (
     User, Subject, ExamResult, SiteInfo, Page, Question,
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
-    Student, PrivateExam, GuestAccount, CommentGuest, ExamGuest, FaqItem,
+    Student, PrivateExam, PrivateExamStudent, GuestAccount, CommentGuest, ExamGuest, FaqItem,
     TeacherRequest, ErrorReport, UserFeedback, calculate_age
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
-    can_edit_subject, can_student_access_subject, get_reply_display_name,
-    get_comment_author_profile_url, generate_unified_guest_code,
-    generate_unique_portal_code, find_guest_by_email, resolve_guest_by_code
+    can_edit_subject, can_student_access_subject, can_student_access_private_exam,
+    get_reply_display_name, get_comment_author_profile_url,
+    generate_unified_guest_code, find_account_by_email, find_account_by_code,
+    find_guest_by_email, resolve_guest_by_code
 )
 from app.email_service import (
-    validate_real_email, create_and_send_otp, verify_email_otp, send_templated_email,
+    validate_real_email, create_and_send_otp, send_templated_email,
     mirror_admin_notification_emails, mirror_comment_email_to_admins,
     parse_unsubscribe_token, log_security_event
 )
@@ -420,15 +421,24 @@ def view_page(slug, page_id):
     )
 
 
+def _current_viewer_portal_or_staff():
+    """Return `(is_staff, portal_role, portal_student_obj)` for the active viewer."""
+    if current_user.is_authenticated:
+        return True, None, None
+    from app.routes.portal import get_active_portal_account
+    acc_role, acc_obj = get_active_portal_account()
+    return False, acc_role, acc_obj
+
+
 @public.route('/subject/<slug>/page/<int:page_id>/comment', methods=['POST'])
 @limiter.limit("15/minute")
 def add_page_comment(slug, page_id):
     """
-    PUBLIC & STAFF LECTURE COMMENT SUBMISSION (v0.9.1)
+    LOGIN-GATED LECTURE COMMENT SUBMISSION (v0.9.7)
 
-    - Logged-in Teacher/Admin: posts directly with zero extra questions.
-    - Guest: supplies Name/Birth Date/Optional Personality (with optional 8-char code generation)
-      OR reuses a previously generated 8-char CommentGuest code.
+    - Logged-in Teacher/Admin: posts directly.
+    - Logged-in Portal Guest/Student: posts directly via unified Student record.
+    - Unauthenticated visitor: redirected to /portal/access?next=...&reason=comment.
     """
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
     target_lecture = Page.query.get_or_404(page_id)
@@ -440,21 +450,29 @@ def add_page_comment(slug, page_id):
         abort(404)
 
     dest_url = url_for('public.view_page', slug=slug, page_id=page_id) + '#comments-section'
+    is_staff, portal_role, portal_acc = _current_viewer_portal_or_staff()
 
-    # 1. Direct staff comment (logged-in Teacher or Admin — no extra info asked)
-    if current_user.is_authenticated:
-        comment_text = (request.form.get('comment_text') or '').strip()
-        if not comment_text:
-            flash(_('Comment text cannot be empty.'), 'danger')
-            return redirect(dest_url)
+    if not is_staff and not portal_acc:
+        flash(_('Please sign in with your email and 8-character code to post a comment.'), 'info')
+        return redirect(url_for('portal.portal_access', next=dest_url, reason='comment'))
 
+    comment_text = (request.form.get('comment_text') or '').strip()
+    if not comment_text:
+        flash(_('Comment text cannot be empty.'), 'danger')
+        return redirect(dest_url)
+    if len(comment_text) > 2000:
+        flash(_('Comment must be 2000 characters or fewer.'), 'danger')
+        return redirect(dest_url)
+
+    # 1. Direct staff comment (logged-in Teacher or Admin)
+    if is_staff:
         staff_comment = PageComment(
             page_id=target_lecture.id,
             parent_id=None,
             author_user_id=current_user.id,
             is_teacher_reply=True,
             is_read_by_admin=True,
-            author_name=current_user.username,
+            author_name=current_user.display_name('en'),
             author_birth_date=current_user.birth_date,
             author_age=current_user.age,
             comment_text=comment_text
@@ -464,8 +482,8 @@ def add_page_comment(slug, page_id):
             db.session.commit()
             from app.automation_engine import emit_event
             emit_event('comment_posted', {
-                'author_name': current_user.username,
-                'actor_name': current_user.username,
+                'author_name': current_user.display_name('en'),
+                'actor_name': current_user.display_name('en'),
                 'actor_type': 'user',
                 'actor_id': current_user.id,
                 'actor_email': current_user.email,
@@ -483,93 +501,18 @@ def add_page_comment(slug, page_id):
             flash(_('Error posting comment: %(error)s', error=str(e)), 'danger')
         return redirect(dest_url)
 
-    # 2. Guest Comment (Details + Email OTP + Auto-Emailed 8-Char Code OR Existing 8-Char Code)
-    guest_mode = (request.form.get('guest_mode') or 'details').strip().lower()
-    raw_comment_code = (request.form.get('comment_guest_code') or '').strip().upper()
-
-    guest_account_id = None
-    comment_guest_id = None
-    new_guest_obj = None
-    generated_code = None
-    author_name = None
-    author_email = None
-    birth_date = None
-    computed_age = None
-    personality_info = None
-    comment_text = None
-
-    if guest_mode == 'code' or raw_comment_code:
-        comment_text = (request.form.get('comment_text') or '').strip()
-        if not comment_text:
-            flash(_('Comment text cannot be empty.'), 'danger')
-            return redirect(dest_url)
-        kind, g_obj = resolve_guest_by_code(raw_comment_code)
-        if kind not in ('unified', 'comment_legacy') or not g_obj:
-            flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
-            return redirect(dest_url)
-        if kind == 'unified':
-            guest_account_id = g_obj.id
-            author_name = g_obj.display_name()
-            author_email = g_obj.email
-            birth_date = g_obj.birth_date
-        else:
-            comment_guest_id = g_obj.id
-            author_name = g_obj.author_name
-            author_email = g_obj.email
-            birth_date = g_obj.author_birth_date
-        computed_age = calculate_age(birth_date)
-        personality_info = g_obj.personality_info
-    else:
-        form = CommentForm()
-        if not form.validate_on_submit():
-            for field_name, errors in form.errors.items():
-                for err in errors:
-                    flash(f"{err}", 'danger')
-            return redirect(dest_url)
-
-        email_ok, clean_email, email_err = validate_real_email(form.author_email.data)
-        if not email_ok:
-            flash(email_err, 'danger')
-            return redirect(dest_url)
-
-        if find_guest_by_email(clean_email):
-            flash(
-                _('This email has been used before. Please use your 8-character Guest Code instead, or click "Resend My Code".'),
-                'warning'
-            )
-            return redirect(dest_url)
-
-        otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'guest')
-        if not otp_ok:
-            flash(otp_err, 'danger')
-            return redirect(dest_url)
-
-        author_name = form.author_name.data.strip()
-        author_email = clean_email
-        birth_date = form.author_birth_date.data
-        computed_age = calculate_age(birth_date)
-        personality_info = form.personality_info.data.strip() if form.personality_info.data else None
-        comment_text = form.comment_text.data.strip()
-
-        generated_code = generate_unified_guest_code(8)
-        new_guest_obj = GuestAccount(
-            guest_code=generated_code,
-            portal_code=generate_unique_portal_code(),
-            email=clean_email,
-            email_verified=True,
-            name=author_name,
-            birth_date=birth_date,
-            personality_info=personality_info,
-        )
-        db.session.add(new_guest_obj)
-        db.session.flush()
-        guest_account_id = new_guest_obj.id
+    # 2. Authenticated Portal Guest or Student
+    author_name = portal_acc.display_name('en')
+    author_email = portal_acc.email
+    birth_date = portal_acc.birth_date
+    computed_age = portal_acc.age
+    personality_info = portal_acc.display_bio('en')
 
     new_comment = PageComment(
         page_id=target_lecture.id,
         parent_id=None,
-        guest_account_id=guest_account_id,
-        comment_guest_id=comment_guest_id,
+        student_record_id=portal_acc.id,
+        guest_account_id=portal_acc.linked_guest_account_id,
         is_teacher_reply=False,
         is_read_by_admin=False,
         author_name=author_name,
@@ -582,7 +525,8 @@ def add_page_comment(slug, page_id):
 
     detail_lines = [
         f"Subject: {target_subject.name} | Lesson: {target_lecture.title}",
-        f"By: {author_name}" + (f" ({author_email})" if author_email else "") + f" (Born: {birth_date.strftime('%Y-%m-%d')}, Age: {computed_age})"
+        f"By: {author_name} ({portal_role.title()} Code: {portal_acc.student_code})"
+        + (f" — Email: {author_email}" if author_email else "")
     ]
     if personality_info:
         detail_lines.append(f"About: {personality_info}")
@@ -614,43 +558,18 @@ def add_page_comment(slug, page_id):
         emit_event('comment_posted', {
             'author_name': author_name,
             'actor_name': author_name,
-            'actor_type': 'guest' if guest_account_id else '',
-            'actor_id': guest_account_id,
+            'actor_type': portal_role,
+            'actor_id': portal_acc.id,
             'actor_email': author_email,
             'author_email': author_email,
-            'author_type': 'guest',
+            'author_type': portal_role,
             'subject_id': target_subject.id,
             'page_id': target_lecture.id,
             'subject_name': target_subject.name,
             'lesson_title': target_lecture.title,
             'comment_text': comment_text,
         })
-        if generated_code and new_guest_obj:
-            emit_event('guest_registered', {
-                'name': author_name,
-                'actor_name': author_name,
-                'actor_type': 'guest',
-                'actor_id': new_guest_obj.id,
-                'actor_email': author_email,
-                'email': author_email,
-                'guest_code': generated_code,
-                'source': 'comment',
-            })
-        if generated_code and new_guest_obj:
-            send_templated_email(
-                'guest_unified_code',
-                author_email,
-                context={
-                    'name': author_name,
-                    'code': generated_code,
-                    'portal_code': new_guest_obj.portal_code or '',
-                    'email': author_email,
-                }
-            )
-            session['new_comment_guest_code'] = generated_code
-            flash(_('Your comment has been posted! Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_code, email=author_email), 'success')
-        else:
-            flash(_('Your comment has been posted!'), 'success')
+        flash(_('Your comment has been posted!'), 'success')
     except Exception as e:
         db.session.rollback()
         flash(_('Error posting comment: %(error)s', error=str(e)), 'danger')
@@ -667,7 +586,7 @@ def _resolve_unlocked_student(target_subject):
     code = (request.args.get('code') or session.get(f'unlocked_code_{target_subject.id}') or '').strip().upper()
     if not code:
         return None
-    candidate = Student.query.filter_by(student_code=code).first()
+    candidate = find_account_by_code(code)
     if candidate and can_student_access_subject(candidate, target_subject):
         return candidate
     return None
@@ -688,15 +607,19 @@ def _grade_questions_submission(expected_questions, form_data):
     return correct_choices_count, total_exam_questions, final_percentage
 
 
-def _handle_student_unlock(target_subject, dest_url):
-    """Shared handler to validate an 8+ char Student Code and store unlock session."""
+def _handle_student_unlock(target_subject, dest_url, private_exam=None):
+    """Shared handler to validate an 8-char Student Code and store unlock session."""
     raw_code = (request.form.get('student_code') or '').strip().upper()
     if not raw_code:
         flash(_('Please enter your Student Code.'), 'danger')
         return redirect(dest_url)
 
-    student = Student.query.filter_by(student_code=raw_code).first()
-    if not student or not can_student_access_subject(student, target_subject):
+    student = find_account_by_code(raw_code)
+    if private_exam is not None:
+        if not student or not can_student_access_private_exam(student, private_exam):
+            flash(_('Access denied: this Student Code is not assigned to this hidden exam.'), 'danger')
+            return redirect(dest_url)
+    elif not student or not can_student_access_subject(student, target_subject):
         flash(_('Invalid or unauthorized Student Code for this teacher/subject.'), 'danger')
         return redirect(dest_url)
 
@@ -708,7 +631,7 @@ def _handle_student_unlock(target_subject, dest_url):
 @public.route('/subject/<slug>/unlock_exam', methods=['POST'])
 @limiter.limit("20/minute")
 def unlock_exam(slug):
-    """Validate an 8+ char Student Code to unlock a hidden/restricted exam or quiz."""
+    """Validate an 8-char Student Code to unlock a hidden/restricted exam or quiz."""
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
     page_id = request.form.get('page_id', type=int)
     dest_url = (
@@ -722,7 +645,7 @@ def unlock_exam(slug):
 @public.route('/subject/<slug>/lecture/<int:page_id>/quiz')
 def take_exam(slug, page_id=None):
     """
-    EXAM ENGINE (DUAL MODE + BILINGUAL QUESTIONS + STUDENT-CODE GATE)
+    EXAM ENGINE (LOGIN-GATED + BILINGUAL QUESTIONS + STUDENT-CODE RESTRICTION)
     """
     lang = get_locale().language
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
@@ -737,20 +660,33 @@ def take_exam(slug, page_id=None):
         is_restricted = bool(lecture_record.quiz_student_only)
         active_questions = Question.query.filter_by(page_id=page_id).all()
         exam_title_text = _('Quiz: %(title)s', title=lecture_record.display_title(lang))
+        next_dest = url_for('public.take_exam', slug=slug, page_id=page_id)
+        reason = 'quiz'
     else:
         is_restricted = bool(target_subject.exam_student_only)
         active_questions = Question.query.filter_by(subject_id=target_subject.id).all()
         exam_title_text = _('%(name)s Final Examination', name=target_subject.display_name(lang))
+        next_dest = url_for('public.take_exam', slug=slug)
+        reason = 'exam'
 
+    is_staff, _portal_role, portal_acc = _current_viewer_portal_or_staff()
+    is_staff_viewer = is_staff and can_edit_subject(target_subject)
     unlocked_student = _resolve_unlocked_student(target_subject)
-    is_staff_viewer = current_user.is_authenticated and can_edit_subject(target_subject)
+    if not unlocked_student and portal_acc and can_student_access_subject(portal_acc, target_subject):
+        unlocked_student = portal_acc
+
+    if not is_staff_viewer and not portal_acc and not unlocked_student:
+        flash(_('Please sign in with your email and 8-character code before starting.'), 'info')
+        return redirect(url_for('portal.portal_access', next=next_dest, reason=reason))
 
     if is_restricted and not unlocked_student and not is_staff_viewer:
         return render_template(
             'exam_gate.html',
             subject=target_subject,
             page_id=page_id,
-            quiz_title=exam_title_text
+            quiz_title=exam_title_text,
+            portal_account=portal_acc,
+            restricted_msg=_('This exam/quiz is restricted to Students assigned to this subject\'s teacher.'),
         )
 
     return render_template(
@@ -760,29 +696,45 @@ def take_exam(slug, page_id=None):
         quiz_title=exam_title_text,
         page_id=page_id,
         is_restricted=is_restricted,
-        unlocked_student=unlocked_student
+        unlocked_student=unlocked_student,
+        portal_account=portal_acc,
+        is_staff_viewer=is_staff_viewer,
     )
 
 
 @public.route('/exam/link/<token>')
 def take_private_exam(token):
-    """Student-Code-Gated Auto-Generated Hidden Exam / Quiz Link."""
+    """Per-Student Hidden Exam / Quiz Link (Login-Gated + Strict Per-Student Assignment)."""
     lang = get_locale().language
     pe = PrivateExam.query.filter_by(access_token=token, is_active=True).first_or_404()
     target_subject = pe.subject
     exam_title_text = pe.display_title(lang)
 
+    is_staff, _portal_role, portal_acc = _current_viewer_portal_or_staff()
+    is_staff_viewer = is_staff and can_edit_subject(target_subject)
     unlocked_student = _resolve_unlocked_student(target_subject)
-    is_staff_viewer = current_user.is_authenticated and can_edit_subject(target_subject)
 
-    if not unlocked_student and not is_staff_viewer:
-        return render_template(
-            'exam_gate.html',
-            subject=target_subject,
-            page_id=None,
-            quiz_title=exam_title_text,
-            unlock_action=url_for('public.unlock_private_exam', token=token)
-        )
+    if not is_staff_viewer and not portal_acc and not unlocked_student:
+        flash(_('Please sign in with your email and 8-character Student Code to access this hidden exam.'), 'info')
+        return redirect(url_for(
+            'portal.portal_access',
+            next=url_for('public.take_private_exam', token=token),
+            reason='private_exam',
+        ))
+
+    candidate = unlocked_student or (portal_acc if (portal_acc and portal_acc.is_student) else None)
+    if not is_staff_viewer:
+        if not candidate or not can_student_access_private_exam(candidate, pe):
+            return render_template(
+                'exam_gate.html',
+                subject=target_subject,
+                page_id=None,
+                quiz_title=exam_title_text,
+                unlock_action=url_for('public.unlock_private_exam', token=token),
+                portal_account=portal_acc,
+                restricted_msg=_('Access denied: this hidden exam is only open to the specific students selected by the teacher.'),
+            ), 403
+        unlocked_student = candidate
 
     return render_template(
         'exam.html',
@@ -792,6 +744,8 @@ def take_private_exam(token):
         page_id=None,
         is_restricted=True,
         unlocked_student=unlocked_student,
+        portal_account=portal_acc,
+        is_staff_viewer=is_staff_viewer,
         private_exam=pe,
         submit_action=url_for('public.submit_private_exam', token=token)
     )
@@ -800,26 +754,44 @@ def take_private_exam(token):
 @public.route('/exam/link/<token>/unlock', methods=['POST'])
 @limiter.limit("20/minute")
 def unlock_private_exam(token):
-    """Validate an authorized Student Code for a PrivateExam link."""
+    """Validate an authorized Student Code assigned to this PrivateExam."""
     pe = PrivateExam.query.filter_by(access_token=token, is_active=True).first_or_404()
-    return _handle_student_unlock(pe.subject, url_for('public.take_private_exam', token=token))
+    return _handle_student_unlock(
+        pe.subject,
+        url_for('public.take_private_exam', token=token),
+        private_exam=pe,
+    )
 
 
 @public.route('/exam/link/<token>/submit', methods=['POST'])
 def submit_private_exam(token):
-    """Grade & persist ExamResult for a student-code-gated PrivateExam link."""
+    """Grade & persist ExamResult for a per-student-restricted PrivateExam link."""
     pe = PrivateExam.query.filter_by(access_token=token, is_active=True).first_or_404()
     target_subject = pe.subject
     retry_url = url_for('public.take_private_exam', token=token)
 
+    is_staff, _portal_role, portal_acc = _current_viewer_portal_or_staff()
     raw_code = (request.form.get('student_code') or '').strip().upper()
-    student = Student.query.filter_by(student_code=raw_code).first() if raw_code else None
-    if not student:
-        flash(_('Invalid or missing Student Code.'), 'danger')
-        return redirect(retry_url)
-    if not can_student_access_subject(student, target_subject):
-        flash(_('This student code is not authorized for this teacher/subject exam.'), 'danger')
-        return redirect(retry_url)
+    student = None
+    if portal_acc:
+        student = portal_acc
+    elif raw_code:
+        student = find_account_by_code(raw_code)
+    elif not is_staff:
+        return redirect(url_for('portal.portal_access', next=retry_url, reason='private_exam'))
+
+    if not is_staff:
+        if not student or not can_student_access_private_exam(student, pe):
+            flash(_('Access denied: you are not assigned to this hidden exam.'), 'danger')
+            return render_template(
+                'exam_gate.html',
+                subject=target_subject,
+                page_id=None,
+                quiz_title=pe.display_title(get_locale().language),
+                unlock_action=url_for('public.unlock_private_exam', token=token),
+                portal_account=portal_acc,
+                restricted_msg=_('Access denied: you are not assigned to this hidden exam.'),
+            ), 403
 
     correct_choices_count, total_exam_questions, final_percentage = _grade_questions_submission(
         pe.assigned_questions, request.form
@@ -833,7 +805,11 @@ def submit_private_exam(token):
             subject_id=target_subject.id,
             page_id=None,
             private_exam_id=pe.id,
-            student_record_id=student.id
+            student_record_id=student.id if student else None,
+            taker_name=student.display_name('en') if student else current_user.display_name('en'),
+            taker_email=student.email if student else current_user.email,
+            taker_birth_date=student.birth_date if student else current_user.birth_date,
+            taker_gender=student.gender if student else current_user.gender,
         ))
         db.session.commit()
         from app.automation_engine import emit_event
@@ -844,14 +820,14 @@ def submit_private_exam(token):
             'subject_id': target_subject.id,
             'subject_name': target_subject.name,
             'exam_type': 'private',
-            'taker_type': 'student',
-            'actor_type': 'student',
-            'actor_id': student.id,
-            'actor_name': student.name_en,
-            'taker_name': student.name_en,
-            'actor_email': student.email,
-            'taker_email': student.email,
-            'taker_gender': student.gender,
+            'taker_type': 'student' if student else 'staff',
+            'actor_type': 'student' if student else 'user',
+            'actor_id': student.id if student else current_user.id,
+            'actor_name': student.name_en if student else current_user.username,
+            'taker_name': student.name_en if student else current_user.username,
+            'actor_email': student.email if student else current_user.email,
+            'taker_email': student.email if student else current_user.email,
+            'taker_gender': (student.gender if student else current_user.gender) or '',
         })
     except Exception as e:
         db.session.rollback()
@@ -865,16 +841,14 @@ def submit_private_exam(token):
     )
     if target_subject.is_public or (current_user.is_authenticated and can_edit_subject(target_subject)):
         return redirect(url_for('public.subject_detail', slug=target_subject.slug))
-    return redirect(url_for('public.index'))
+    return redirect(url_for('portal.my_account') if portal_acc else url_for('public.index'))
 
 
 @public.route('/subject/<slug>/exam/submit', methods=['POST'])
 def submit_exam(slug):
     """
-    EXAM GRADING SYSTEM & LIVE STATS PERSISTENCE
-
-    Validates student code OR guest taker info (optional name, required DOB & gender),
-    grades against the COMPLETE question pool for that exam/quiz, and saves ExamResult.
+    EXAM GRADING SYSTEM & LIVE STATS PERSISTENCE (v0.9.7)
+    Uses the logged-in unified Guest/Student portal account (or unlocked Student Code / Staff preview).
     """
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
 
@@ -897,102 +871,70 @@ def submit_exam(slug):
         is_restricted = bool(target_subject.exam_student_only)
         expected_questions = Question.query.filter_by(subject_id=target_subject.id).all()
 
-    # Taker Identification: Student Code vs. Unified Guest Code vs. Guest Details
-    taker_mode = (request.form.get('taker_mode') or 'guest').strip().lower()
+    is_staff, _portal_role, portal_acc = _current_viewer_portal_or_staff()
     raw_code = (request.form.get('student_code') or '').strip().upper()
     raw_guest_code = (request.form.get('exam_guest_code') or '').strip().upper()
+
+    if not is_staff and not portal_acc and not raw_code and not raw_guest_code:
+        flash(_('Please sign in with your email and 8-character code before submitting.'), 'info')
+        return redirect(url_for(
+            'portal.portal_access',
+            next=retry_url,
+            reason='quiz' if page_id else 'exam',
+        ))
 
     student_record_id = None
     guest_account_id = None
     exam_guest_id = None
-    generated_guest_code = None
-    generated_portal_code = None
     taker_name = None
     taker_email = None
     parsed_dob = None
     taker_gender = None
+    acc_obj = None
 
-    if is_restricted or taker_mode == 'student' or raw_code:
-        student = Student.query.filter_by(student_code=raw_code).first() if raw_code else None
-        if not student:
-            flash(_('Invalid or missing Student Code.'), 'danger')
+    if raw_code:
+        acc_obj = find_account_by_code(raw_code)
+        if not acc_obj:
+            flash(_('Invalid or missing 8-character Student Code.'), 'danger')
             return redirect(retry_url)
-        if is_restricted and not can_student_access_subject(student, target_subject):
-            flash(_('This student code is not authorized for this teacher/subject exam.'), 'danger')
-            return redirect(retry_url)
-        student_record_id = student.id
-    elif taker_mode == 'guest_code' or raw_guest_code:
-        kind, g_obj = resolve_guest_by_code(raw_guest_code)
-        if kind not in ('unified', 'exam_legacy') or not g_obj:
-            flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
-            return redirect(retry_url)
-        if kind == 'unified':
-            guest_account_id = g_obj.id
-            taker_name = g_obj.name
-            taker_email = g_obj.email
-            parsed_dob = g_obj.birth_date
-            taker_gender = g_obj.gender or 'unspecified'
-        else:
-            exam_guest_id = g_obj.id
-            taker_name = g_obj.taker_name
-            taker_email = g_obj.email
-            parsed_dob = g_obj.taker_birth_date
-            taker_gender = g_obj.taker_gender
-    else:
-        email_ok, clean_email, email_err = validate_real_email(request.form.get('taker_email'))
-        if not email_ok:
-            flash(email_err, 'danger')
-            return redirect(retry_url)
+    elif portal_acc:
+        acc_obj = portal_acc
+    elif raw_guest_code:
+        acc_obj = find_account_by_code(raw_guest_code)
+        if not acc_obj:
+            kind, legacy_g = resolve_guest_by_code(raw_guest_code)
+            if kind == 'exam_legacy' and legacy_g:
+                exam_guest_id = legacy_g.id
+                taker_name = legacy_g.taker_name
+                taker_email = legacy_g.email
+                parsed_dob = legacy_g.taker_birth_date
+                taker_gender = legacy_g.taker_gender
+            elif kind == 'unified' and legacy_g:
+                guest_account_id = legacy_g.id
+                taker_name = legacy_g.name
+                taker_email = legacy_g.email
+                parsed_dob = legacy_g.birth_date
+                taker_gender = legacy_g.gender
+            else:
+                flash(_('Invalid 8-character Access Code.'), 'danger')
+                return redirect(retry_url)
 
-        taker_name = (request.form.get('taker_name') or '').strip()[:100] or None
-        dob_str = (request.form.get('taker_birth_date') or '').strip()
-        taker_gender = (request.form.get('taker_gender') or '').strip().lower()
-
-        if not dob_str or taker_gender not in ('male', 'female'):
-            flash(_('Please provide your email, birth date, and gender before submitting.'), 'danger')
+    if acc_obj:
+        if is_restricted and not can_student_access_subject(acc_obj, target_subject):
+            flash(_('This assessment is restricted to Students assigned to this subject\'s teacher.'), 'danger')
             return redirect(retry_url)
+        student_record_id = acc_obj.id
+        guest_account_id = acc_obj.linked_guest_account_id
+        taker_name = acc_obj.display_name('en')
+        taker_email = acc_obj.email
+        parsed_dob = acc_obj.birth_date
+        taker_gender = acc_obj.gender
+    elif is_staff and not exam_guest_id and not guest_account_id:
+        taker_name = current_user.display_name('en')
+        taker_email = current_user.email
+        parsed_dob = current_user.birth_date
+        taker_gender = current_user.gender
 
-        try:
-            parsed_dob = datetime.strptime(dob_str, '%Y-%m-%d').date()
-        except ValueError:
-            flash(_('Invalid birth date format.'), 'danger')
-            return redirect(retry_url)
-
-        today = date.today()
-        age_years = calculate_age(parsed_dob)
-        if parsed_dob > today or age_years < 5 or age_years > 120:
-            flash(_('Please enter a valid birth date (age must be between 5 and 120).'), 'danger')
-            return redirect(retry_url)
-
-        if find_guest_by_email(clean_email):
-            flash(
-                _('This email has been used before. Please use your 8-character Guest Code instead, or click "Resend My Code".'),
-                'warning'
-            )
-            return redirect(retry_url)
-
-        otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'guest')
-        if not otp_ok:
-            flash(otp_err, 'danger')
-            return redirect(retry_url)
-
-        taker_email = clean_email
-        generated_guest_code = generate_unified_guest_code(8)
-        generated_portal_code = generate_unique_portal_code()
-        new_guest = GuestAccount(
-            guest_code=generated_guest_code,
-            portal_code=generated_portal_code,
-            email=clean_email,
-            email_verified=True,
-            name=taker_name,
-            birth_date=parsed_dob,
-            gender=taker_gender
-        )
-        db.session.add(new_guest)
-        db.session.flush()
-        guest_account_id = new_guest.id
-
-    # Accurate grading against the COMPLETE expected question set
     correct_choices_count, total_exam_questions, final_percentage = _grade_questions_submission(
         expected_questions, request.form
     )
@@ -1014,13 +956,9 @@ def submit_exam(slug):
         ))
         db.session.commit()
         from app.automation_engine import emit_event
-        ev_student = Student.query.get(student_record_id) if student_record_id else None
-        ev_taker_type = 'student' if ev_student else ('guest' if guest_account_id else 'legacy_guest')
-        ev_actor_type = 'student' if ev_student else ('guest' if guest_account_id else '')
-        ev_actor_id = student_record_id or guest_account_id
-        ev_actor_name = (ev_student.name_en if ev_student else (taker_name or 'Guest'))
-        ev_actor_email = (ev_student.email if ev_student else taker_email) or ''
-        ev_gender = (ev_student.gender if ev_student else taker_gender) or ''
+        ev_taker_type = acc_obj.account_role if acc_obj else ('staff' if is_staff else 'legacy_guest')
+        ev_actor_type = acc_obj.account_role if acc_obj else ('user' if is_staff else '')
+        ev_actor_id = student_record_id or (current_user.id if is_staff else None)
         emit_event('exam_submitted', {
             'score': final_percentage,
             'correct_count': correct_choices_count,
@@ -1032,23 +970,12 @@ def submit_exam(slug):
             'taker_type': ev_taker_type,
             'actor_type': ev_actor_type,
             'actor_id': ev_actor_id,
-            'actor_name': ev_actor_name,
-            'taker_name': ev_actor_name,
-            'actor_email': ev_actor_email,
-            'taker_email': ev_actor_email,
-            'taker_gender': ev_gender,
+            'actor_name': taker_name or 'Guest',
+            'taker_name': taker_name or 'Guest',
+            'actor_email': taker_email or '',
+            'taker_email': taker_email or '',
+            'taker_gender': taker_gender or '',
         })
-        if generated_guest_code and taker_email and guest_account_id:
-            emit_event('guest_registered', {
-                'name': taker_name or 'Guest',
-                'actor_name': taker_name or 'Guest',
-                'actor_type': 'guest',
-                'actor_id': guest_account_id,
-                'actor_email': taker_email,
-                'email': taker_email,
-                'guest_code': generated_guest_code,
-                'source': 'exam',
-            })
     except Exception as e:
         db.session.rollback()
         flash(_('Error saving exam result: %(error)s', error=str(e)), 'danger')
@@ -1059,19 +986,6 @@ def submit_exam(slug):
           correct=correct_choices_count, total=total_exam_questions, grade=final_percentage),
         'success'
     )
-    if generated_guest_code and taker_email:
-        send_templated_email(
-            'guest_unified_code',
-            taker_email,
-            context={
-                'name': taker_name or _('Guest'),
-                'code': generated_guest_code,
-                'portal_code': generated_portal_code or '',
-                'email': taker_email,
-            }
-        )
-        session['new_exam_guest_code'] = generated_guest_code
-        flash(_('Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_guest_code, email=taker_email), 'info')
     if page_id:
         return redirect(url_for('public.view_page', slug=target_subject.slug, page_id=page_id))
     return redirect(url_for('public.subject_detail', slug=target_subject.slug))
@@ -1085,268 +999,158 @@ def _safe_local_redirect(candidate, fallback_endpoint='public.index'):
     return url_for(fallback_endpoint)
 
 
-@public.route('/feedback', methods=['POST'])
-@limiter.limit("10/minute")
-def submit_feedback():
+@public.route('/feedback', methods=['GET', 'POST'])
+@limiter.limit("12/minute")
+def feedback_page():
     """
-    GLOBAL FOOTER FEEDBACK SUBMISSION (v0.9.5)
+    DEDICATED FEEDBACK PAGE & SUBMISSION (v0.9.7)
 
-    Accepts feedback from any page footer, persists a UserFeedback record, and delivers it
-    to AdminNotifications with notification_type='user_feedback':
-    - Logged-in Staff (Teacher/Admin) OR active Portal Guest/Student: posts directly.
-    - Guest: requires verified real email + details (auto-emailed unified 8-char code + 6-digit OTP)
-      OR an existing 8-char Guest Code. Duplicate guest emails without code are rejected.
+    - Accessed via the footer "Send Feedback" button.
+    - Unauthenticated visitors are automatically prompted to sign in via /portal/access.
+    - Displays submission composer AND user's own previous feedback + Admin replies.
     """
-    from app.routes.portal import get_active_portal_account
+    is_staff, portal_role, portal_acc = _current_viewer_portal_or_staff()
+    if not is_staff and not portal_acc:
+        flash(_('Please sign in with your email and 8-character code to send feedback.'), 'info')
+        return redirect(url_for('portal.portal_access', next=url_for('public.feedback_page'), reason='feedback'))
 
-    next_url = _safe_local_redirect(request.form.get('next_url'))
-    source_page = (request.form.get('source_page') or next_url or '/').strip()[:200]
+    if request.method == 'POST':
+        next_url = _safe_local_redirect(request.form.get('next_url'), 'public.feedback_page')
+        source_page = (request.form.get('source_page') or request.referrer or '/feedback').strip()[:200]
 
-    feedback_text = (request.form.get('feedback_text') or '').strip()
-    if not feedback_text:
-        flash(_('Feedback message cannot be empty.'), 'danger')
-        return redirect(next_url)
-    if len(feedback_text) > 2000:
-        flash(_('Feedback message must be 2000 characters or fewer.'), 'danger')
-        return redirect(next_url)
+        feedback_text = (request.form.get('feedback_text') or '').strip()
+        if not feedback_text:
+            flash(_('Feedback message cannot be empty.'), 'danger')
+            return redirect(url_for('public.feedback_page'))
+        if len(feedback_text) > 2000:
+            flash(_('Feedback message must be 2000 characters or fewer.'), 'danger')
+            return redirect(url_for('public.feedback_page'))
 
-    generated_code = None
-    generated_portal_code = None
-    guest_email_for_mail = None
-    guest_name_for_mail = None
-    fb_guest_id = None
-    fb_student_id = None
-    fb_user_id = None
-    fb_author_email = None
+        fb_guest_id = None
+        fb_student_id = None
+        fb_user_id = None
+        fb_author_email = None
 
-    portal_type, portal_acc = get_active_portal_account()
-
-    if current_user.is_authenticated:
-        actor_type = 'admin' if current_user.is_admin else 'teacher'
-        actor_id = current_user.id
-        actor_name = current_user.username
-        fb_user_id = current_user.id
-        fb_author_email = current_user.email
-        role_label = 'Admin' if current_user.is_admin else 'Teacher'
-        detail_lines = [
-            f"From: {actor_name} ({role_label})",
-            f"Page: {source_page}",
-            f"Feedback: {feedback_text}",
-        ]
-    elif portal_acc:
-        actor_type = portal_type
-        actor_id = portal_acc.id
-        actor_name = portal_acc.display_name('en') if portal_type == 'student' else portal_acc.display_name()
-        fb_author_email = portal_acc.email
-        if portal_type == 'student':
+        if is_staff:
+            actor_type = 'admin' if current_user.is_admin else 'teacher'
+            actor_id = current_user.id
+            actor_name = current_user.display_name('en')
+            fb_user_id = current_user.id
+            fb_author_email = current_user.email
+            role_label = 'Admin' if current_user.is_admin else 'Teacher'
+            detail_lines = [
+                f"From: {actor_name} ({role_label})",
+                f"Page: {source_page}",
+                f"Feedback: {feedback_text}",
+            ]
+        else:
+            actor_type = portal_role
+            actor_id = portal_acc.id
+            actor_name = portal_acc.display_name('en')
+            fb_author_email = portal_acc.email
             fb_student_id = portal_acc.id
-            role_label = f"Student ({portal_acc.student_code})"
-        else:
-            fb_guest_id = portal_acc.id
-            role_label = f"Guest ({portal_acc.guest_code})"
-        detail_lines = [
-            f"From: {actor_name} ({role_label})",
-            f"Email: {portal_acc.email or 'N/A'}",
-            f"Page: {source_page}",
-            f"Feedback: {feedback_text}",
-        ]
-    else:
-        guest_mode = (request.form.get('guest_mode') or 'details').strip().lower()
-        raw_code = (request.form.get('comment_guest_code') or '').strip().upper()
-        personality_info = None
-        guest_code_used = None
-        author_email = None
-        actor_id = None
+            fb_guest_id = portal_acc.linked_guest_account_id
+            role_label = f"{portal_role.title()} ({portal_acc.student_code})"
+            detail_lines = [
+                f"From: {actor_name} ({role_label})",
+                f"Email: {portal_acc.email or 'N/A'}",
+                f"Page: {source_page}",
+                f"Feedback: {feedback_text}",
+            ]
 
-        if guest_mode == 'code' or raw_code:
-            kind, g_obj = resolve_guest_by_code(raw_code)
-            if kind not in ('unified', 'comment_legacy') or not g_obj:
-                flash(_('Invalid Guest Code. Please check your 8-character code.'), 'danger')
-                return redirect(next_url)
-            if kind == 'unified':
-                author_name = g_obj.display_name()
-                birth_date = g_obj.birth_date
-                author_email = g_obj.email
-                fb_guest_id = g_obj.id
-            else:
-                author_name = g_obj.author_name
-                birth_date = g_obj.author_birth_date
-                author_email = g_obj.email
-            computed_age = calculate_age(birth_date)
-            personality_info = g_obj.personality_info
-            actor_id = g_obj.id
-            fb_author_email = author_email
-            guest_code_used = g_obj.guest_code
-        else:
-            author_name = (request.form.get('author_name') or '').strip()
-            if not author_name:
-                flash(_('Your name is required.'), 'danger')
-                return redirect(next_url)
-            author_name = author_name[:100]
+        feedback_rec = UserFeedback(
+            guest_account_id=fb_guest_id,
+            student_record_id=fb_student_id,
+            user_id=fb_user_id,
+            author_name=actor_name[:100],
+            author_email=fb_author_email,
+            source_page=source_page,
+            feedback_text=feedback_text,
+        )
+        notif = AdminNotification(
+            notification_type='user_feedback',
+            title=f"Feedback from {actor_name}"[:200],
+            message="\n".join(detail_lines),
+            actor_type=actor_type,
+            actor_id=actor_id,
+            actor_name=actor_name[:100]
+        )
 
-            email_ok, clean_email, email_err = validate_real_email(request.form.get('author_email'))
-            if not email_ok:
-                flash(email_err, 'danger')
-                return redirect(next_url)
-
-            raw_dob = (request.form.get('author_birth_date') or '').strip()
-            if not raw_dob:
-                flash(_('Your birth date is required.'), 'danger')
-                return redirect(next_url)
-            try:
-                birth_date = datetime.strptime(raw_dob, '%Y-%m-%d').date()
-            except ValueError:
-                flash(_('Please enter a valid birth date (YYYY-MM-DD).'), 'danger')
-                return redirect(next_url)
-
-            today = date.today()
-            computed_age = calculate_age(birth_date)
-            if birth_date > today:
-                flash(_('Birth date cannot be in the future.'), 'danger')
-                return redirect(next_url)
-            if computed_age is None or computed_age < 5 or computed_age > 120:
-                flash(_('Please enter a valid birth date (age must be between 5 and 120).'), 'danger')
-                return redirect(next_url)
-
-            if find_guest_by_email(clean_email):
-                flash(
-                    _('This email has been used before. Please use your 8-character Guest Code instead, or click "Resend My Code".'),
-                    'warning'
-                )
-                return redirect(next_url)
-
-            otp_ok, otp_err = verify_email_otp(clean_email, request.form.get('email_otp'), 'guest')
-            if not otp_ok:
-                flash(otp_err, 'danger')
-                return redirect(next_url)
-
-            personality_info = (request.form.get('personality_info') or '').strip()[:500] or None
-            author_email = clean_email
-            fb_author_email = clean_email
-            generated_code = generate_unified_guest_code(8)
-            generated_portal_code = generate_unique_portal_code()
-            new_guest = GuestAccount(
-                guest_code=generated_code,
-                portal_code=generated_portal_code,
-                email=clean_email,
-                email_verified=True,
-                name=author_name,
-                birth_date=birth_date,
-                personality_info=personality_info,
-            )
-            db.session.add(new_guest)
-            db.session.flush()
-            actor_id = new_guest.id
-            fb_guest_id = new_guest.id
-            guest_code_used = generated_code
-            guest_email_for_mail = clean_email
-            guest_name_for_mail = author_name
-
-        actor_type = 'visitor'
-        actor_name = author_name
-        detail_lines = [
-            f"From: {author_name} (Born: {birth_date.strftime('%Y-%m-%d')}, Age: {computed_age})"
-        ]
-        if author_email:
-            detail_lines.append(f"Email: {author_email}")
-        if guest_code_used:
-            detail_lines.append(f"Guest Code: {guest_code_used}")
-        if personality_info:
-            detail_lines.append(f"About: {personality_info}")
-        detail_lines.append(f"Page: {source_page}")
-        detail_lines.append(f"Feedback: {feedback_text}")
-
-    feedback_rec = UserFeedback(
-        guest_account_id=fb_guest_id,
-        student_record_id=fb_student_id,
-        user_id=fb_user_id,
-        author_name=actor_name[:100],
-        author_email=fb_author_email,
-        source_page=source_page,
-        feedback_text=feedback_text,
-    )
-
-    notif = AdminNotification(
-        notification_type='user_feedback',
-        title=f"Feedback from {actor_name}"[:200],
-        message="\n".join(detail_lines),
-        actor_type=actor_type,
-        actor_id=actor_id,
-        actor_name=actor_name[:100]
-    )
-
-    try:
-        db.session.add(feedback_rec)
-        db.session.add(notif)
-        db.session.commit()
-        mirror_admin_notification_emails(notif, action_url=url_for('portal.admin_feedback', _external=True))
-        from app.automation_engine import emit_event
-        emit_event('feedback_submitted', {
-            'author_name': actor_name,
-            'actor_name': actor_name,
-            'actor_type': 'guest' if fb_guest_id else ('student' if fb_student_id else ('user' if fb_user_id else actor_type)),
-            'actor_id': fb_guest_id or fb_student_id or fb_user_id,
-            'actor_email': fb_author_email,
-            'author_email': fb_author_email,
-            'source_page': source_page,
-            'feedback_text': feedback_text,
-        })
-        if generated_code and guest_email_for_mail and fb_guest_id:
-            emit_event('guest_registered', {
-                'name': guest_name_for_mail,
-                'actor_name': guest_name_for_mail,
-                'actor_type': 'guest',
-                'actor_id': fb_guest_id,
-                'actor_email': guest_email_for_mail,
-                'email': guest_email_for_mail,
-                'guest_code': generated_code,
-                'source': 'feedback',
+        try:
+            db.session.add(feedback_rec)
+            db.session.add(notif)
+            db.session.commit()
+            mirror_admin_notification_emails(notif, action_url=url_for('portal.admin_feedback', _external=True))
+            from app.automation_engine import emit_event
+            emit_event('feedback_submitted', {
+                'author_name': actor_name,
+                'actor_name': actor_name,
+                'actor_type': portal_role if portal_acc else 'user',
+                'actor_id': fb_student_id or fb_user_id,
+                'actor_email': fb_author_email,
+                'author_email': fb_author_email,
+                'source_page': source_page,
+                'feedback_text': feedback_text,
             })
-        if generated_code and guest_email_for_mail:
-            send_templated_email(
-                'guest_unified_code',
-                guest_email_for_mail,
-                context={
-                    'name': guest_name_for_mail,
-                    'code': generated_code,
-                    'portal_code': generated_portal_code or '',
-                    'email': guest_email_for_mail,
-                }
-            )
-            flash(_('Thank you for your feedback! Your 8-character Guest Code (%(code)s) has been sent to %(email)s.', code=generated_code, email=guest_email_for_mail), 'success')
-        else:
             flash(_('Thank you! Your feedback has been sent to the administrators.'), 'success')
-    except Exception as e:
-        db.session.rollback()
-        flash(_('Error sending feedback: %(error)s', error=str(e)), 'danger')
+        except Exception as e:
+            db.session.rollback()
+            flash(_('Error sending feedback: %(error)s', error=str(e)), 'danger')
 
-    return redirect(next_url)
+        return redirect(next_url or url_for('public.feedback_page'))
+
+    # GET /feedback -> load user's previous feedback items
+    my_feedbacks = []
+    if is_staff:
+        my_feedbacks = (
+            UserFeedback.query
+            .filter_by(user_id=current_user.id)
+            .order_by(UserFeedback.created_at.desc())
+            .all()
+        )
+    elif portal_acc:
+        fb_clauses = [UserFeedback.student_record_id == portal_acc.id]
+        if portal_acc.linked_guest_account_id:
+            fb_clauses.append(UserFeedback.guest_account_id == portal_acc.linked_guest_account_id)
+        my_feedbacks = (
+            UserFeedback.query
+            .filter(or_(*fb_clauses))
+            .order_by(UserFeedback.created_at.desc())
+            .all()
+        )
+
+    return render_template(
+        'feedback.html',
+        my_feedbacks=my_feedbacks,
+        is_staff=is_staff,
+        portal_account=portal_acc,
+        source_page=request.args.get('from') or request.referrer or '/',
+    )
 
 
 @public.route('/api/email/send-otp', methods=['POST'])
 @limiter.limit("8/minute")
 def send_email_otp_api():
     """
-    Validate a real email address, prevent duplicate uncoded Guest registrations,
-    and send a 6-digit verification code to confirm real inbox ownership.
+    Validate a real email address and send a 6-digit verification code for Staff onboarding
+    (`teacher_apply` or `staff_email`). Guest/Student accounts use 8-char codes only.
     """
     data = request.get_json(silent=True) or request.form
     raw_email = (data.get('email') or '').strip()
-    purpose = (data.get('purpose') or 'guest').strip().lower()
-    if purpose not in ('guest', 'teacher_apply', 'staff_email'):
+    purpose = (data.get('purpose') or '').strip().lower()
+    if purpose == 'guest':
+        return jsonify(
+            status='error',
+            message=_('Guest and Student accounts now use their 8-character access code directly without 6-digit OTPs.')
+        ), 400
+    if purpose not in ('teacher_apply', 'staff_email'):
         return jsonify(status='error', message=_('Invalid verification purpose.')), 400
 
     email_ok, clean_email, email_err = validate_real_email(raw_email)
     if not email_ok:
         return jsonify(status='error', message=email_err), 400
 
-    if purpose == 'guest':
-        if find_guest_by_email(clean_email):
-            return jsonify(
-                status='already_used',
-                message=_('This email has been used before. Please use your 8-character Guest Code instead, or resend it to your email.')
-            ), 409
-    elif purpose == 'teacher_apply':
+    if purpose == 'teacher_apply':
         if User.query.filter_by(email=clean_email).first() or TeacherRequest.query.filter_by(email=clean_email, status='pending').first():
             return jsonify(
                 status='error',
@@ -1378,7 +1182,7 @@ def send_email_otp_api():
 @public.route('/api/guest/resend-code', methods=['POST'])
 @limiter.limit("5/minute")
 def resend_guest_code_api():
-    """Resend an existing 8-character Guest Code to a previously verified guest email."""
+    """Resend an existing 8-character Guest/Student Code to a registered email."""
     data = request.get_json(silent=True) or request.form
     raw_email = (data.get('email') or '').strip()
 
@@ -1386,31 +1190,37 @@ def resend_guest_code_api():
     if not email_ok:
         return jsonify(status='error', message=email_err), 400
 
-    guest_obj = find_guest_by_email(clean_email)
-    if not guest_obj:
-        return jsonify(status='error', message=_('No Guest Code was found for this email address.')), 404
-
-    if isinstance(guest_obj, GuestAccount):
-        name = guest_obj.display_name()
-    elif isinstance(guest_obj, CommentGuest):
-        name = guest_obj.author_name
+    acc = find_account_by_email(clean_email)
+    if acc:
+        lang = acc.preferred_lang if acc.preferred_lang in ('en', 'ku') else 'en'
+        name = acc.display_name(lang)
+        code = acc.student_code
     else:
-        name = guest_obj.taker_name or _('Guest')
+        guest_obj = find_guest_by_email(clean_email)
+        if not guest_obj:
+            return jsonify(status='error', message=_('No Access Code was found for this email address.')), 404
+        if isinstance(guest_obj, GuestAccount):
+            name = guest_obj.display_name()
+        elif isinstance(guest_obj, CommentGuest):
+            name = guest_obj.author_name
+        else:
+            name = getattr(guest_obj, 'taker_name', None) or _('Guest')
+        code = guest_obj.guest_code
 
     ok, err = send_templated_email(
         'guest_code_resend',
         clean_email,
-        context={'name': name, 'code': guest_obj.guest_code, 'email': clean_email}
+        context={'name': name, 'code': code, 'email': clean_email}
     )
     if not ok:
         return jsonify(
             status='error',
-            message=_('Could not resend Guest Code: %(error)s', error=err or 'Delivery error')
+            message=_('Could not resend Access Code: %(error)s', error=err or 'Delivery error')
         ), 500
 
     return jsonify(
         status='sent',
-        message=_('Your 8-character Guest Code has been resent to %(email)s.', email=clean_email)
+        message=_('Your 8-character Access Code has been sent to %(email)s.', email=clean_email)
     ), 200
 
 
@@ -1474,10 +1284,14 @@ def unsubscribe_email_notifications(token):
     target = None
     if entity_type == 'user':
         target = User.query.get(entity_id)
-    elif entity_type == 'guest':
-        target = GuestAccount.query.get(entity_id)
-    elif entity_type == 'student':
+    elif entity_type in ('guest', 'student'):
         target = Student.query.get(entity_id)
+        if not target and entity_type == 'guest':
+            legacy = GuestAccount.query.get(entity_id)
+            if legacy and legacy.email:
+                target = find_account_by_email(legacy.email) or legacy
+            elif legacy:
+                target = legacy
 
     if not target:
         return render_template('unsubscribe.html', valid=False, muted=False, target_email=None), 404

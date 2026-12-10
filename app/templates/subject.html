@@ -62,7 +62,7 @@
             {% for page in subject.pages %}
             <!-- Clickable Page Item -->
             <a href="/subject/{{ subject.slug }}/page/{{ page.id }}"
-                class="list-group-item list-group-item-action p-4 d-flex justify-content-between align-items-center">
+                class="list-group-item list-group-item-action p-3 p-md-4 d-flex justify-content-between align-items-center gap-2">
                 <div>
                     <h5 class="mb-1 fw-bold text-highlight">{{ page.display_title(cur_lang) }}</h5>
                     <p class="mb-1 text-muted small">{{ (page.content_body_kurdish if cur_lang == 'ku' and page.content_body_kurdish else page.content_body) | striptags | truncate(80) }}</p>

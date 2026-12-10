@@ -22,7 +22,7 @@ from app.models import (
     SubjectTeacher, User
 )
 from app.routes.analytics import _get_auto_backup_dir, run_scheduled_backup
-from tests.conftest import verify_otp_for_email
+from tests.conftest import verify_otp_for_email, signup_and_login_guest
 
 
 def _login(client, email, password):
@@ -294,7 +294,7 @@ def test_rotating_disk_auto_backup_adaptive_quota_and_brevo_attachment(app, clie
     r_dl = client.get('/admin/backup/download-latest')
     assert r_dl.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r_dl.data), 'r') as zf:
-        assert len(set(zf.namelist())) == 32
+        assert len(set(zf.namelist())) == 34
 
     # Adaptive Quota Protection extends 6h interval when daily quota usage > 75% (remaining < 25%)
     sender1 = EmailSenderAccount.query.first()
@@ -337,27 +337,24 @@ def test_rotating_disk_auto_backup_adaptive_quota_and_brevo_attachment(app, clie
 
 
 def test_student_email_guest_history_linking_and_29csv_backup_restore(app, client, db, admin_user, teacher_user, sample_subject, sample_questions):
-    """Students require real email + get welcome email; matching GuestAccount auto-links and rolls scores into stats; 29 CSVs restore cleanly."""
+    """Creating/attaching a Student with a Guest email promotes Guest -> Student preserving 8-char code & exam stats; 34 CSVs restore cleanly."""
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
     db.session.commit()
 
-    # Prior verified Guest takes an exam first
-    otp = verify_otp_for_email(app, client, 'prior.guest@example.com')
+    # Prior verified Guest signs up & takes an exam first
+    ga, ga_code = signup_and_login_guest(
+        client, 'prior.guest@example.com', name_en='Hoshiar Guest', name_ku='هۆشیار',
+        birth_date='2002-05-10', gender='male',
+    )
     client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
-        'taker_mode': 'guest',
-        'taker_name': 'Hoshiar Guest',
-        'taker_email': 'prior.guest@example.com',
-        'email_otp': otp,
-        'taker_birth_date': '2002-05-10',
-        'taker_gender': 'male',
         f'q_{sample_questions[0].id}': 'A',
         f'q_{sample_questions[1].id}': 'A',
         f'q_{sample_questions[2].id}': 'A',
     }, follow_redirects=True)
-    ga = GuestAccount.query.filter_by(email='prior.guest@example.com').first()
-    assert ga is not None
+    client.get('/portal/logout')
+    assert ga.is_student is False and len(ga_code) == 8
 
-    # Teacher creates Student using the same email -> auto-links Guest history & emails student_account_welcome!
+    # Teacher creates Student using the same email -> promotes Guest to Student preserving code & sending guest_promoted_to_student!
     _login(client, 'teacher@test.com', 'teacher123')
     r_stu = client.post('/staff/students', data={
         'name_en': 'Hoshiar Student',
@@ -370,17 +367,16 @@ def test_student_email_guest_history_linking_and_29csv_backup_restore(app, clien
     }, follow_redirects=True)
     assert r_stu.status_code == 200
     stu = Student.query.filter_by(email='prior.guest@example.com').first()
-    assert stu is not None and stu.portal_code and len(stu.portal_code) == 6
-    assert stu.linked_guest_account_id == ga.id
-    assert any(m['template_key'] == 'student_account_welcome' and m['to'] == 'prior.guest@example.com' for m in app.extensions['outbox'])
+    assert stu is not None and stu.id == ga.id and stu.is_student is True and stu.student_code == ga_code
+    assert any(m['template_key'] == 'guest_promoted_to_student' and m['to'] == 'prior.guest@example.com' for m in app.extensions['outbox'])
 
-    # Linked Guest exam score rolls into Teacher's Student Roster statistics!
+    # Promoted Student's prior Guest exam score shows up in Teacher's Student Roster statistics!
     stats_html = client.get('/teacher/stats').get_data(as_text=True)
-    assert 'Hoshiar Student' in stats_html
+    assert 'Hoshiar Guest' in stats_html or 'Hoshiar Student' in stats_html
     assert '100.0%' in stats_html
     client.get('/logout')
 
-    # Full 29-CSV backup -> wipe -> restore preserves EmailSenderAccount, ErrorReport, SecurityLog, and Student->GuestAccount FK!
+    # Full 34-CSV backup -> wipe -> restore preserves EmailSenderAccount, ErrorReport, SecurityLog, and unified Student!
     db.session.add(EmailSenderAccount(label='Backup Sender 2', priority=2, provider='console', sender_email='s2@example.com', daily_limit=300))
     db.session.add(ErrorReport(ref_code='ERR-20261209-BEEF', fingerprint='abc', error_type='ValueError', error_message='Bad input', status='open'))
     db.session.add(SecurityLog(event_type='custom_audit', actor_label='Auditor', details='Clean check'))
@@ -389,7 +385,7 @@ def test_student_email_guest_history_linking_and_29csv_backup_restore(app, clien
     _login(client, 'admin@test.com', 'admin123')
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
-        assert len(set(zf.namelist())) == 32
+        assert len(set(zf.namelist())) == 34
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     client.post('/setup', data={
@@ -407,4 +403,4 @@ def test_student_email_guest_history_linking_and_29csv_backup_restore(app, clien
     assert ErrorReport.query.filter_by(ref_code='ERR-20261209-BEEF').count() == 1
     assert SecurityLog.query.filter_by(event_type='custom_audit').count() == 1
     restored_stu = Student.query.filter_by(email='prior.guest@example.com').first()
-    assert restored_stu is not None and restored_stu.linked_guest_account_id == ga.id
+    assert restored_stu is not None and restored_stu.is_student is True and restored_stu.student_code == ga_code

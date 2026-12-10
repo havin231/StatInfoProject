@@ -1,25 +1,35 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Edit Student') }}{% endblock %}
+{% block title %}{{ _('Edit Account') }}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-7 col-lg-5">
+    <div class="col-md-8 col-lg-6">
         <div class="card shadow-sm card-accent">
-            <div class="card-header bg-transparent fw-bold py-3 d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-user-edit me-2 text-primary"></i>{{ _('Edit Student Profile') }}</span>
-                <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace">{{ student.student_code }}</span>
+            <div class="card-header bg-transparent fw-bold py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>
+                    <i class="fas fa-user-edit me-2 text-primary"></i>
+                    {{ _('Edit Student Profile') if student.is_student else _('Edit Guest Profile') }}
+                </span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge {{ 'bg-primary' if student.is_student else 'bg-info text-dark' }}">
+                        {{ _('Student') if student.is_student else _('Guest') }}
+                    </span>
+                    <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace">{{ student.student_code }}</span>
+                </div>
             </div>
-            <div class="card-body p-4">
+            <div class="card-body p-3 p-md-4">
                 <form method="POST" action="">
                     {{ form.hidden_tag() }}
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Student Name (English)') }}</label>
-                        {{ form.name_en(class="form-control") }}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Student Name (Kurdish)') }}</label>
-                        {{ form.name_ku(class="form-control", dir="rtl") }}
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-bold">{{ _('Full Name (English)') }}</label>
+                            {{ form.name_en(class="form-control") }}
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-bold">{{ _('Full Name (Kurdish)') }}</label>
+                            {{ form.name_ku(class="form-control", dir="rtl") }}
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ _('Email Address') }} <span class="text-danger">*</span></label>
@@ -35,13 +45,25 @@
                             {{ form.gender(class="form-select") }}
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Department (English)') }}</label>
-                        {{ form.department_en(class="form-control") }}
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-bold">{{ _('Department (English)') }}</label>
+                            {{ form.department_en(class="form-control") }}
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-bold">{{ _('Department (Kurdish)') }}</label>
+                            {{ form.department_ku(class="form-control", dir="rtl") }}
+                        </div>
                     </div>
-                    <div class="mb-4">
-                        <label class="form-label small fw-bold">{{ _('Department (Kurdish)') }}</label>
-                        {{ form.department_ku(class="form-control", dir="rtl") }}
+                    <div class="row g-3 mb-4">
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-bold">{{ _('Bio (English, Optional)') }}</label>
+                            {{ form.bio_en(class="form-control", rows="2", dir="ltr") }}
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-bold">{{ _('Bio (Kurdish, Optional)') }}</label>
+                            {{ form.bio_ku(class="form-control", rows="2", dir="rtl") }}
+                        </div>
                     </div>
                     <div class="d-flex justify-content-between">
                         <a href="{{ url_for('teacher.manage_students') }}" class="btn btn-outline-secondary">{{ _('Cancel') }}</a>

@@ -154,8 +154,11 @@
                     </td>
                     <td class="small">
                         {% if r.student_record %}
-                            <span class="badge bg-primary-subtle text-primary-emphasis border font-monospace me-1">{{ r.student_record.student_code }}</span>
+                            <span class="badge {{ 'bg-primary-subtle text-primary-emphasis' if r.student_record.is_student else 'bg-info-subtle text-info-emphasis' }} border font-monospace me-1">{{ r.student_record.student_code }}</span>
                             {{ r.student_record.display_name(cur_lang) }}
+                            <span class="badge {{ 'bg-primary' if r.student_record.is_student else 'bg-info text-dark' }} ms-1" style="font-size: 0.65rem;">
+                                {{ _('Student') if r.student_record.is_student else _('Guest') }}
+                            </span>
                         {% elif r.guest_account %}
                             <span class="badge bg-info-subtle text-info-emphasis border font-monospace me-1">{{ r.guest_account.guest_code }}</span>
                             {{ r.taker_name or r.guest_account.display_name() }}

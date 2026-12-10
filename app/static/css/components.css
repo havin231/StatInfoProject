@@ -1,6 +1,6 @@
-/* 
+/*
    =========================================
-   SCHOOL LMS - COMPONENTS
+   SCHOOL LMS - COMPONENTS & DARK MODE FIXES
    =========================================
 */
 
@@ -10,61 +10,86 @@
     border: var(--border-width) solid var(--border-color);
     border-radius: var(--border-radius);
     box-shadow: var(--shadow-sm);
-    /* Glassmorphism Effect */
     backdrop-filter: blur(var(--backdrop-blur));
     -webkit-backdrop-filter: blur(var(--backdrop-blur));
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card:hover {
-    transform: translateY(-2px);
     box-shadow: var(--shadow-lg);
 }
 
-/* Accent Borders (Used on Subject Cards) */
+/* Accent Borders */
 .card-accent {
     border-left: 5px solid var(--primary-color) !important;
 }
 
-/* Mobile: Move accent to top to save horizontal space */
 @media (max-width: 768px) {
     .card-accent {
         border-left: var(--border-width) solid var(--border-color) !important;
-        border-top: 5px solid var(--primary-color) !important;
+        border-top: 4px solid var(--primary-color) !important;
     }
 }
 
-/* BUTTONS */
-.btn-primary,
-.btn-lime {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: #fff !important;
-    /* Always white text on primary */
+/* BUTTONS WITH VERIFIED CONTRAST IN LIGHT & DARK MODES */
+.btn-primary {
+    background-color: var(--btn-primary-bg) !important;
+    border-color: var(--btn-primary-bg) !important;
+    color: var(--btn-primary-text) !important;
     border-radius: var(--border-radius);
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.25px;
     transition: all 0.2s ease;
 }
 
 .btn-primary:hover,
-.btn-lime:hover {
-    filter: brightness(110%);
-    box-shadow: 0 0 10px var(--primary-glow);
+.btn-primary:focus {
+    background-color: var(--primary-hover) !important;
+    border-color: var(--primary-hover) !important;
+    color: var(--btn-primary-text) !important;
+    box-shadow: 0 0 12px var(--primary-glow);
+}
+
+.btn-lime {
+    background-color: var(--btn-lime-bg) !important;
+    border-color: var(--btn-lime-bg) !important;
+    color: var(--btn-lime-text) !important;
+    border-radius: var(--border-radius);
+    font-weight: 700;
+    letter-spacing: 0.25px;
+    transition: all 0.2s ease;
+}
+
+.btn-lime:hover,
+.btn-lime:focus {
+    filter: brightness(106%);
+    color: var(--btn-lime-text) !important;
+    box-shadow: 0 0 12px var(--primary-glow);
 }
 
 .btn-outline {
-    border: 2px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     color: var(--text-main);
     border-radius: var(--border-radius);
     background: transparent;
 }
 
 .btn-outline:hover {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: #fff;
+    background-color: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+}
+
+.btn-outline-body {
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    background-color: transparent;
+}
+
+.btn-outline-body:hover {
+    background-color: var(--text-main);
+    color: var(--bg-surface);
+    border-color: var(--text-main);
 }
 
 /* NAVBAR & NAVIGATION */
@@ -85,20 +110,51 @@
 
 .nav-link {
     color: var(--text-main) !important;
-    opacity: 0.8;
+    opacity: 0.85;
 }
 
-.nav-link:hover {
+.nav-link:hover,
+.nav-link:focus {
     opacity: 1;
     color: var(--primary-color) !important;
 }
 
+.nav-pills .nav-link.active {
+    background-color: var(--btn-primary-bg) !important;
+    color: var(--btn-primary-text) !important;
+    opacity: 1;
+}
+
+/* MOBILE BOTTOM NAV */
+.mobile-bottom-nav {
+    z-index: 1035;
+}
+
+.mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.25rem 0.25rem;
+    transition: color 0.15s ease;
+}
+
+.mobile-nav-item.active-tab {
+    color: var(--primary-color) !important;
+    font-weight: 700;
+}
+
+.mobile-nav-label {
+    font-size: 0.68rem;
+    line-height: 1;
+}
+
 /* TABLES & FORMS */
-/* Force tables to scroll on mobile */
 .table-responsive {
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
-    background: var(--bg-card);
+    background: var(--bg-surface);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
 }
@@ -113,9 +169,13 @@ th {
     color: var(--text-muted);
     font-weight: 600;
     text-transform: uppercase;
-    font-size: 0.85rem;
-    background-color: rgba(0, 0, 0, 0.02);
-    /* Slight header tint */
+    font-size: 0.82rem;
+    background-color: rgba(15, 23, 42, 0.03);
+}
+
+[data-bs-theme="dark"] th {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+    color: var(--text-muted) !important;
 }
 
 td {
@@ -123,32 +183,53 @@ td {
     vertical-align: middle;
 }
 
-/* Inputs */
 .form-control,
 .form-select {
-    background-color: var(--bg-card);
+    background-color: var(--bg-surface);
     border: 1px solid var(--border-color);
     color: var(--text-main);
     border-radius: var(--border-radius);
 }
 
+.form-control::placeholder {
+    color: var(--text-muted);
+    opacity: 0.85;
+}
+
 .form-control:focus,
 .form-select:focus {
-    background-color: var(--bg-card);
+    background-color: var(--bg-surface);
     border-color: var(--primary-color);
     color: var(--text-main);
     box-shadow: 0 0 0 0.25rem var(--primary-glow);
 }
 
-/* Theme-Adaptive Outline Button - Visible in both light and dark modes */
-.btn-outline-body {
-    border: 1px solid var(--text-main);
-    color: var(--text-main);
-    background-color: transparent;
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select,
+[data-bs-theme="dark"] .form-select option {
+    background-color: var(--bg-elevated) !important;
+    color: var(--text-main) !important;
+    border-color: var(--border-color);
 }
 
-.btn-outline-body:hover {
-    background-color: var(--text-main);
-    color: var(--bg-card);
-    border-color: var(--text-main);
+[data-bs-theme="dark"] .dropdown-menu,
+[data-bs-theme="dark"] .modal-content,
+[data-bs-theme="dark"] .list-group-item {
+    background-color: var(--bg-surface);
+    color: var(--text-main);
+    border-color: var(--border-color);
+}
+
+[data-bs-theme="dark"] .dropdown-item:hover,
+[data-bs-theme="dark"] .dropdown-item:focus {
+    background-color: var(--bg-elevated);
+    color: var(--text-main);
+}
+
+[data-bs-theme="dark"] .bg-body-tertiary {
+    background-color: var(--bg-elevated) !important;
+}
+
+[data-bs-theme="dark"] .bg-body-secondary {
+    background-color: rgba(148, 163, 184, 0.12) !important;
 }

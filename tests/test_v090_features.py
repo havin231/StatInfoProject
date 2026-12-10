@@ -20,7 +20,7 @@ from app.models import (
     SiteInfo, SystemCommand, Tool, TeacherRequest,
     AdminNotification, TeacherNotification
 )
-from tests.conftest import verify_otp_for_email
+from tests.conftest import verify_otp_for_email, signup_and_login_guest
 
 
 def _create_teacher(db, username, email, password='teacher2pw'):
@@ -66,29 +66,23 @@ def test_live_stats_and_teacher_admin_filters(app, client, db, admin_user, teach
     db.session.add(quiz_q)
     db.session.commit()
 
-    # Submit final exam + lecture quiz
-    otp1 = verify_otp_for_email(app, client, 'hewa@example.com', purpose='guest')
+    # Submit final exam + lecture quiz via signed-in Guest accounts
+    signup_and_login_guest(client, 'hewa@example.com', name_en='Hewa', birth_date='2004-02-01', gender='male')
     client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         'taker_mode': 'guest',
-        'taker_name': 'Hewa',
-        'taker_email': 'hewa@example.com',
-        'email_otp': otp1,
-        'taker_birth_date': '2004-02-01',
-        'taker_gender': 'male',
         f'q_{sample_questions[0].id}': 'A',
         f'q_{sample_questions[1].id}': 'A',
         f'q_{sample_questions[2].id}': 'B',
     })
-    otp2 = verify_otp_for_email(app, client, 'quizguest@example.com', purpose='guest')
+    client.get('/portal/logout')
+
+    signup_and_login_guest(client, 'quizguest@example.com', name_en='Quiz Guest', birth_date='2005-03-04', gender='female')
     client.post(f'/subject/{sample_subject.slug}/exam/submit', data={
         'page_id': str(sample_page.id),
         'taker_mode': 'guest',
-        'taker_email': 'quizguest@example.com',
-        'email_otp': otp2,
-        'taker_birth_date': '2005-03-04',
-        'taker_gender': 'female',
         f'q_{quiz_q.id}': 'A',
     })
+    client.get('/portal/logout')
 
     # Public stats reflect live submissions
     pub_stats = client.get('/public/stats')
@@ -189,12 +183,15 @@ def test_bilingual_question_bank_and_csv_roundtrip(client, db, teacher_user, sam
     assert Question.query.filter_by(subject_id=sample_subject.id).count() == 2
     client.get('/logout')
 
-    # Verify EN vs KU rendering on public exam page
+    # Verify EN vs KU rendering on public exam page (login-gated in v0.9.7)
+    signup_and_login_guest(client, 'bilingual.viewer@example.com', name_en='Bilingual Viewer')
     en_exam = client.get(f'/subject/{sample_subject.slug}/exam')
+    assert en_exam.status_code == 200
     assert b'What is variance?' in en_exam.data
 
     client.get('/set-lang/ku')
     ku_exam = client.get(f'/subject/{sample_subject.slug}/exam')
+    assert ku_exam.status_code == 200
     assert 'ڤاریانس چییە؟'.encode('utf-8') in ku_exam.data
     assert b'dir="rtl"' in ku_exam.data
 
@@ -257,7 +254,12 @@ def test_students_sharing_and_hidden_exams_quizzes(client, db, admin_user, teach
     bana = Student.query.filter_by(name_en='Bana Omar').first()
     client.get('/logout')
 
-    # Visitor hits gated exam & quiz -> sees Student Code gate, NOT questions
+    # Anonymous visitor is redirected to portal login; signed-in Guest hits Student Code gate
+    anon_exam = client.get(f'/subject/{sample_subject.slug}/exam')
+    assert anon_exam.status_code == 302
+    assert '/portal/access' in anon_exam.headers['Location']
+
+    signup_and_login_guest(client, 'gate.guest@example.com', name_en='Gate Guest')
     gated_exam = client.get(f'/subject/{sample_subject.slug}/exam')
     assert gated_exam.status_code == 200
     assert b'What is 1 + 1?' not in gated_exam.data
@@ -412,17 +414,13 @@ def test_collapsible_comments_and_teacher_replies(app, client, db, admin_user, t
     page_resp = client.get(f'/subject/{sample_subject.slug}/page/{sample_page.id}')
     assert page_resp.status_code == 200
     assert b'id="commentsCollapse"' in page_resp.data
-    assert b'id="commentDetailsModal"' in page_resp.data
 
-    # Visitor leaves a comment
-    otp = verify_otp_for_email(app, client, 'kawa@example.com', purpose='guest')
+    # Signed-in Guest leaves a comment
+    signup_and_login_guest(client, 'kawa@example.com', name_en='Kawa', birth_date='2004-07-01')
     client.post(f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment', data={
-        'author_name': 'Kawa',
-        'author_email': 'kawa@example.com',
-        'email_otp': otp,
-        'author_birth_date': '2004-07-01',
         'comment_text': 'Can you share the formula sheet?',
     })
+    client.get('/portal/logout')
     parent_comment = PageComment.query.filter_by(author_name='Kawa').first()
     assert parent_comment is not None
 
@@ -544,7 +542,9 @@ def test_full_system_backup_wipe_and_restore_zero_loss(client, db, admin_user, t
         assert '30_user_feedback.csv' in names
         assert '31_portal_notifications.csv' in names
         assert '32_automation_rules.csv' in names
-        assert len(names) == 32
+        assert '33_private_exam_students.csv' in names
+        assert '34_footer_contacts.csv' in names
+        assert len(names) == 34
 
     # 2. Wipe clean & re-initialize temp admin to reach restore endpoint
     wipe_resp = client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

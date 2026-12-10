@@ -1,30 +1,38 @@
-/* 
+/*
    =========================================
-   SCHOOL LMS - UTILITIES & PRINT
+   SCHOOL LMS - UTILITIES, MOBILE & PRINT
    =========================================
 */
 
-/* Ensure Rich Text content respects theme colors */
 .rich-text-content {
     color: var(--text-main);
-    line-height: 1.6;
+    line-height: 1.65;
 }
 
 .rich-text-content a {
     color: var(--primary-color);
 }
 
-/* Hover effect for footer links */
 .hover-link:hover {
     color: var(--primary-color) !important;
     text-decoration: underline !important;
 }
 
-/* Print Optimization */
+@media (max-width: 767.98px) {
+    .btn-mobile-full {
+        width: 100%;
+    }
+    .nav-pills.nav-fill .nav-link {
+        font-size: 0.84rem;
+        padding: 0.45rem 0.5rem;
+    }
+}
+
 @media print {
     body {
         background: white !important;
         color: black !important;
+        padding-bottom: 0 !important;
     }
 
     .card {

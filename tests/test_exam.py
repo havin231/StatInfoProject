@@ -2,11 +2,16 @@
 Tests for the exam engine and grading logic.
 """
 from app.models import ExamResult
-from tests.conftest import verify_otp_for_email
+from tests.conftest import signup_and_login_guest
 
 
 def test_exam_page_loads(client, sample_subject, sample_questions):
-    """User can view the exam page without needing an account."""
+    """Unauthenticated visitors are redirected to portal login; logged-in Guests view the exam page."""
+    anon_resp = client.get(f'/subject/{sample_subject.slug}/exam')
+    assert anon_resp.status_code == 302
+    assert '/portal/access' in anon_resp.headers['Location']
+
+    signup_and_login_guest(client, 'viewer@example.com', name_en='Viewer Guest')
     response = client.get(f'/subject/{sample_subject.slug}/exam')
     assert response.status_code == 200
     assert b'Mathematics Final Examination' in response.data
@@ -17,14 +22,9 @@ def test_exam_page_loads(client, sample_subject, sample_questions):
 
 def test_exam_submission_perfect_score(app, client, sample_subject, sample_questions):
     """Submitting correct answers results in 100% and persists ExamResult."""
-    otp = verify_otp_for_email(app, client, 'perfect@example.com', purpose='guest')
+    signup_and_login_guest(client, 'perfect@example.com', name_en='Guest Learner', birth_date='2003-05-10', gender='male')
     form_data = {
         'taker_mode': 'guest',
-        'taker_name': 'Guest Learner',
-        'taker_email': 'perfect@example.com',
-        'email_otp': otp,
-        'taker_birth_date': '2003-05-10',
-        'taker_gender': 'male',
         f'q_{sample_questions[0].id}': 'A',
         f'q_{sample_questions[1].id}': 'A',
         f'q_{sample_questions[2].id}': 'A',
@@ -44,14 +44,9 @@ def test_exam_submission_perfect_score(app, client, sample_subject, sample_quest
 
 def test_exam_submission_partial_score(app, client, sample_subject, sample_questions):
     """Submitting some incorrect answers calculates score correctly."""
-    otp = verify_otp_for_email(app, client, 'partial@example.com', purpose='guest')
+    signup_and_login_guest(client, 'partial@example.com', name_en='Guest Learner', birth_date='2003-05-10', gender='female')
     form_data = {
         'taker_mode': 'guest',
-        'taker_name': 'Guest Learner',
-        'taker_email': 'partial@example.com',
-        'email_otp': otp,
-        'taker_birth_date': '2003-05-10',
-        'taker_gender': 'female',
         f'q_{sample_questions[0].id}': 'A',  # Correct
         f'q_{sample_questions[1].id}': 'B',  # Wrong
         f'q_{sample_questions[2].id}': 'C',  # Wrong
@@ -71,13 +66,9 @@ def test_exam_submission_partial_score(app, client, sample_subject, sample_quest
 
 def test_exam_partial_answer_not_100_percent(app, client, sample_subject, sample_questions):
     """Submitting only 1 answer out of 3 scores 33%, preventing partial-answer 100% exploit."""
-    otp = verify_otp_for_email(app, client, 'oneans@example.com', purpose='guest')
+    signup_and_login_guest(client, 'oneans@example.com', name_en='One Answer', birth_date='2002-01-15', gender='male')
     form_data = {
         'taker_mode': 'guest',
-        'taker_email': 'oneans@example.com',
-        'email_otp': otp,
-        'taker_birth_date': '2002-01-15',
-        'taker_gender': 'male',
         f'q_{sample_questions[0].id}': 'A',
     }
 

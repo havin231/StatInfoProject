@@ -125,10 +125,14 @@
                         </div>
                     </div>
 
-                    <!-- Email Notification Preferences -->
+                    <!-- Messaging & Email Notification Preferences -->
                     <div class="mb-4 p-3 rounded border bg-body-tertiary">
                         <div class="small fw-bold text-primary mb-2">
-                            <i class="fas fa-envelope-open me-1"></i>{{ _('Email Notification Preferences') }}
+                            <i class="fas fa-envelope-open me-1"></i>{{ _('Messaging & Email Notification Preferences') }}
+                        </div>
+                        <div class="form-check form-switch small mb-2">
+                            {{ form.accept_student_messages(class="form-check-input", role="switch") }}
+                            {{ form.accept_student_messages.label(class="form-check-label fw-bold") }}
                         </div>
                         <div class="form-check form-switch small mb-2">
                             {{ form.email_notifications_enabled(class="form-check-input", role="switch") }}

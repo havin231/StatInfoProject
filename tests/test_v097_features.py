@@ -122,10 +122,10 @@ def test_mobile_editors_card_views_admin_hq_and_dark_mode_safety(client, db, adm
     db.session.add(SubjectTeacher(subject_id=sample_subject.id, teacher_id=teacher_user.id, is_primary=True, show_name=True))
     db.session.commit()
 
-    # Public page includes 5-item labeled mobile nav and dark-mode safe buttons
+    # Public page includes 4-item icon-only mobile nav (no text labels, no feedback button) and dark-mode safe buttons
     pub_html = client.get('/').get_data(as_text=True)
     assert 'mobile-bottom-nav' in pub_html
-    assert 'mobile-nav-label' in pub_html
+    assert 'mobile-nav-label' not in pub_html
     assert 'btn-outline-dark' not in pub_html
 
     # Teacher Page Editor & Exam/Hidden Exam Builders include EN/KU tabs + Card/Table toggles

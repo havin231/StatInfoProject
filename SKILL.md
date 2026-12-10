@@ -10,11 +10,16 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.8 (2026-12-10)
+- **Current Version:** 0.9.9 (2026-12-10)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.9)
+- **Mobile Bottom Navigation Cleanup (`app/templates/base.html`, `app/static/css/components.css`, `tests/test_v097_features.py`)**:
+  - Removed overlapping text labels (`mobile-nav-label`) under mobile bottom nav icons and kept accessible `aria-label`/`title` attributes on each button.
+  - Removed the `Feedback` button from `.mobile-bottom-nav`, leaving a clean 4-icon bar (`Home`, `Stats`, `Tools`, `Staff`/`Portal`/`Sign In`).
 
 ## RECENT CHANGES (v0.9.8)
 - **Security Hardening & CSRF/IDOR/XSS Fixes (`app/routes/`, `app/templates/`, `config.py`)**:

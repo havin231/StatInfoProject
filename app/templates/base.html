@@ -527,46 +527,35 @@
         })();
     </script>
     <!--
-         MOBILE BOTTOM NAVIGATION (Labeled Touch-Friendly Bar)
+         MOBILE BOTTOM NAVIGATION (Icon-Only Touch-Friendly Bar)
          Visible only on screens < lg (d-lg-none)
     -->
     <nav class="navbar fixed-bottom border-top d-lg-none d-flex justify-content-around py-2 shadow-lg mobile-bottom-nav"
         style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); background-color: var(--bg-card) !important; backdrop-filter: blur(var(--backdrop-blur));">
         {% set ep = request.endpoint or '' %}
-        <a href="/" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if ep == 'public.index' else 'text-muted' }}">
-            <i class="fa-solid fa-house fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Home') }}</span>
+        <a href="/" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if ep == 'public.index' else 'text-muted' }}" aria-label="{{ _('Home') }}" title="{{ _('Home') }}">
+            <i class="fa-solid fa-house fa-lg"></i>
         </a>
 
-        <a href="/public/stats" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'stats' in ep else 'text-muted' }}">
-            <i class="fa-solid fa-chart-simple fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Stats') }}</span>
+        <a href="/public/stats" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'stats' in ep else 'text-muted' }}" aria-label="{{ _('Stats') }}" title="{{ _('Stats') }}">
+            <i class="fa-solid fa-chart-simple fa-lg"></i>
         </a>
 
-        <a href="/toolbase" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'toolbase' in ep else 'text-muted' }}">
-            <i class="fa-solid fa-toolbox fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Tools') }}</span>
-        </a>
-
-        <a href="{{ url_for('public.feedback_page') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if ep == 'public.feedback_page' else 'text-muted' }}">
-            <i class="fa-solid fa-comment-dots fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Feedback') }}</span>
+        <a href="/toolbase" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'toolbase' in ep else 'text-muted' }}" aria-label="{{ _('Tools') }}" title="{{ _('Tools') }}">
+            <i class="fa-solid fa-toolbox fa-lg"></i>
         </a>
 
         {% if current_user.is_authenticated %}
-        <a href="/teacher/dashboard" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'teacher' in ep or 'admin' in ep or 'content' in ep else 'text-muted' }}">
-            <i class="fa-solid fa-user-tie fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Staff') }}</span>
+        <a href="/teacher/dashboard" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'teacher' in ep or 'admin' in ep or 'content' in ep else 'text-muted' }}" aria-label="{{ _('Staff') }}" title="{{ _('Staff') }}">
+            <i class="fa-solid fa-user-tie fa-lg"></i>
         </a>
         {% elif current_portal_account %}
-        <a href="{{ url_for('portal.my_account') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'portal' in ep else 'text-muted' }}">
-            <i class="fa-solid fa-user-circle fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Portal') }}</span>
+        <a href="{{ url_for('portal.my_account') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'portal' in ep else 'text-muted' }}" aria-label="{{ _('Portal') }}" title="{{ _('Portal') }}">
+            <i class="fa-solid fa-user-circle fa-lg"></i>
         </a>
         {% else %}
-        <a href="{{ url_for('portal.portal_access') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'portal' in ep or 'login' in ep else 'text-muted' }}">
-            <i class="fa-solid fa-right-to-bracket fa-lg d-block mb-1"></i>
-            <span class="mobile-nav-label">{{ _('Sign In') }}</span>
+        <a href="{{ url_for('portal.portal_access') }}" class="text-reset text-decoration-none text-center flex-grow-1 mobile-nav-item {{ 'active-tab' if 'portal' in ep or 'login' in ep else 'text-muted' }}" aria-label="{{ _('Sign In') }}" title="{{ _('Sign In') }}">
+            <i class="fa-solid fa-right-to-bracket fa-lg"></i>
         </a>
         {% endif %}
     </nav>

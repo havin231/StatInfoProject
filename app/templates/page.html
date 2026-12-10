@@ -106,7 +106,10 @@
                                 </div>
                                 {% endif %}
                             {% else %}
-                            <div class="video-container">{{ res.link|safe }}</div>
+                            {% set _src = (res.link.split('src="')[1].split('"')[0]) if 'src="' in res.link else '' %}
+                            {% if _src.startswith('https://www.youtube.com/') or _src.startswith('https://www.youtube-nocookie.com/') or _src.startswith('https://player.vimeo.com/') %}
+                            <div class="video-container"><iframe src="{{ _src }}" frameborder="0" allowfullscreen loading="lazy"></iframe></div>
+                            {% endif %}
                             {% endif %}
 
                             <div class="mt-3">
@@ -413,7 +416,7 @@
     .rich-text-content ul,
     .rich-text-content ol {
         margin-bottom: 1.5rem;
-        padding-left: 2rem;
+        padding-inline-start: 2rem;
     }
 
     /* Make ALL videos/iframes in content responsive */
@@ -434,7 +437,7 @@
         .rich-text-content iframe,
         .rich-text-content video,
         .rich-text-content embed {
-            width: 100vw !important;
+            width: 100% !important;
             max-width: 100% !important;
             height: auto !important;
             aspect-ratio: 16 / 9;

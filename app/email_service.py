@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import html
 import json
+import re
 import secrets
 import smtplib
 import traceback
@@ -739,21 +740,25 @@ def get_email_pool_status():
     total_limit = 0
     now = datetime.utcnow()
 
+    usage_rows = db.session.query(
+        EmailLog.sender_account_id, EmailLog.sender_email, db.func.count(EmailLog.id)
+    ).filter(
+        EmailLog.created_at >= utc_day_start,
+        EmailLog.status.in_(['sent', 'simulated'])
+    ).group_by(EmailLog.sender_account_id, EmailLog.sender_email).all()
+    by_account = {}
+    legacy_by_email = {}
+    for acc_id, em, cnt in usage_rows:
+        if acc_id is not None:
+            by_account[acc_id] = by_account.get(acc_id, 0) + cnt
+        else:
+            legacy_by_email[em] = legacy_by_email.get(em, 0) + cnt
+
     for s in senders:
-        count = EmailLog.query.filter(
-            EmailLog.sender_account_id == s.id,
-            EmailLog.created_at >= utc_day_start,
-            EmailLog.status.in_(['sent', 'simulated'])
-        ).count()
+        count = by_account.get(s.id, 0)
         # Legacy logs created before sender_account_id was populated count against sender 1 if email matches
         if s.priority == 1:
-            legacy_count = EmailLog.query.filter(
-                EmailLog.sender_account_id.is_(None),
-                EmailLog.sender_email == s.sender_email,
-                EmailLog.created_at >= utc_day_start,
-                EmailLog.status.in_(['sent', 'simulated'])
-            ).count()
-            count += legacy_count
+            count += legacy_by_email.get(s.sender_email, 0)
 
         limit_val = max(1, int(s.daily_limit or 300))
         in_cooldown = bool(s.cooldown_until and s.cooldown_until > now)
@@ -840,18 +845,23 @@ def _log_email_attempt(
     provider, status, error_message=None, sender_account_id=None, email_category='essential'
 ):
     try:
-        db.session.add(EmailLog(
-            recipient_email=(recipient_email or '')[:120],
-            sender_email=(sender_email or '')[:120] or None,
-            sender_account_id=sender_account_id,
-            template_key=(template_key or '')[:50] or None,
-            email_category=(email_category or 'essential')[:20],
-            subject=(subject or '')[:250],
-            body_preview=(body_preview or '')[:1000] or None,
-            provider=(provider or '')[:30] or None,
-            status=status[:20],
-            error_message=str(error_message)[:1000] if error_message else None,
-        ))
+        with db.session.begin_nested():
+            db.session.add(EmailLog(
+                recipient_email=(recipient_email or '')[:120],
+                sender_email=(sender_email or '')[:120] or None,
+                sender_account_id=sender_account_id,
+                template_key=(template_key or '')[:50] or None,
+                email_category=(email_category or 'essential')[:20],
+                subject=(subject or '')[:250],
+                body_preview=(body_preview or '')[:1000] or None,
+                provider=(provider or '')[:30] or None,
+                status=status[:20],
+                error_message=str(error_message)[:1000] if error_message else None,
+            ))
+    except Exception:
+        # Savepoint rolled back only the failed log insert; caller's pending work is preserved.
+        return
+    try:
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -859,7 +869,7 @@ def _log_email_attempt(
 
 def _send_via_brevo(sender, recipient_email, subject, text_body, html_body, attachments=None):
     if not (sender.api_key or '').strip():
-        raise ValueError('Brevo API key is missing in sender settings.')
+        raise RuntimeError('Brevo API key is missing in sender settings.')
     payload = {
         'sender': {
             'name': sender.sender_name or 'StatInfoPRO',
@@ -900,7 +910,7 @@ def _send_via_brevo(sender, recipient_email, subject, text_body, html_body, atta
 
 def _send_via_sendgrid(sender, recipient_email, subject, text_body, html_body, attachments=None):
     if not (sender.api_key or '').strip():
-        raise ValueError('SendGrid API key is missing in sender settings.')
+        raise RuntimeError('SendGrid API key is missing in sender settings.')
     payload = {
         'personalizations': [{'to': [{'email': recipient_email}]}],
         'from': {
@@ -945,7 +955,7 @@ def _send_via_sendgrid(sender, recipient_email, subject, text_body, html_body, a
 def _send_via_smtp(sender, recipient_email, subject, text_body, html_body, attachments=None):
     host = (sender.smtp_host or '').strip()
     if not host:
-        raise ValueError('SMTP host is missing in sender settings.')
+        raise RuntimeError('SMTP host is missing in sender settings.')
     port = int(sender.smtp_port or 587)
 
     msg = EmailMessage()
@@ -1015,6 +1025,7 @@ def send_email(
     Send an email using the Multi-Sender Failover Pool with daily Quota Guard & optional attachments.
     Returns (success_bool, error_message_or_none).
     """
+    subject = re.sub(r'[\r\n]+', ' ', str(subject or '')).strip()
     settings = get_email_settings()
     if category is None:
         category = 'notification' if template_key in NOTIFICATION_CATEGORY_TEMPLATES else 'essential'
@@ -1121,7 +1132,7 @@ def send_email(
             elif provider == 'smtp':
                 _send_via_smtp(sender, recipient_email, subject, text_body, html_body, attachments=attachments)
             else:
-                raise ValueError(f'Unsupported email provider: {provider}')
+                raise RuntimeError(f'Unsupported email provider: {provider}')
 
             sender.last_error = None
             sender.cooldown_until = None
@@ -1134,6 +1145,15 @@ def send_email(
         except Exception as exc:
             err = str(exc)
             last_err = err
+            if isinstance(exc, ValueError):
+                # Bad input (recipient/header/body): not a sender health problem -> no cooldown.
+                if current_app:
+                    current_app.logger.error(f"Email send rejected input ({provider} #{sender.priority}) to {recipient_email}: {err}")
+                _log_email_attempt(
+                    recipient_email, sender_email, template_key, subject, text_body,
+                    provider, 'failed', error_message=err, sender_account_id=sender.id, email_category=category
+                )
+                return False, err
             if any(marker in err.lower() for marker in ('429', 'quota', 'limit', 'credit', 'exhausted')):
                 next_midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
                 sender.cooldown_until = next_midnight
@@ -1528,11 +1548,36 @@ def send_daily_digests():
 
 
 def record_server_error(exc, status_code=500):
+    """Failure-proof wrapper: never raises, starts from a clean session."""
+    try:
+        tb_text = traceback.format_exc()
+    except Exception:
+        tb_text = ''
+    try:
+        db.session.rollback()
+    except Exception:
+        pass
+    try:
+        return _record_server_error_impl(exc, status_code, tb_text)
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        try:
+            if current_app:
+                current_app.logger.exception('record_server_error failed')
+        except Exception:
+            pass
+        return None
+
+
+def _record_server_error_impl(exc, status_code=500, tb_text=None):
     """
     Record an unhandled 500 server crash with fingerprint deduplication & cooldown,
     create an AdminNotification, and alert Admins by email.
     """
-    tb_text = traceback.format_exc()
+    tb_text = tb_text if tb_text is not None else traceback.format_exc()
     err_type = type(exc).__name__
     err_msg = str(exc) or err_type
     req_path = request.path[:300] if has_request_context() else '/'

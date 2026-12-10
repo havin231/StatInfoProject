@@ -255,18 +255,19 @@
 
     .rich-text-content ul,
     .rich-text-content ol {
-        padding-left: 1.5rem;
+        padding-inline-start: 1.5rem;
         margin-bottom: 1.5rem;
     }
 
     .rich-text-content blockquote {
-        border-left: 4px solid var(--primary-color);
-        padding-left: 1rem;
+        border-inline-start: 4px solid var(--primary-color);
+        padding-inline-start: 1rem;
         font-style: italic;
         color: var(--text-muted);
         background: rgba(0, 0, 0, 0.02);
         padding: 1rem;
-        border-radius: 0 8px 8px 0;
+        border-start-end-radius: 8px;
+        border-end-end-radius: 8px;
     }
 
     .rich-text-content .video-container {

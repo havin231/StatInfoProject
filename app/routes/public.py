@@ -206,7 +206,7 @@ def public_stats():
     subject_scores = db.session.query(
         Subject,
         func.avg(ExamResult.score)
-    ).join(ExamResult).group_by(Subject.id).all()
+    ).join(ExamResult).filter(Subject.is_public == True).group_by(Subject.id).all()
 
     # 2. Extract localized labels and rounded values for Chart.js
     chart_labels = [row[0].display_name(lang) for row in subject_scores]
@@ -214,7 +214,7 @@ def public_stats():
 
     # 3. Global counters
     total_completed_exams = ExamResult.query.count()
-    total_subjects_count = Subject.query.count()
+    total_subjects_count = Subject.query.filter_by(is_public=True).count()
 
     # 4. Global Average score
     avg_aggregate = db.session.query(func.avg(ExamResult.score)).scalar()
@@ -330,7 +330,7 @@ def subject_detail(slug):
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
 
     # Visibility Check: If hidden, restrict access to staff only
-    if not target_subject.is_public and not current_user.is_authenticated:
+    if not target_subject.is_public and not (current_user.is_authenticated and can_edit_subject(target_subject)):
         abort(403)
 
     current_assignments = SubjectTeacher.query.filter_by(subject_id=target_subject.id).all()
@@ -379,7 +379,7 @@ def view_page(slug, page_id):
     target_lecture = Page.query.get_or_404(page_id)
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
 
-    if not target_subject.is_public and not current_user.is_authenticated:
+    if not target_subject.is_public and not (current_user.is_authenticated and can_edit_subject(target_subject)):
         abort(403)
 
     if target_lecture.subject_id != target_subject.id:
@@ -443,7 +443,7 @@ def add_page_comment(slug, page_id):
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
     target_lecture = Page.query.get_or_404(page_id)
 
-    if not target_subject.is_public and not current_user.is_authenticated:
+    if not target_subject.is_public and not (current_user.is_authenticated and can_edit_subject(target_subject)):
         abort(403)
 
     if target_lecture.subject_id != target_subject.id:
@@ -650,7 +650,7 @@ def take_exam(slug, page_id=None):
     lang = get_locale().language
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
 
-    if not target_subject.is_public and not current_user.is_authenticated:
+    if not target_subject.is_public and not (current_user.is_authenticated and can_edit_subject(target_subject)):
         abort(403)
 
     if page_id:
@@ -852,7 +852,7 @@ def submit_exam(slug):
     """
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
 
-    if not target_subject.is_public and not current_user.is_authenticated:
+    if not target_subject.is_public and not (current_user.is_authenticated and can_edit_subject(target_subject)):
         abort(403)
 
     page_id = request.form.get('page_id', type=int)
@@ -918,6 +918,10 @@ def submit_exam(slug):
             else:
                 flash(_('Invalid 8-character Access Code.'), 'danger')
                 return redirect(retry_url)
+
+    if is_restricted and not acc_obj and not is_staff:
+        flash(_('This assessment is restricted to Students assigned to this subject\'s teacher.'), 'danger')
+        return redirect(retry_url)
 
     if acc_obj:
         if is_restricted and not can_student_access_subject(acc_obj, target_subject):

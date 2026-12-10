@@ -28,7 +28,26 @@ def _safe_optional_int(val):
     """Safely convert optional ID values from JSON/forms; treats None/empty/0 as None."""
     if val in (None, '', 'None', 'null', 0, '0'):
         return None
-    return int(val)
+    try:
+        return int(val)
+    except (ValueError, TypeError):
+        return None
+
+
+def _safe_next_url(url):
+    """Allow only local relative paths (no scheme, no protocol-relative)."""
+    if not url or not url.startswith('/') or url.startswith('//') or '\\' in url:
+        return None
+    if '://' in url or any(ord(c) < 32 for c in url):
+        return None
+    return url
+
+
+def _page_in_subject(page_id, subject_id):
+    if page_id is None:
+        return True
+    pg = Page.query.get(page_id)
+    return bool(pg and pg.subject_id == subject_id)
 
 
 def _parse_bilingual_question_upload(uploaded_file):
@@ -130,13 +149,18 @@ def process_import_confirmation():
         # 2. Handle Question Commit (Includes Batch Language and Lecture)
         if import_category == 'question':
             subj_id_str = request.form.get('subject_id')
-            subject_record = Subject.query.get_or_404(int(subj_id_str))
+            subject_id_val = _safe_optional_int(subj_id_str)
+            if not subject_id_val:
+                abort(400)
+            subject_record = Subject.query.get_or_404(subject_id_val)
 
             if not can_edit_subject(subject_record):
                 abort(403)
 
             # --- EXTRACT BATCH SETTINGS FROM FORM ---
             global_pid = _safe_optional_int(request.form.get('bulk_lecture_id'))
+            if not _page_in_subject(global_pid, subject_record.id):
+                abort(400)
 
             q_save_count = 0
             for q_row in parsed_data:
@@ -181,7 +205,10 @@ def process_import_confirmation():
 
         elif import_category == 'private_question':
             subj_id_str = request.form.get('subject_id')
-            subject_record = Subject.query.get_or_404(int(subj_id_str))
+            subject_id_val = _safe_optional_int(subj_id_str)
+            if not subject_id_val:
+                abort(400)
+            subject_record = Subject.query.get_or_404(subject_id_val)
             if not can_edit_subject(subject_record):
                 abort(403)
 
@@ -370,7 +397,7 @@ def edit_subject(subject_id):
     return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record)
 
 
-@content.route('/teacher/delete/subject/<int:subject_id>')
+@content.route('/teacher/delete/subject/<int:subject_id>', methods=['POST'])
 @login_required
 def delete_subject(subject_id):
     """
@@ -398,6 +425,9 @@ def delete_subject(subject_id):
         ExamResult.query.filter_by(subject_id=subj_record.id).delete()
 
         # C. Clear public and private question banks & private exam links
+        _qids = [q.id for q in Question.query.filter_by(subject_id=subj_record.id).all()]
+        if _qids:
+            AdminNotification.query.filter(AdminNotification.related_question_id.in_(_qids)).update({'related_question_id': None}, synchronize_session=False)
         Question.query.filter_by(subject_id=subj_record.id).delete()
         pe_ids = [pe.id for pe in PrivateExam.query.filter_by(subject_id=subj_record.id).all()]
         pq_ids = [pq.id for pq in PrivateQuestion.query.filter_by(subject_id=subj_record.id).all()]
@@ -533,7 +563,7 @@ def edit_page(page_id):
     )
 
 
-@content.route('/teacher/delete/page/<int:page_id>')
+@content.route('/teacher/delete/page/<int:page_id>', methods=['POST'])
 @login_required
 def delete_page(page_id):
     """Purges a single lecture."""
@@ -584,8 +614,8 @@ def delete_page_comment(comment_id):
         db.session.rollback()
         flash(_('Error deleting comment: %(error)s', error=str(e)), 'danger')
 
-    next_url = request.form.get('next')
-    if next_url and next_url.startswith('/'):
+    next_url = _safe_next_url(request.form.get('next'))
+    if next_url:
         return redirect(next_url)
     return redirect(url_for('public.view_page', slug=slug, page_id=page_id) + '#comments-section')
 
@@ -601,6 +631,8 @@ def reply_page_comment(slug, page_id, comment_id):
 
     if target_page.subject_id != target_subject.id or parent_comment.page_id != target_page.id:
         abort(404)
+    if not can_edit_subject(target_subject):
+        abort(403)
 
     form = CommentReplyForm()
     if form.validate_on_submit():
@@ -684,8 +716,8 @@ def reply_page_comment(slug, page_id, comment_id):
     else:
         flash(_('Reply text cannot be empty.'), 'danger')
 
-    next_url = request.form.get('next')
-    if next_url and next_url.startswith('/'):
+    next_url = _safe_next_url(request.form.get('next'))
+    if next_url:
         return redirect(next_url)
     return redirect(url_for('public.view_page', slug=slug, page_id=page_id) + '#comments-section')
 
@@ -716,7 +748,7 @@ def add_resource(page_id):
     return redirect(url_for('content.edit_page', page_id=target_page.id))
 
 
-@content.route('/teacher/resource/delete/<int:resource_id>')
+@content.route('/teacher/resource/delete/<int:resource_id>', methods=['POST'])
 @login_required
 def delete_resource(resource_id):
     """Logic to remove an attached link."""
@@ -825,6 +857,12 @@ def save_questions_api(subject_id):
         sent_ids = [_safe_optional_int(q.get('id')) for q in incoming_json_data if _safe_optional_int(q.get('id'))]
 
         current_db_questions = Question.query.filter_by(subject_id=target_subject.id).all()
+        questions_by_id = {q.id: q for q in current_db_questions}
+        valid_page_ids = {p.id for p in Page.query.filter_by(subject_id=target_subject.id).all()}
+        for _row in incoming_json_data:
+            _pid = _safe_optional_int(_row.get('page_id'))
+            if _pid is not None and _pid not in valid_page_ids:
+                return jsonify({'status': 'error', 'message': 'Invalid page for subject'}), 400
         for q_db in current_db_questions:
             if q_db.id not in sent_ids:
                 AdminNotification.query.filter_by(related_question_id=q_db.id).update({'related_question_id': None})
@@ -841,7 +879,7 @@ def save_questions_api(subject_id):
             q_id = _safe_optional_int(data_row.get('id'))
 
             if q_id:
-                target_q = Question.query.get(q_id)
+                target_q = questions_by_id.get(q_id)
                 if target_q and target_q.subject_id == target_subject.id:
                     target_q.question_text = text_content
                     target_q.option_a = data_row.get('a') or ''
@@ -960,7 +998,7 @@ def edit_question(question_id):
     return render_template('teacher/builder.html', form=form, title=_("Modify Question"), subject=target_q.subject)
 
 
-@content.route('/teacher/delete/question/<int:question_id>')
+@content.route('/teacher/delete/question/<int:question_id>', methods=['POST'])
 @login_required
 def delete_question(question_id):
     """Single question deletion logic."""

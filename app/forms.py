@@ -34,8 +34,8 @@ class SetupForm(FlaskForm):
     """
     Form for the initial system setup (creating the first Headmaster).
     """
-    username = StringField(_l('Headmaster Name'), validators=[DataRequired()])
-    email = StringField(_l('Email Address'), validators=[DataRequired(), Email()])
+    username = StringField(_l('Headmaster Name'), validators=[DataRequired(), Length(max=100)])
+    email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
     password = PasswordField(_l('Password'), validators=[DataRequired(), Length(min=6)])
     confirm_password = PasswordField(_l('Confirm Password'), validators=[DataRequired(), EqualTo('password')])
     submit = SubmitField(_l('Create System Admin'))
@@ -186,9 +186,9 @@ class SubjectForm(FlaskForm):
     """
     Form for creating/editing Subjects.
     """
-    name = StringField(_l('Subject Name'), validators=[DataRequired()])
-    name_kurdish = StringField(_l('Subject Name (Kurdish)'), validators=[Optional()])
-    slug = StringField(_l('Unique Slug (e.g. math-101)'), validators=[DataRequired()])
+    name = StringField(_l('Subject Name'), validators=[DataRequired(), Length(max=100)])
+    name_kurdish = StringField(_l('Subject Name (Kurdish)'), validators=[Optional(), Length(max=100)])
+    slug = StringField(_l('Unique Slug (e.g. math-101)'), validators=[DataRequired(), Length(max=100)])
     description = TextAreaField(_l('Description'), validators=[DataRequired()])
     description_kurdish = TextAreaField(_l('Description (Kurdish)'), validators=[Optional()])
     teacher_id = SelectField(_l('Assign Teacher'), coerce=int)
@@ -199,8 +199,8 @@ class PageForm(FlaskForm):
     Form for creating study materials (Lectures/Chapters).
     """
     subject_id = SelectField(_l('Select Subject'), coerce=int, validators=[DataRequired()])
-    title = StringField(_l('Page Title'), validators=[DataRequired()])
-    title_kurdish = StringField(_l('Page Title (Kurdish)'), validators=[Optional()])
+    title = StringField(_l('Page Title'), validators=[DataRequired(), Length(max=200)])
+    title_kurdish = StringField(_l('Page Title (Kurdish)'), validators=[Optional(), Length(max=200)])
     content_body = TextAreaField(_l('Content (English)'), validators=[DataRequired()])
     content_body_kurdish = TextAreaField(_l('Content (Kurdish)'), validators=[Optional()])
     submit = SubmitField(_l('Publish Content'))
@@ -213,16 +213,16 @@ class QuestionForm(FlaskForm):
     page_id = SelectField(_l('Link to Specific Lecture (Optional)'), coerce=int)
 
     question_text = TextAreaField(_l('Question (English)'), validators=[Optional()])
-    option_a = StringField(_l('Option A (English)'), validators=[Optional()])
-    option_b = StringField(_l('Option B (English)'), validators=[Optional()])
-    option_c = StringField(_l('Option C (English)'), validators=[Optional()])
-    option_d = StringField(_l('Option D (English)'), validators=[Optional()])
+    option_a = StringField(_l('Option A (English)'), validators=[Optional(), Length(max=200)])
+    option_b = StringField(_l('Option B (English)'), validators=[Optional(), Length(max=200)])
+    option_c = StringField(_l('Option C (English)'), validators=[Optional(), Length(max=200)])
+    option_d = StringField(_l('Option D (English)'), validators=[Optional(), Length(max=200)])
 
     question_text_kurdish = TextAreaField(_l('Question (Kurdish)'), validators=[Optional()])
-    option_a_kurdish = StringField(_l('Option A (Kurdish)'), validators=[Optional()])
-    option_b_kurdish = StringField(_l('Option B (Kurdish)'), validators=[Optional()])
-    option_c_kurdish = StringField(_l('Option C (Kurdish)'), validators=[Optional()])
-    option_d_kurdish = StringField(_l('Option D (Kurdish)'), validators=[Optional()])
+    option_a_kurdish = StringField(_l('Option A (Kurdish)'), validators=[Optional(), Length(max=200)])
+    option_b_kurdish = StringField(_l('Option B (Kurdish)'), validators=[Optional(), Length(max=200)])
+    option_c_kurdish = StringField(_l('Option C (Kurdish)'), validators=[Optional(), Length(max=200)])
+    option_d_kurdish = StringField(_l('Option D (Kurdish)'), validators=[Optional(), Length(max=200)])
 
     correct_answer = SelectField(_l('Correct Answer'), choices=[('A', 'A'), ('B', 'B'), ('C', 'C'), ('D', 'D')], validators=[DataRequired()])
 
@@ -269,9 +269,9 @@ class ResourceForm(FlaskForm):
     """
     Form for adding a single resource link to a page.
     """
-    title = StringField(_l('Resource Title (e.g. Watch Video)'), validators=[DataRequired()])
-    title_kurdish = StringField(_l('Resource Title (Kurdish)'), validators=[Optional()])
-    link = StringField(_l('URL (Link)'), validators=[DataRequired()])
+    title = StringField(_l('Resource Title (e.g. Watch Video)'), validators=[DataRequired(), Length(max=100)])
+    title_kurdish = StringField(_l('Resource Title (Kurdish)'), validators=[Optional(), Length(max=100)])
+    link = StringField(_l('URL (Link)'), validators=[DataRequired(), Length(max=500)])
     submit = SubmitField(_l('Add Resource'))
 
 # ==========================================
@@ -282,8 +282,8 @@ class CommandForm(FlaskForm):
     """
     NEW: Form for adding system commands to the admin cheat-sheet.
     """
-    title = StringField(_l('Command Title (e.g. Reset DB)'), validators=[DataRequired()])
-    title_kurdish = StringField(_l('Command Title (Kurdish)'), validators=[Optional()])
+    title = StringField(_l('Command Title (e.g. Reset DB)'), validators=[DataRequired(), Length(max=100)])
+    title_kurdish = StringField(_l('Command Title (Kurdish)'), validators=[Optional(), Length(max=100)])
     command_text = TextAreaField(_l('Command Code'), validators=[DataRequired()])
     description = TextAreaField(_l('Description / When to use'), validators=[DataRequired()])
     description_kurdish = TextAreaField(_l('Description (Kurdish)'), validators=[Optional()])
@@ -313,9 +313,9 @@ class ToolForm(FlaskForm):
     """
     Form for adding external tool links.
     """
-    title = StringField(_l('Tool Name'), validators=[DataRequired()])
-    title_kurdish = StringField(_l('Tool Name (Kurdish)'), validators=[Optional()])
-    link = StringField(_l('Tool URL (https://...)'), validators=[DataRequired()])
+    title = StringField(_l('Tool Name'), validators=[DataRequired(), Length(max=100)])
+    title_kurdish = StringField(_l('Tool Name (Kurdish)'), validators=[Optional(), Length(max=100)])
+    link = StringField(_l('Tool URL (https://...)'), validators=[DataRequired(), Length(max=500)])
     description = TextAreaField(_l('Description'), validators=[Optional()])
     description_kurdish = TextAreaField(_l('Description (Kurdish)'), validators=[Optional()])
     submit = SubmitField(_l('Add Tool'))
@@ -348,7 +348,7 @@ class TeacherRequestForm(FlaskForm):
     """
     name_en = StringField(_l('Full Name (English)'), validators=[DataRequired(), Length(min=2, max=100)])
     name_ku = StringField(_l('Full Name (Kurdish)'), validators=[DataRequired(), Length(min=2, max=100)])
-    email = StringField(_l('Email Address'), validators=[Optional(), Email(), Length(max=120)])
+    email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
     password = PasswordField(_l('Password'), validators=[DataRequired(), Length(min=6)])
     confirm_password = PasswordField(
         _l('Confirm Password'),

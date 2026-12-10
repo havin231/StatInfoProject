@@ -3,7 +3,8 @@ from datetime import datetime
 from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify
 from flask_babel import gettext as _
 from flask_login import login_required, current_user
-from sqlalchemy import or_
+from urllib.parse import urlparse
+from sqlalchemy import or_, func
 
 import pandas as pd
 
@@ -85,7 +86,19 @@ def add_command():
     return redirect(url_for('admin.admin_command_center'))
 
 
-@admin.route('/admin/system/commands/delete/<int:cmd_id>')
+def _safe_referrer_redirect(fallback_endpoint):
+    """Redirect to request.referrer only if it is same-origin; else to fallback."""
+    ref = request.referrer
+    if ref:
+        try:
+            if urlparse(ref).netloc == urlparse(request.host_url).netloc:
+                return redirect(ref)
+        except Exception:
+            pass
+    return redirect(url_for(fallback_endpoint))
+
+
+@admin.route('/admin/system/commands/delete/<int:cmd_id>', methods=['POST'])
 @login_required
 def delete_command(cmd_id):
     """Logic to remove a command from documentation."""
@@ -123,9 +136,9 @@ def import_commands_step1():
 
     if form.validate_on_submit():
         uploaded_file = form.file.data
-        file_extension = uploaded_file.filename.lower()
 
         try:
+            file_extension = (getattr(uploaded_file, 'filename', None) or '').lower()
             # Read file using Pandas
             if file_extension.endswith('.csv'):
                 data_frame = pd.read_csv(uploaded_file)
@@ -200,7 +213,7 @@ def admin_comments():
             PageComment.personality_info.ilike(f'%{q_str}%')
         ))
 
-    comments = query.order_by(PageComment.is_read_by_admin.asc(), PageComment.created_at.desc()).all()
+    comments = query.order_by(PageComment.is_read_by_admin.asc(), PageComment.created_at.desc()).limit(500).all()
     all_subjects = Subject.query.order_by(Subject.name.asc()).all()
     unread_count = PageComment.query.filter_by(is_teacher_reply=False, is_read_by_admin=False).count()
 
@@ -227,7 +240,7 @@ def mark_comment_read(comment_id):
         db.session.commit()
     except Exception:
         db.session.rollback()
-    return redirect(request.referrer or url_for('admin.admin_comments'))
+    return _safe_referrer_redirect('admin.admin_comments')
 
 
 @admin.route('/admin/comments/mark_all_read', methods=['POST'])
@@ -241,7 +254,7 @@ def mark_all_comments_read():
         flash(_('All comments marked as read.'), 'success')
     except Exception:
         db.session.rollback()
-    return redirect(request.referrer or url_for('admin.admin_comments'))
+    return _safe_referrer_redirect('admin.admin_comments')
 
 
 @admin.route('/admin/notifications')
@@ -259,7 +272,7 @@ def admin_notifications_page():
     notifications = query.order_by(
         AdminNotification.is_checked.asc(),
         AdminNotification.created_at.desc()
-    ).all()
+    ).limit(500).all()
     unread_comments_count = PageComment.query.filter_by(
         is_teacher_reply=False,
         is_read_by_admin=False
@@ -285,7 +298,7 @@ def check_admin_notification(notif_id):
         db.session.commit()
     except Exception:
         db.session.rollback()
-    return redirect(request.referrer or url_for('admin.admin_notifications_page'))
+    return _safe_referrer_redirect('admin.admin_notifications_page')
 
 
 @admin.route('/admin/notifications/delete_all', methods=['POST'])
@@ -300,7 +313,7 @@ def delete_all_admin_notifications():
     except Exception as e:
         db.session.rollback()
         flash(_('Error clearing notifications: %(error)s', error=str(e)), 'danger')
-    return redirect(request.referrer or url_for('admin.admin_notifications_page'))
+    return _safe_referrer_redirect('admin.admin_notifications_page')
 
 
 @admin.route('/admin/teacher-requests')
@@ -313,7 +326,7 @@ def admin_teacher_requests():
     requests_list = TeacherRequest.query.order_by(
         TeacherRequest.status.asc(),
         TeacherRequest.created_at.desc()
-    ).all()
+    ).limit(500).all()
     return render_template('admin/teacher_requests.html', requests=requests_list)
 
 
@@ -328,7 +341,7 @@ def approve_teacher_request(req_id):
         flash(_('This application was already approved.'), 'info')
         return redirect(url_for('admin.admin_teacher_requests'))
 
-    if User.query.filter_by(email=req.email).first():
+    if User.query.filter(func.lower(User.email) == (req.email or '').lower()).first():
         flash(_('Error: A user with email "%(email)s" already exists.', email=req.email), 'danger')
         return redirect(url_for('admin.admin_teacher_requests'))
     if User.query.filter_by(username=req.name_en).first():
@@ -899,8 +912,13 @@ def toggle_automation_rule(rule_id):
         abort(403)
 
     rule = AutomationRule.query.get_or_404(rule_id)
-    rule.is_enabled = not bool(rule.is_enabled)
-    db.session.commit()
+    try:
+        rule.is_enabled = not bool(rule.is_enabled)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash(_('Could not update the rule. Please try again.'), 'danger')
+        return redirect(url_for('admin.admin_emails', tab='rules'))
     flash(
         _('Rule "%(name)s" enabled.', name=rule.name) if rule.is_enabled
         else _('Rule "%(name)s" paused.', name=rule.name),
@@ -918,8 +936,13 @@ def delete_automation_rule(rule_id):
 
     rule = AutomationRule.query.get_or_404(rule_id)
     r_name = rule.name
-    db.session.delete(rule)
-    db.session.commit()
+    try:
+        db.session.delete(rule)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash(_('Could not delete the rule. Please try again.'), 'danger')
+        return redirect(url_for('admin.admin_emails', tab='rules'))
     flash(_('Deleted rule "%(name)s".', name=r_name), 'info')
     return redirect(url_for('admin.admin_emails', tab='rules'))
 

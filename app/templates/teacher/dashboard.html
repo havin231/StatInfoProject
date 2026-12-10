@@ -481,10 +481,7 @@
                                     <li>
                                         <hr class="dropdown-divider">
                                     </li>
-                                    <li><a class="dropdown-item text-danger small"
-                                            href="/teacher/delete/subject/{{ sub.id }}"
-                                            onclick="return confirm('{{ _('Delete') }} {{ sub.name }}? {{ _('This cannot be undone.') }}')"><i
-                                                class="fas fa-trash me-2"></i>{{ _('Delete Subject') }}</a></li>
+                                    <li><form method="POST" action="/teacher/delete/subject/{{ sub.id }}" onsubmit="return confirm({{ (_('Delete') ~ ' ' ~ sub.name ~ '? ' ~ _('This cannot be undone.'))|tojson|forceescape }})"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item text-danger small"><i class="fas fa-trash me-2"></i>{{ _('Delete Subject') }}</button></form></li>
                                 </ul>
                             </div>
                         </div>

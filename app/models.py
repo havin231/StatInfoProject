@@ -26,7 +26,11 @@ def load_user(user_id):
     Flask-Login helper to retrieve a user object from the database
     using the user_id stored in the session.
     """
-    return User.query.get(int(user_id))
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError):
+        return None
+    return db.session.get(User, uid)
 
 # ==========================================
 # 1. USER MODEL (Teachers & Admins)
@@ -222,7 +226,7 @@ class Question(db.Model):
     subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=False)
 
     # Optional link to a specific Page/Lecture.
-    page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=True)
+    page_id = db.Column(db.Integer, db.ForeignKey('page.id', ondelete='SET NULL'), nullable=True)
 
     # Legacy fallback flag for Kurdish Language
     is_kurdish = db.Column(db.Boolean, default=False)
@@ -260,11 +264,11 @@ class ExamResult(db.Model):
     date_submitted = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
 
     subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=False, index=True)
-    page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=True)  # NULL = Final Exam, set = Lecture Quiz
-    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id'), nullable=True)
-    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
-    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
-    exam_guest_id = db.Column(db.Integer, db.ForeignKey('exam_guest.id'), nullable=True, index=True)
+    page_id = db.Column(db.Integer, db.ForeignKey('page.id', ondelete='SET NULL'), nullable=True)  # NULL = Final Exam, set = Lecture Quiz
+    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id', ondelete='SET NULL'), nullable=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='SET NULL'), nullable=True, index=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id', ondelete='SET NULL'), nullable=True, index=True)
+    exam_guest_id = db.Column(db.Integer, db.ForeignKey('exam_guest.id', ondelete='SET NULL'), nullable=True, index=True)
 
     # Guest taker info (when not using a Student Code)
     taker_name = db.Column(db.String(100), nullable=True)
@@ -397,9 +401,9 @@ class AdminNotification(db.Model):
     actor_name = db.Column(db.String(100))
 
     # Related objects (for linking)
-    related_subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=True)
-    related_page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=True)
-    related_question_id = db.Column(db.Integer, db.ForeignKey('question.id'), nullable=True)
+    related_subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='SET NULL'), nullable=True)
+    related_page_id = db.Column(db.Integer, db.ForeignKey('page.id', ondelete='SET NULL'), nullable=True)
+    related_question_id = db.Column(db.Integer, db.ForeignKey('question.id', ondelete='SET NULL'), nullable=True)
 
     # Status and deletion timer
     is_checked = db.Column(db.Boolean, default=False)
@@ -428,8 +432,8 @@ class SubjectTeacher(db.Model):
     Replaces the single teacher_id foreign key on Subject.
     """
     id = db.Column(db.Integer, primary_key=True)
-    subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=False)
-    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='CASCADE'), nullable=False)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False)
     is_primary = db.Column(db.Boolean, default=False)  # Original creator
     show_name = db.Column(db.Boolean, default=True)    # Per-subject visibility
     added_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -454,12 +458,12 @@ class PageComment(db.Model):
     Requires author name, birth date, and comment text; personality_info is optional.
     """
     id = db.Column(db.Integer, primary_key=True)
-    page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=False, index=True)
-    parent_id = db.Column(db.Integer, db.ForeignKey('page_comment.id'), nullable=True, index=True)
-    author_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
-    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
-    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
-    comment_guest_id = db.Column(db.Integer, db.ForeignKey('comment_guest.id'), nullable=True)
+    page_id = db.Column(db.Integer, db.ForeignKey('page.id', ondelete='CASCADE'), nullable=False, index=True)
+    parent_id = db.Column(db.Integer, db.ForeignKey('page_comment.id', ondelete='SET NULL'), nullable=True, index=True)
+    author_user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='SET NULL'), nullable=True, index=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id', ondelete='SET NULL'), nullable=True, index=True)
+    comment_guest_id = db.Column(db.Integer, db.ForeignKey('comment_guest.id', ondelete='SET NULL'), nullable=True)
     is_teacher_reply = db.Column(db.Boolean, default=False)
     is_read_by_admin = db.Column(db.Boolean, default=False, index=True)
 
@@ -476,6 +480,7 @@ class PageComment(db.Model):
         'PageComment',
         backref=db.backref('parent', remote_side=[id]),
         lazy=True,
+        cascade='all, delete-orphan',
         order_by='PageComment.created_at.asc()'
     )
     author_user = db.relationship('User', foreign_keys=[author_user_id])
@@ -503,15 +508,15 @@ class TeacherNotification(db.Model):
     - 'admin_message': Direct announcement/message written by an Admin (visually distinct).
     """
     id = db.Column(db.Integer, primary_key=True)
-    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
-    sender_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
 
     notification_type = db.Column(db.String(30), nullable=False, default='comment')
     title = db.Column(db.String(200), nullable=False)
     message = db.Column(db.Text, nullable=False)
 
-    related_subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=True)
-    related_page_id = db.Column(db.Integer, db.ForeignKey('page.id'), nullable=True)
+    related_subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='SET NULL'), nullable=True)
+    related_page_id = db.Column(db.Integer, db.ForeignKey('page.id', ondelete='SET NULL'), nullable=True)
 
     is_read = db.Column(db.Boolean, default=False, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -546,7 +551,7 @@ class TeacherRequest(db.Model):
     reason = db.Column(db.Text, nullable=False)
 
     status = db.Column(db.String(20), nullable=False, default='pending', index=True)
-    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     admin_note = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -588,8 +593,8 @@ class Student(db.Model):
     bio_en = db.Column(db.Text, nullable=True)
     bio_ku = db.Column(db.Text, nullable=True)
     student_code = db.Column(db.String(16), unique=True, nullable=False, index=True)
-    linked_guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True)
-    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    linked_guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id', ondelete='SET NULL'), nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     created_by = db.relationship('User', foreign_keys=[created_by_id])
@@ -645,8 +650,8 @@ class StudentTeacher(db.Model):
     __tablename__ = 'student_teacher'
 
     id = db.Column(db.Integer, primary_key=True)
-    student_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=False)
-    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='CASCADE'), nullable=False)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
     assigned_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     student = db.relationship('Student', backref=db.backref('teacher_links', lazy=True))
@@ -675,7 +680,7 @@ class PrivateExam(db.Model):
     access_token = db.Column(db.String(32), unique=True, nullable=False, index=True)
     is_active = db.Column(db.Boolean, default=True)
     restrict_to_assigned_students = db.Column(db.Boolean, nullable=False, default=False)
-    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     subject = db.relationship('Subject', backref=db.backref('private_exams', lazy=True))
@@ -709,8 +714,8 @@ class PrivateExamStudent(db.Model):
     __tablename__ = 'private_exam_student'
 
     id = db.Column(db.Integer, primary_key=True)
-    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id'), nullable=False, index=True)
-    student_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=False, index=True)
+    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id', ondelete='CASCADE'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='CASCADE'), nullable=False, index=True)
     assigned_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     private_exam = db.relationship('PrivateExam', backref=db.backref('student_links', lazy=True))
@@ -767,8 +772,8 @@ class PrivateExamQuestion(db.Model):
     __tablename__ = 'private_exam_question'
 
     id = db.Column(db.Integer, primary_key=True)
-    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id'), nullable=False, index=True)
-    private_question_id = db.Column(db.Integer, db.ForeignKey('private_question.id'), nullable=False, index=True)
+    private_exam_id = db.Column(db.Integer, db.ForeignKey('private_exam.id', ondelete='CASCADE'), nullable=False, index=True)
+    private_question_id = db.Column(db.Integer, db.ForeignKey('private_question.id', ondelete='CASCADE'), nullable=False, index=True)
 
     private_exam = db.relationship('PrivateExam', backref=db.backref('question_links', lazy=True))
     private_question = db.relationship('PrivateQuestion', backref=db.backref('exam_links', lazy=True))
@@ -1007,7 +1012,7 @@ class EmailLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     recipient_email = db.Column(db.String(120), nullable=False, index=True)
     sender_email = db.Column(db.String(120), nullable=True)
-    sender_account_id = db.Column(db.Integer, db.ForeignKey('email_sender_account.id'), nullable=True)
+    sender_account_id = db.Column(db.Integer, db.ForeignKey('email_sender_account.id', ondelete='SET NULL'), nullable=True)
     template_key = db.Column(db.String(50), nullable=True)
     email_category = db.Column(db.String(20), nullable=False, default='essential')
     subject = db.Column(db.String(250), nullable=False)
@@ -1030,7 +1035,7 @@ class PasswordResetToken(db.Model):
     __tablename__ = 'password_reset_token'
 
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
     token_hash = db.Column(db.String(128), unique=True, nullable=False, index=True)
     is_used = db.Column(db.Boolean, default=False)
     expires_at = db.Column(db.DateTime, nullable=False)
@@ -1066,7 +1071,7 @@ class ErrorReport(db.Model):
     hit_count = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(20), nullable=False, default='open', index=True)
     admin_note = db.Column(db.Text, nullable=True)
-    resolved_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    resolved_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     resolved_at = db.Column(db.DateTime, nullable=True)
     last_emailed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -1125,15 +1130,15 @@ class UserFeedback(db.Model):
     __tablename__ = 'user_feedback'
 
     id = db.Column(db.Integer, primary_key=True)
-    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
-    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id', ondelete='SET NULL'), nullable=True, index=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='SET NULL'), nullable=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     author_name = db.Column(db.String(100), nullable=False)
     author_email = db.Column(db.String(120), nullable=True)
     source_page = db.Column(db.String(200), nullable=True)
     feedback_text = db.Column(db.Text, nullable=False)
     admin_reply = db.Column(db.Text, nullable=True)
-    replied_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    replied_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     replied_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -1157,12 +1162,12 @@ class PortalNotification(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     recipient_type = db.Column(db.String(20), nullable=False, index=True)  # 'guest' or 'student'
-    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id'), nullable=True, index=True)
-    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id'), nullable=True, index=True)
+    guest_account_id = db.Column(db.Integer, db.ForeignKey('guest_account.id', ondelete='SET NULL'), nullable=True, index=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='SET NULL'), nullable=True, index=True)
     notification_type = db.Column(db.String(30), nullable=False, default='staff_message')
     title = db.Column(db.String(200), nullable=False)
     message = db.Column(db.Text, nullable=False)
-    sender_user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    sender_user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     related_url = db.Column(db.String(300), nullable=True)
     is_read = db.Column(db.Boolean, default=False, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -1210,7 +1215,7 @@ class AutomationRule(db.Model):
 
     trigger_count = db.Column(db.Integer, nullable=False, default=0)
     last_triggered_at = db.Column(db.DateTime, nullable=True)
-    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

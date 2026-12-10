@@ -564,6 +564,8 @@
         const tinyPlugins = 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount';
         const desktopA4Css = 'body { max-width: 21cm; min-height: 29.7cm; margin: 1cm auto; padding: 2cm; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #f0f2f5; }';
         const mobileCleanCss = 'body { max-width: 100%; margin: 0; padding: 14px; background: white; font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #ffffff; }';
+        const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        const darkCss = isDark ? ' body { background: #1e1e1e !important; color: #e0e0e0; } html { background: #121212 !important; } a { color: #6ea8fe; }' : '';
         const videoCss = ' .video-container { position: relative; width: 100%; max-width: 100%; height: 0; background: #000; border-radius: 8px; margin: 1rem 0; overflow: hidden; } .video-container::before { content: ""; display: block; padding-bottom: 56.25%; width: 100%; height: 0; } .video-container iframe, .video-container video, .video-container embed { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px; }';
         const baseConfig = {
             height: isMobileViewport ? 320 : 450,
@@ -575,9 +577,10 @@
             image_advtab: true,
             paste_data_images: true,
             promotion: false,
-            valid_elements: '*[*]',
-            extended_valid_elements: 'script[src|async|defer|type|charset]',
-            content_style: (isMobileViewport ? mobileCleanCss : desktopA4Css) + videoCss,
+            extended_valid_elements: 'iframe[src|width|height|frameborder|allow|allowfullscreen|loading|style|class],video[*],source[src|type]',
+            skin: isDark ? 'oxide-dark' : 'oxide',
+            content_css: isDark ? 'dark' : 'default',
+            content_style: (isMobileViewport ? mobileCleanCss : desktopA4Css) + videoCss + darkCss,
             paste_preprocess: function (plugin, args) {
                 let content = args.content || '';
                 content = content.replace(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:embed\/|v\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/g, function (match, id) {

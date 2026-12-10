@@ -7168,3 +7168,25 @@ msgstr "هەڵەی گەڕان."
 #~ msgid "No students registered yet."
 #~ msgstr "هێشتا هیچ خوێندکارێک تۆمار نەکراوە."
 
+
+#: app/templates
+msgid "Ans:"
+msgstr "وەڵام:"
+
+msgid "Ans"
+msgstr "وەڵام"
+
+msgid "Remove this resource?"
+msgstr "ئایا دەتەوێت ئەم سەرچاوەیە لابەریت؟"
+
+msgid "Opt A (EN / KU)"
+msgstr "هەڵبژاردەی A (ئینگلیزی / کوردی)"
+
+msgid "Opt B (EN / KU)"
+msgstr "هەڵبژاردەی B (ئینگلیزی / کوردی)"
+
+msgid "Opt C (EN / KU)"
+msgstr "هەڵبژاردەی C (ئینگلیزی / کوردی)"
+
+msgid "Opt D (EN / KU)"
+msgstr "هەڵبژاردەی D (ئینگلیزی / کوردی)"

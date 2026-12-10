@@ -101,13 +101,13 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Accent Borders (Used on Subject Cards) */
 .card-accent {
-    border-left: 5px solid var(--primary-color) !important;
+    border-inline-start: 5px solid var(--primary-color) !important;
 }
 
 /* Mobile: Move accent to top to save horizontal space */
 @media (max-width: 768px) {
     .card-accent {
-        border-left: var(--border-width) solid var(--border-color) !important;
+        border-inline-start: var(--border-width) solid var(--border-color) !important;
         border-top: 5px solid var(--primary-color) !important;
     }
 }

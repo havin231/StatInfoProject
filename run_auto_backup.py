@@ -14,3 +14,4 @@ if __name__ == '__main__':
     with app.app_context():
         ok, msg, disk_path = run_scheduled_backup(force=force_flag)
         print(f"AutoBackup ok={ok} msg={msg} path={disk_path}")
+    sys.exit(0 if ok else 1)

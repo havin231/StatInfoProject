@@ -169,13 +169,12 @@ def create_app(config_class=Config):
         footer_cfg = {}
         try:
             from app.models import EmailSettings, FooterContactItem, PortalNotification
-            from app.routes.helpers import ensure_default_footer_contacts, get_footer_config
+            from app.routes.helpers import get_footer_config
 
             es = EmailSettings.query.order_by(EmailSettings.id.asc()).first()
             if es is not None:
                 req_verif = bool(es.require_email_verification)
 
-            ensure_default_footer_contacts()
             footer_contacts = (
                 FooterContactItem.query
                 .filter_by(is_visible=True)
@@ -263,8 +262,6 @@ def create_app(config_class=Config):
             "ALTER TABLE user ADD COLUMN birth_date DATE",
             "ALTER TABLE user ADD COLUMN bio TEXT",
             "ALTER TABLE user ADD COLUMN gender VARCHAR(20)",
-            "ALTER TABLE user MODIFY COLUMN username VARCHAR(100) NOT NULL",
-            "ALTER TABLE user MODIFY COLUMN username_kurdish VARCHAR(100) NULL",
             "ALTER TABLE subject ADD COLUMN exam_student_only BOOLEAN DEFAULT 0",
             "ALTER TABLE page ADD COLUMN title_kurdish VARCHAR(200)",
             "ALTER TABLE page ADD COLUMN quiz_student_only BOOLEAN DEFAULT 0",
@@ -281,7 +278,6 @@ def create_app(config_class=Config):
             "ALTER TABLE exam_result ADD COLUMN taker_name VARCHAR(100)",
             "ALTER TABLE exam_result ADD COLUMN taker_birth_date DATE",
             "ALTER TABLE exam_result ADD COLUMN taker_gender VARCHAR(20)",
-            "ALTER TABLE exam_result MODIFY COLUMN student_id INTEGER NULL",
             "ALTER TABLE page_comment ADD COLUMN author_birth_date DATE",
             "ALTER TABLE page_comment ADD COLUMN parent_id INTEGER",
             "ALTER TABLE page_comment ADD COLUMN author_user_id INTEGER",
@@ -342,8 +338,6 @@ def create_app(config_class=Config):
             "ALTER TABLE student_record ADD COLUMN bio_ku TEXT",
             "ALTER TABLE page_comment ADD COLUMN student_record_id INTEGER",
             "ALTER TABLE private_exam ADD COLUMN restrict_to_assigned_students BOOLEAN DEFAULT 0",
-            "ALTER TABLE student_record MODIFY COLUMN department_en VARCHAR(100) NOT NULL DEFAULT ''",
-            "ALTER TABLE student_record MODIFY COLUMN department_ku VARCHAR(100) NOT NULL DEFAULT ''",
         ]:
             try:
                 with db.engine.connect() as conn:
@@ -352,7 +346,27 @@ def create_app(config_class=Config):
             except Exception:
                 pass
 
+        if db.engine.dialect.name != 'sqlite':
+            for stmt in [
+                "ALTER TABLE user MODIFY COLUMN username VARCHAR(100) NOT NULL",
+                "ALTER TABLE user MODIFY COLUMN username_kurdish VARCHAR(100) NULL",
+                "ALTER TABLE student_record MODIFY COLUMN department_en VARCHAR(100) NOT NULL DEFAULT ''",
+                "ALTER TABLE student_record MODIFY COLUMN department_ku VARCHAR(100) NOT NULL DEFAULT ''",
+            ]:
+                try:
+                    with db.engine.connect() as conn:
+                        conn.execute(text(stmt))
+                        conn.commit()
+                except Exception:
+                    pass
+
         migrate_legacy_guests_to_unified_records()
+
+        try:
+            from app.routes.helpers import ensure_default_footer_contacts
+            ensure_default_footer_contacts()
+        except Exception:
+            db.session.rollback()
 
     @app.errorhandler(500)
     def handle_internal_error(err):

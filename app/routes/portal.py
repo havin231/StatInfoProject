@@ -73,6 +73,7 @@ def _set_portal_session_and_cookie(resp, account_type, account_obj, device_id, r
         max_age=7 * 86400,
         httponly=True,
         samesite='Lax',
+        secure=bool(current_app.config.get('SESSION_COOKIE_SECURE', False)),
     )
     return resp
 
@@ -852,8 +853,9 @@ def send_portal_message():
                 target_teacher_ids.append(lk.teacher_id)
 
     teacher_names = []
+    _t_map = {u.id: u for u in User.query.filter(User.id.in_(target_teacher_ids)).all()} if target_teacher_ids else {}
     for tid in target_teacher_ids:
-        t_obj = User.query.get(tid)
+        t_obj = _t_map.get(tid)
         if t_obj:
             teacher_names.append(t_obj.username)
             db.session.add(TeacherNotification(
@@ -1026,20 +1028,36 @@ def admin_guests():
         ))
     guests = query.order_by(Student.created_at.desc()).all()
 
-    stats_by_guest = {}
-    for g in guests:
-        res_clauses = [ExamResult.student_record_id == g.id]
-        comm_clauses = [PageComment.student_record_id == g.id]
-        fb_clauses = [UserFeedback.student_record_id == g.id]
-        if g.linked_guest_account_id:
-            res_clauses.append(ExamResult.guest_account_id == g.linked_guest_account_id)
-            comm_clauses.append(PageComment.guest_account_id == g.linked_guest_account_id)
-            fb_clauses.append(UserFeedback.guest_account_id == g.linked_guest_account_id)
-        stats_by_guest[g.id] = {
-            'exams': ExamResult.query.filter(or_(*res_clauses)).count(),
-            'comments': PageComment.query.filter(PageComment.parent_id == None, or_(*comm_clauses)).count(),
-            'feedbacks': UserFeedback.query.filter(or_(*fb_clauses)).count(),
-        }
+    stats_by_guest = {g.id: {'exams': 0, 'comments': 0, 'feedbacks': 0} for g in guests}
+    if guests:
+        sid_map = {g.id: g.id for g in guests}
+        lid_map = {g.linked_guest_account_id: g.id for g in guests if g.linked_guest_account_id}
+
+        def _tally(key, rows):
+            seen = {}
+            for rid, sr, ga in rows:
+                owners = set()
+                if sr in sid_map:
+                    owners.add(sid_map[sr])
+                if ga in lid_map:
+                    owners.add(lid_map[ga])
+                for o in owners:
+                    seen.setdefault(o, set()).add(rid)
+            for o, ids in seen.items():
+                stats_by_guest[o][key] = len(ids)
+
+        def _cond(sr_col, ga_col):
+            c = [sr_col.in_(list(sid_map))]
+            if lid_map:
+                c.append(ga_col.in_(list(lid_map)))
+            return or_(*c)
+
+        _tally('exams', db.session.query(ExamResult.id, ExamResult.student_record_id, ExamResult.guest_account_id)
+               .filter(_cond(ExamResult.student_record_id, ExamResult.guest_account_id)).all())
+        _tally('comments', db.session.query(PageComment.id, PageComment.student_record_id, PageComment.guest_account_id)
+               .filter(PageComment.parent_id == None, _cond(PageComment.student_record_id, PageComment.guest_account_id)).all())
+        _tally('feedbacks', db.session.query(UserFeedback.id, UserFeedback.student_record_id, UserFeedback.guest_account_id)
+               .filter(_cond(UserFeedback.student_record_id, UserFeedback.guest_account_id)).all())
 
     teachers_list = User.query.order_by(User.is_admin.asc(), User.username.asc()).all()
     return render_template(

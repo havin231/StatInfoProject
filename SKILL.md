@@ -10,11 +10,25 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.7 (2026-12-10)
+- **Current Version:** 0.9.8 (2026-12-10)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.8)
+- **Security Hardening & CSRF/IDOR/XSS Fixes (`app/routes/`, `app/templates/`, `config.py`)**:
+  - Converted all 6 destructive `GET` delete endpoints (`delete_teacher`, `delete_subject`, `delete_page`, `delete_resource`, `delete_question`, `delete_command`) to `POST`-only with CSRF-protected forms across `admin_dashboard.html`, `teacher/dashboard.html`, `subject.html`, `teacher/builder.html`, and `admin/commands.html`.
+  - Fixed Stored XSS in `page.html` (replaced `{{ res.link|safe }}` with strict YouTube/Vimeo `https://` iframe allowlist), removed `script[...]` and `valid_elements: '*[*]'` from TinyMCE in `builder.html` & `admin/edit_about.html`, and replaced inline JS `onclick` string interpolation in `builder.html` with `data-*` attributes.
+  - Closed IDORs: masked `student_code` in `/staff/students/lookup` for unlinked accounts (non-admins), required `can_edit_subject()` on `reply_page_comment` and hidden subjects, validated `page_id` ownership in question imports/bulk-save, closed legacy guest-code bypass on student-only exams, filtered hidden subjects out of `/public/stats`, and added same-origin redirect validation (`_safe_next_url` / referrer check).
+  - Hardened `config.py` (`MAX_CONTENT_LENGTH=32MB`, `SESSION_COOKIE_HTTPONLY`, `SESSION_COOKIE_SAMESITE='Lax'`, warning when `SECRET_KEY` env is unset), `portal_device_id` `secure` flag, case-insensitive email lookups (`func.lower`), `load_user` `ValueError` guard, `TESTING`-only reset-token cache, and generic public error flashes.
+- **InnoDB FK Safety, Atomic 34-CSV Restore & Email/Automation Reliability (`app/models.py`, `app/routes/analytics.py`, `app/email_service.py`, `app/automation_engine.py`, `app/__init__.py`)**:
+  - Added explicit `ondelete='CASCADE'` / `ondelete='SET NULL'` constraints across SQLAlchemy models, nullified `AdminNotification.related_question_id` / `UserFeedback` / `PortalNotification` FKs in `delete_subject`/`delete_teacher`, and fixed dialect-guarded auto-migration ordering in `app/__init__.py`.
+  - Made 34-CSV `restore_system()` atomic (pre-validate CSVs, single transaction with `flush()` + single `commit()`, stale user cleanup before upsert, 2-pass nested `PageComment` restore, `None` vs `""` sentinel for `admin_email_notif_types`, guarded `.isoformat()`, missing `AdminNotification`/`ErrorReport` columns, `label_ku` `None` preservation, UTC backup filenames, `run_auto_backup.py` exit code, and Bearer/header cron token support).
+  - Fixed `email_service.py` (`commit=False` transaction safety, CR/LF subject stripping, `record_server_error()` rollback, grouped `get_email_pool_status()`, lazy template seeding) and `automation_engine.py` (`emit_event` rollback + batched teacher lookup).
+- **Performance (N+1), Dark Mode, RTL CSS & Kurdish Translations (`app/static/`, `app/templates/`, `app/translations/`)**:
+  - Eliminated N+1 queries across `analytics.py` (`joinedload`), `portal.py`, `teacher.py`, `content.py`, `helpers.py`, and moved `ensure_default_footer_contacts()` out of per-request `inject_locale`.
+  - Fixed TinyMCE dark-mode canvas (`oxide-dark` + dark `content_style`), switched `.card-accent` and `.rich-text-content` lists/blockquotes to CSS logical properties (`border-inline-start`, `padding-inline-start`), fixed `100vw` mobile embed rule, wrapped remaining hardcoded English strings in `_()`, and compiled Kurdish `messages.mo` (**79/79 tests passing**).
 
 ## RECENT CHANGES (v0.9.7)
 - **Unified Guest & Student Model (`Student.is_student`) & Bilingual Guest Profiles (`app/models.py`, `app/routes/portal.py`, `app/templates/admin/guests.html`)**:

@@ -4,7 +4,7 @@ import io
 import json
 import os
 import zipfile
-from datetime import datetime
+from datetime import datetime, date
 from flask import (
     Blueprint, render_template, url_for, flash, redirect, request,
     abort, Response, current_app, has_request_context, jsonify, send_file
@@ -12,6 +12,7 @@ from flask import (
 from flask_babel import gettext as _, get_locale
 from flask_login import login_required, current_user
 from sqlalchemy import desc, or_
+from sqlalchemy.orm import joinedload
 
 from app import db, csrf
 from app.models import (
@@ -38,6 +39,16 @@ from app.routes.helpers import (
 )
 
 analytics = Blueprint('analytics', __name__)
+
+
+_RESULT_LOADS = (
+    joinedload(ExamResult.student_record),
+    joinedload(ExamResult.guest_account),
+    joinedload(ExamResult.exam_guest),
+    joinedload(ExamResult.page),
+    joinedload(ExamResult.private_exam),
+    joinedload(ExamResult.subject),
+)
 
 
 def _parse_date(val):
@@ -190,7 +201,7 @@ def teacher_stats():
     active_subjects = [s for s in teacher_subjects if s.id in active_ids]
 
     if active_ids:
-        results = ExamResult.query.filter(
+        results = ExamResult.query.options(*_RESULT_LOADS).filter(
             ExamResult.subject_id.in_(active_ids)
         ).order_by(ExamResult.date_submitted.desc()).all()
     else:
@@ -236,7 +247,7 @@ def _filtered_admin_results_and_context():
         active_subjects = [s for s in active_subjects if s.id in t_sub_ids or s.teacher_id == teacher_id]
 
     active_ids = [s.id for s in active_subjects]
-    query = ExamResult.query
+    query = ExamResult.query.options(*_RESULT_LOADS)
     if active_ids:
         query = query.filter(ExamResult.subject_id.in_(active_ids))
     else:
@@ -349,7 +360,7 @@ def export_admin_stats():
             ex_label = 'Final Exam'
         w.writerow([
             r.id,
-            r.date_submitted.strftime('%Y-%m-%d %H:%M:%S'),
+            r.date_submitted.strftime('%Y-%m-%d %H:%M:%S') if r.date_submitted else '',
             r.subject.name if r.subject else '',
             ex_label,
             r.page.title if r.page else (r.private_exam.title if r.private_exam else ''),
@@ -409,7 +420,7 @@ def build_full_backup_zip_bytes():
               u.gender or '', u.birth_date.isoformat() if u.birth_date else '',
               u.bio or '', u.is_admin, u.show_name_on_subject, u.preferred_lang or 'en',
               bool(u.email_notifications_enabled),
-              '' if u.admin_email_notif_types is None else u.admin_email_notif_types,
+              '__DEFAULT__' if u.admin_email_notif_types is None else ('__EMPTY__' if u.admin_email_notif_types == '' else u.admin_email_notif_types),
               u.email_digest_mode or 'instant',
               bool(getattr(u, 'accept_student_messages', True)),
               bool(u.profile_public), bool(u.profile_show_name), bool(u.profile_show_bio),
@@ -575,7 +586,7 @@ def build_full_backup_zip_bytes():
              'Birth_Date', 'Bio', 'Reason', 'Status', 'Reviewed_By_ID',
              'Reviewed_At', 'Admin_Note', 'Created_At'],
             [[tr.id, tr.name_en, tr.name_ku, tr.email, tr.password_hash, tr.gender,
-              tr.birth_date.isoformat(), tr.bio or '', tr.reason, tr.status,
+              tr.birth_date.isoformat() if tr.birth_date else '', tr.bio or '', tr.reason, tr.status,
               tr.reviewed_by_id if tr.reviewed_by_id else '',
               tr.reviewed_at.isoformat(sep=' ') if tr.reviewed_at else '',
               tr.admin_note or '',
@@ -588,7 +599,7 @@ def build_full_backup_zip_bytes():
             '15_admin_notifications.csv',
             ['ID', 'Notification_Type', 'Title', 'Message', 'Actor_Type', 'Actor_ID',
              'Actor_Name', 'Related_Subject_ID', 'Related_Page_ID', 'Related_Question_ID',
-             'Is_Checked', 'Checked_At', 'Created_At'],
+             'Is_Checked', 'Checked_At', 'Created_At', 'Is_Deleted', 'Delete_Scheduled_At'],
             [[an.id, an.notification_type, an.title, an.message, an.actor_type or '',
               an.actor_id if an.actor_id is not None else '', an.actor_name or '',
               an.related_subject_id if an.related_subject_id else '',
@@ -596,7 +607,9 @@ def build_full_backup_zip_bytes():
               an.related_question_id if an.related_question_id else '',
               bool(an.is_checked),
               an.checked_at.isoformat(sep=' ') if an.checked_at else '',
-              an.created_at.isoformat(sep=' ') if an.created_at else '']
+              an.created_at.isoformat(sep=' ') if an.created_at else '',
+              bool(an.is_deleted),
+              an.delete_scheduled_at.isoformat(sep=' ') if an.delete_scheduled_at else '']
              for an in AdminNotification.query.order_by(AdminNotification.id.asc()).all()]
         )
 
@@ -653,7 +666,7 @@ def build_full_backup_zip_bytes():
         write_csv(
             '20_comment_guests.csv',
             ['ID', 'Guest_Code', 'Email', 'Author_Name', 'Author_Birth_Date', 'Personality_Info', 'Created_At'],
-            [[cg.id, cg.guest_code, cg.email or '', cg.author_name, cg.author_birth_date.isoformat(),
+            [[cg.id, cg.guest_code, cg.email or '', cg.author_name, cg.author_birth_date.isoformat() if cg.author_birth_date else '',
               cg.personality_info or '', cg.created_at.isoformat(sep=' ') if cg.created_at else '']
              for cg in CommentGuest.query.order_by(CommentGuest.id.asc()).all()]
         )
@@ -662,7 +675,7 @@ def build_full_backup_zip_bytes():
         write_csv(
             '21_exam_guests.csv',
             ['ID', 'Guest_Code', 'Email', 'Taker_Name', 'Taker_Birth_Date', 'Taker_Gender', 'Created_At'],
-            [[eg.id, eg.guest_code, eg.email or '', eg.taker_name or '', eg.taker_birth_date.isoformat(),
+            [[eg.id, eg.guest_code, eg.email or '', eg.taker_name or '', eg.taker_birth_date.isoformat() if eg.taker_birth_date else '',
               eg.taker_gender, eg.created_at.isoformat(sep=' ') if eg.created_at else '']
              for eg in ExamGuest.query.order_by(ExamGuest.id.asc()).all()]
         )
@@ -685,7 +698,7 @@ def build_full_backup_zip_bytes():
              'Gender', 'Personality_Info', 'Created_At'],
             [[ga.id, ga.guest_code, ga.portal_code or '', ga.email, bool(ga.email_verified),
               bool(ga.email_notifications_enabled), ga.preferred_lang or 'en', ga.name or '',
-              ga.birth_date.isoformat(), ga.gender or '', ga.personality_info or '',
+              ga.birth_date.isoformat() if ga.birth_date else '', ga.gender or '', ga.personality_info or '',
               ga.created_at.isoformat(sep=' ') if ga.created_at else '']
              for ga in GuestAccount.query.order_by(GuestAccount.id.asc()).all()]
         )
@@ -754,14 +767,18 @@ def build_full_backup_zip_bytes():
             ['ID', 'Ref_Code', 'Fingerprint', 'Status_Code', 'Request_Path', 'Request_Method',
              'Error_Type', 'Error_Message', 'Traceback_Text', 'User_Role', 'User_ID',
              'Reporter_Email', 'User_Feedback', 'Hit_Count', 'Status', 'Admin_Note',
-             'Resolved_By_ID', 'Resolved_At', 'Created_At'],
+             'Resolved_By_ID', 'Resolved_At', 'Created_At',
+             'Guest_Account_ID', 'Student_Record_ID', 'Last_Emailed_At'],
             [[er.id, er.ref_code, er.fingerprint, er.status_code, er.request_path or '',
               er.request_method or '', er.error_type, er.error_message or '', er.traceback_text or '',
               er.user_role or '', er.user_id if er.user_id else '',
               er.reporter_email or '', er.user_feedback or '', er.hit_count, er.status,
               er.admin_note or '', er.resolved_by_id if er.resolved_by_id else '',
               er.resolved_at.isoformat(sep=' ') if er.resolved_at else '',
-              er.created_at.isoformat(sep=' ') if er.created_at else '']
+              er.created_at.isoformat(sep=' ') if er.created_at else '',
+              er.guest_account_id if er.guest_account_id else '',
+              er.student_record_id if er.student_record_id else '',
+              er.last_emailed_at.isoformat(sep=' ') if er.last_emailed_at else '']
              for er in ErrorReport.query.order_by(ErrorReport.id.asc()).all()]
         )
 
@@ -841,7 +858,7 @@ def build_full_backup_zip_bytes():
             '34_footer_contacts.csv',
             ['ID', 'Item_Type', 'Label_EN', 'Label_KU', 'Value', 'URL', 'Icon_Class',
              'Display_Mode', 'Color_Style', 'Custom_Color', 'Is_Visible', 'Sort_Order', 'Created_At'],
-            [[fc.id, fc.item_type, fc.label_en, fc.label_ku, fc.value, fc.url or '',
+            [[fc.id, fc.item_type, fc.label_en, fc.label_ku or '', fc.value, fc.url or '',
               fc.icon_class, fc.display_mode, fc.color_style, fc.custom_color or '',
               bool(fc.is_visible), fc.sort_order or 0,
               fc.created_at.isoformat(sep=' ') if fc.created_at else '']
@@ -849,7 +866,7 @@ def build_full_backup_zip_bytes():
         )
 
     binary_stream.seek(0)
-    current_time_str = datetime.now().strftime("%Y_%m_%d_%H%M")
+    current_time_str = datetime.utcnow().strftime("%Y_%m_%d_%H%M%S")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
     return binary_stream.getvalue(), backup_file_name
 
@@ -1008,7 +1025,7 @@ def _wipe_all_non_user_tables():
     db.session.query(SecurityLog).delete()
     db.session.query(TeacherNotification).delete()
     db.session.query(AdminNotification).delete()
-    PageComment.query.filter(PageComment.parent_id.isnot(None)).delete(synchronize_session=False)
+    db.session.query(PageComment).update({PageComment.parent_id: None}, synchronize_session=False)
     db.session.query(PageComment).delete()
     db.session.query(CommentGuest).delete()
     db.session.query(ExamResult).delete()
@@ -1062,15 +1079,6 @@ def restore_system():
                     flash(_('Invalid Backup Format. Missing core CSV files.'), 'danger')
                     return redirect(request.url)
 
-                # 1. Wipe existing domain tables bottom-up
-                try:
-                    _wipe_all_non_user_tables()
-                    db.session.commit()
-                except Exception as wipe_err:
-                    db.session.rollback()
-                    flash(_('Pre-Restore Wipe Failed: %(error)s', error=str(wipe_err)), 'danger')
-                    return redirect(request.url)
-
                 def stream_csv(filename):
                     if filename not in file_list:
                         return
@@ -1085,11 +1093,31 @@ def restore_system():
                         return text
                     return text.replace('\r\n', '\n').replace('\r', '\n')
 
+                # 0. Pre-validate: fully parse every CSV BEFORE touching the DB
+                try:
+                    user_rows = list(stream_csv('1_users.csv'))
+                    for _fname in file_list:
+                        if _fname.lower().endswith('.csv') and _fname != '1_users.csv':
+                            for _row in stream_csv(_fname):
+                                pass
+                    for _r in user_rows:
+                        int(_r['ID']); _r['Name']; _r['Email']; _r['Password_Hash']
+                except Exception as parse_err:
+                    flash(_('Invalid Backup Format. Missing core CSV files.') + f' ({parse_err})', 'danger')
+                    return redirect(request.url)
+
+                # 1. Wipe existing domain tables bottom-up (same transaction, no intermediate commit)
+                _wipe_all_non_user_tables()
+                db.session.flush()
+
                 # A. Users (Upsert + remove stale users not in backup)
-                restored_uids = set()
-                for row in stream_csv('1_users.csv'):
+                restored_uids = {int(r['ID']) for r in user_rows}
+                if restored_uids:
+                    User.query.filter(~User.id.in_(restored_uids)).delete(synchronize_session=False)
+                    db.session.flush()
+                db.session.expire_all()
+                for row in user_rows:
                     uid = int(row['ID'])
-                    restored_uids.add(uid)
                     existing = User.query.get(uid)
                     target = existing if existing else User(id=uid)
                     target.username = row['Name']
@@ -1107,7 +1135,12 @@ def restore_system():
                     target.accept_student_messages = (row.get('Accept_Student_Messages', 'True') == 'True')
                     raw_types = row.get('Admin_Email_Notif_Types')
                     if 'Admin_Email_Notif_Types' in row:
-                        target.admin_email_notif_types = raw_types if raw_types != '' else None
+                        if raw_types in (None, '', '__DEFAULT__'):
+                            target.admin_email_notif_types = None
+                        elif raw_types == '__EMPTY__':
+                            target.admin_email_notif_types = ''
+                        else:
+                            target.admin_email_notif_types = raw_types
                     target.email_digest_mode = row.get('Email_Digest_Mode') or 'instant'
                     target.profile_public = (row.get('Profile_Public', 'True') == 'True')
                     target.profile_show_name = (row.get('Profile_Show_Name', 'True') == 'True')
@@ -1116,11 +1149,7 @@ def restore_system():
                     target.profile_show_gender = (row.get('Profile_Show_Gender', 'True') == 'True')
                     if not existing:
                         db.session.add(target)
-                db.session.commit()
-
-                if restored_uids:
-                    User.query.filter(~User.id.in_(restored_uids)).delete(synchronize_session=False)
-                    db.session.commit()
+                db.session.flush()
 
                 # B. TeacherRequests
                 for row in stream_csv('14_teacher_requests.csv'):
@@ -1130,8 +1159,8 @@ def restore_system():
                         name_ku=row['Name_KU'],
                         email=row['Email'],
                         password_hash=row['Password_Hash'],
-                        gender=row['Gender'],
-                        birth_date=_parse_date(row['Birth_Date']),
+                        gender=row.get('Gender') or 'other',
+                        birth_date=_parse_date(row.get('Birth_Date', '')) or date(2000, 1, 1),
                         bio=row.get('Bio') or None,
                         reason=row['Reason'],
                         status=row.get('Status') or 'pending',
@@ -1140,7 +1169,7 @@ def restore_system():
                         admin_note=row.get('Admin_Note') or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # C. Subjects
                 for row in stream_csv('2_subjects.csv'):
@@ -1155,7 +1184,7 @@ def restore_system():
                         is_public=(row.get('Is_Public', 'True') == 'True'),
                         exam_student_only=(row.get('Exam_Student_Only', 'False') == 'True')
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # D. SubjectTeachers (or auto-reconstruct from Subject.teacher_id on older backups)
                 if '3_subject_teachers.csv' in file_list:
@@ -1176,7 +1205,7 @@ def restore_system():
                             is_primary=True,
                             show_name=bool(subj.teacher.show_name_on_subject) if subj.teacher else True
                         ))
-                db.session.commit()
+                db.session.flush()
 
                 # E0. Unified GuestAccounts BEFORE Students (so Student.linked_guest_account_id FK succeeds!)
                 for row in stream_csv('23_guest_accounts.csv'):
@@ -1189,12 +1218,12 @@ def restore_system():
                         email_notifications_enabled=(row.get('Email_Notifications_Enabled', 'True') == 'True'),
                         preferred_lang=row.get('Preferred_Lang') or 'en',
                         name=row.get('Name') or None,
-                        birth_date=_parse_date(row['Birth_Date']),
+                        birth_date=_parse_date(row.get('Birth_Date', '')) or date(2000, 1, 1),
                         gender=row.get('Gender') or None,
                         personality_info=row.get('Personality_Info') or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # E. Students & Unified Guests
                 for row in stream_csv('8_students.csv'):
@@ -1207,8 +1236,8 @@ def restore_system():
                         email_notifications_enabled=(row.get('Email_Notifications_Enabled', 'True') == 'True'),
                         preferred_lang=row.get('Preferred_Lang') or 'en',
                         portal_code=row.get('Portal_Code') or None,
-                        birth_date=_parse_date(row.get('Birth_Date', '')),
-                        gender=row.get('Gender') or None,
+                        birth_date=_parse_date(row.get('Birth_Date', '')) or date(2000, 1, 1),
+                        gender=row.get('Gender') or 'other',
                         department_en=row.get('Department_EN') or '',
                         department_ku=row.get('Department_KU') or '',
                         is_student=(row.get('Is_Student', 'True') == 'True'),
@@ -1219,7 +1248,7 @@ def restore_system():
                         created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # F. StudentTeachers
                 for row in stream_csv('13_student_teachers.csv'):
@@ -1229,7 +1258,7 @@ def restore_system():
                         teacher_id=int(row['Teacher_ID']),
                         assigned_at=_parse_dt(row.get('Assigned_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # G. Pages (Lectures)
                 batch = []
@@ -1245,11 +1274,11 @@ def restore_system():
                     ))
                     if len(batch) >= 50:
                         db.session.add_all(batch)
-                        db.session.commit()
+                        db.session.flush()
                         batch = []
                 if batch:
                     db.session.add_all(batch)
-                    db.session.commit()
+                    db.session.flush()
 
                 # H. Resources
                 for row in stream_csv('5_resources.csv'):
@@ -1260,7 +1289,7 @@ def restore_system():
                         title_kurdish=row.get('Title_KU') or None,
                         link=row['Link']
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # I. Questions
                 batch = []
@@ -1285,11 +1314,11 @@ def restore_system():
                     ))
                     if len(batch) >= 100:
                         db.session.add_all(batch)
-                        db.session.commit()
+                        db.session.flush()
                         batch = []
                 if batch:
                     db.session.add_all(batch)
-                    db.session.commit()
+                    db.session.flush()
 
                 # I2. PrivateExams, PrivateQuestions, PrivateExamQuestions, CommentGuests & ExamGuests
                 for row in stream_csv('17_private_exams.csv'):
@@ -1304,7 +1333,7 @@ def restore_system():
                         created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 for row in stream_csv('18_private_questions.csv'):
                     db.session.add(PrivateQuestion(
@@ -1323,7 +1352,7 @@ def restore_system():
                         correct_answer=row['Correct'],
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 for row in stream_csv('19_private_exam_questions.csv'):
                     db.session.add(PrivateExamQuestion(
@@ -1331,7 +1360,7 @@ def restore_system():
                         private_exam_id=int(row['Private_Exam_ID']),
                         private_question_id=int(row['Private_Question_ID'])
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 for row in stream_csv('20_comment_guests.csv'):
                     db.session.add(CommentGuest(
@@ -1339,7 +1368,7 @@ def restore_system():
                         guest_code=row['Guest_Code'],
                         email=row.get('Email') or None,
                         author_name=row['Author_Name'],
-                        author_birth_date=_parse_date(row['Author_Birth_Date']),
+                        author_birth_date=_parse_date(row.get('Author_Birth_Date', '')) or date(2000, 1, 1),
                         personality_info=row.get('Personality_Info') or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
@@ -1350,11 +1379,11 @@ def restore_system():
                         guest_code=row['Guest_Code'],
                         email=row.get('Email') or None,
                         taker_name=row.get('Taker_Name') or None,
-                        taker_birth_date=_parse_date(row['Taker_Birth_Date']),
-                        taker_gender=row['Taker_Gender'],
+                        taker_birth_date=_parse_date(row.get('Taker_Birth_Date', '')) or date(2000, 1, 1),
+                        taker_gender=row.get('Taker_Gender') or 'other',
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # J. ExamResults
                 batch = []
@@ -1378,18 +1407,17 @@ def restore_system():
                     ))
                     if len(batch) >= 100:
                         db.session.add_all(batch)
-                        db.session.commit()
+                        db.session.flush()
                         batch = []
                 if batch:
                     db.session.add_all(batch)
-                    db.session.commit()
+                    db.session.flush()
 
                 # K. PageComments (Top-level parents first, then replies)
                 reply_rows = []
                 for row in stream_csv('12_comments.csv'):
                     if row.get('Parent_ID'):
-                        reply_rows.append(row)
-                        continue
+                        reply_rows.append((int(row['ID']), int(row['Parent_ID'])))
                     db.session.add(PageComment(
                         id=int(row['ID']),
                         page_id=int(row['Page_ID']),
@@ -1408,28 +1436,14 @@ def restore_system():
                         comment_text=clean_newlines(row['Comment_Text']),
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
-                for row in reply_rows:
-                    db.session.add(PageComment(
-                        id=int(row['ID']),
-                        page_id=int(row['Page_ID']),
-                        parent_id=int(row['Parent_ID']),
-                        author_user_id=int(row['Author_User_ID']) if row.get('Author_User_ID') else None,
-                        student_record_id=int(row['Student_Record_ID']) if row.get('Student_Record_ID') else None,
-                        guest_account_id=int(row['Guest_Account_ID']) if row.get('Guest_Account_ID') else None,
-                        comment_guest_id=int(row['Comment_Guest_ID']) if row.get('Comment_Guest_ID') else None,
-                        is_teacher_reply=(row.get('Is_Teacher_Reply') == 'True'),
-                        is_read_by_admin=(row.get('Is_Read_By_Admin') == 'True'),
-                        author_name=row['Author_Name'],
-                        author_email=row.get('Author_Email') or None,
-                        author_birth_date=_parse_date(row.get('Author_Birth_Date', '')),
-                        author_age=int(row['Author_Age']) if row.get('Author_Age') else None,
-                        personality_info=row.get('Personality_Info') or None,
-                        comment_text=clean_newlines(row['Comment_Text']),
-                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
-                    ))
-                db.session.commit()
+                db.session.flush()
+                for _cid, _pid in reply_rows:
+                    _c = db.session.get(PageComment, _cid)
+                    if _c is not None:
+                        _c.parent_id = _pid
+                db.session.flush()
 
                 # L. Commands, SiteInfo, Tools
                 for row in stream_csv('9_commands.csv'):
@@ -1456,7 +1470,7 @@ def restore_system():
                     if row.get('ID'):
                         info_kwargs['id'] = int(row['ID'])
                     db.session.add(SiteInfo(**info_kwargs))
-                db.session.commit()
+                db.session.flush()
 
                 for row in stream_csv('11_tools.csv'):
                     db.session.add(Tool(
@@ -1468,7 +1482,7 @@ def restore_system():
                         description_kurdish=clean_newlines(row.get('Description_KU', '')) or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 # M. AdminNotifications & TeacherNotifications
                 for row in stream_csv('15_admin_notifications.csv'):
@@ -1485,6 +1499,8 @@ def restore_system():
                         related_question_id=int(row['Related_Question_ID']) if row.get('Related_Question_ID') else None,
                         is_checked=(row.get('Is_Checked') == 'True'),
                         checked_at=_parse_dt(row.get('Checked_At', '')),
+                        is_deleted=(row.get('Is_Deleted') == 'True'),
+                        delete_scheduled_at=_parse_dt(row.get('Delete_Scheduled_At', '')),
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
 
@@ -1560,7 +1576,7 @@ def restore_system():
                         last_error=clean_newlines(row.get('Last_Error', '')) or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
-                db.session.commit()
+                db.session.flush()
 
                 for row in stream_csv('25_email_templates.csv'):
                     db.session.add(EmailTemplate(
@@ -1614,6 +1630,9 @@ def restore_system():
                         admin_note=clean_newlines(row.get('Admin_Note', '')) or None,
                         resolved_by_id=int(row['Resolved_By_ID']) if row.get('Resolved_By_ID') else None,
                         resolved_at=_parse_dt(row.get('Resolved_At', '')),
+                        guest_account_id=int(row['Guest_Account_ID']) if row.get('Guest_Account_ID') else None,
+                        student_record_id=int(row['Student_Record_ID']) if row.get('Student_Record_ID') else None,
+                        last_emailed_at=_parse_dt(row.get('Last_Emailed_At', '')),
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
@@ -1698,7 +1717,7 @@ def restore_system():
                         id=int(row['ID']),
                         item_type=row.get('Item_Type') or 'custom',
                         label_en=row.get('Label_EN') or 'Link',
-                        label_ku=row.get('Label_KU') or 'بەستەر',
+                        label_ku=row.get('Label_KU') or None,
                         value=row.get('Value') or '',
                         url=row.get('URL') or None,
                         icon_class=row.get('Icon_Class') or 'fas fa-link',
@@ -1710,6 +1729,7 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                db.session.flush()
                 db.session.commit()
                 from app import migrate_legacy_guests_to_unified_records
                 migrate_legacy_guests_to_unified_records()
@@ -1792,12 +1812,25 @@ def download_latest_auto_backup():
     return send_file(latest_path, as_attachment=True, download_name=os.path.basename(latest_path))
 
 
+def _extract_cron_token():
+    """Accept cron token via Authorization: Bearer, X-Cron-Token header, or query/form param."""
+    auth = (request.headers.get('Authorization') or '').strip()
+    if auth.lower().startswith('bearer '):
+        tok = auth[7:].strip()
+        if tok:
+            return tok
+    tok = (request.headers.get('X-Cron-Token') or '').strip()
+    if tok:
+        return tok
+    return (request.args.get('token') or request.form.get('token') or '').strip()
+
+
 @analytics.route('/cron/auto-backup', methods=['GET', 'POST'])
 @csrf.exempt
 def cron_auto_backup():
     """External cron endpoint (e.g. cron-job.org on PythonAnywhere Free) protected by secret token."""
     es = get_email_settings()
-    token = (request.args.get('token') or request.form.get('token') or '').strip()
+    token = _extract_cron_token()
     if not token or not es.backup_cron_token or not hmac.compare_digest(token, es.backup_cron_token):
         return jsonify(status='forbidden', message='Invalid cron token'), 403
 
@@ -1811,7 +1844,7 @@ def cron_auto_backup():
 def cron_daily_digest():
     """External cron endpoint triggering daily Admin notification digests."""
     es = get_email_settings()
-    token = (request.args.get('token') or request.form.get('token') or '').strip()
+    token = _extract_cron_token()
     if not token or not es.backup_cron_token or not hmac.compare_digest(token, es.backup_cron_token):
         return jsonify(status='forbidden', message='Invalid cron token'), 403
 

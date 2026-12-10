@@ -5,6 +5,7 @@ from flask import Blueprint, render_template, url_for, flash, redirect, request,
 from flask_babel import gettext as _
 from flask_login import login_user, current_user, logout_user
 
+from sqlalchemy import func
 from app import db, bcrypt, limiter
 from app.models import User, TeacherRequest, AdminNotification, PasswordResetToken
 from app.forms import LoginForm, TeacherRequestForm, ForgotPasswordForm, ResetPasswordForm
@@ -63,7 +64,7 @@ def forgot_password():
             flash(email_err, 'danger')
             return render_template('forgot_password.html', form=form)
 
-        user_record = User.query.filter_by(email=clean_email).first()
+        user_record = User.query.filter(func.lower(User.email) == (clean_email or '').lower()).first()
         if user_record:
             PasswordResetToken.query.filter_by(user_id=user_record.id, is_used=False).update(
                 {'is_used': True}, synchronize_session=False
@@ -78,7 +79,7 @@ def forgot_password():
             ))
             db.session.commit()
 
-            if current_app:
+            if current_app.config.get('TESTING'):
                 current_app.extensions.setdefault('last_reset_token_by_email', {})[user_record.email] = raw_token
 
             reset_url = url_for('auth.reset_password', token=raw_token, _external=True)
@@ -181,7 +182,7 @@ def teacher_apply():
             flash(email_err, 'danger')
             return render_template('teacher_apply.html', form=form)
 
-        if User.query.filter_by(email=email).first() or TeacherRequest.query.filter_by(email=email, status='pending').first():
+        if User.query.filter(func.lower(User.email) == email.lower()).first() or TeacherRequest.query.filter(func.lower(TeacherRequest.email) == email.lower(), TeacherRequest.status == 'pending').first():
             flash(_('An account or pending application with this email already exists.'), 'danger')
             return render_template('teacher_apply.html', form=form)
 
@@ -236,8 +237,9 @@ def teacher_apply():
             })
             flash(_('Your teacher application has been submitted! An administrator will review it soon.'), 'success')
             return redirect(url_for('auth.login'))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
-            flash(_('Error submitting application: %(error)s', error=str(e)), 'danger')
+            current_app.logger.exception('Teacher application submission failed')
+            flash(_('Error submitting application. Please try again later.'), 'danger')
 
     return render_template('teacher_apply.html', form=form)

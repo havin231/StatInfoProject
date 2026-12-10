@@ -404,7 +404,7 @@ def test_staff_lookup_attach_student_and_promote_guest_with_email_rules(app, cli
     _login(client, 'teacher2@test.com', 'teacher2pw')
     lookup_res = client.get('/staff/students/lookup?q=chnar').get_json()['results']
     assert len(lookup_res) == 1
-    assert lookup_res[0]['role'] == 'guest' and lookup_res[0]['code'] == 'CHNAR333'
+    assert lookup_res[0]['role'] == 'guest' and lookup_res[0]['code'] == ''
 
     # Attach s1 (notifications ON) -> sends student_new_teacher_assigned
     app.extensions['outbox'] = []

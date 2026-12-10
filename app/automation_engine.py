@@ -529,10 +529,12 @@ def resolve_rule_recipients(rule, payload):
                 teacher_ids.add(int(raw_tid))
             except (TypeError, ValueError):
                 pass
-        for tid in sorted(teacher_ids):
-            u = User.query.get(tid)
-            if u:
-                _add(_rec_from_user(u))
+        if teacher_ids:
+            users_by_id = {u.id: u for u in User.query.filter(User.id.in_(teacher_ids)).all()}
+            for tid in sorted(teacher_ids):
+                u = users_by_id.get(tid)
+                if u:
+                    _add(_rec_from_user(u))
     elif target == 'custom_email':
         raw = (rule.custom_recipients or '').replace(';', ',')
         for chunk in raw.split(','):
@@ -802,6 +804,10 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
 
         return fired_rule_ids
     except Exception as exc:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
         try:
             current_app.logger.error(f"AutomationEngine error on '{trigger_event}': {exc}")
         except Exception:

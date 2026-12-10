@@ -647,7 +647,7 @@ def edit_teacher(teacher_id):
     return render_template('admin/edit_teacher.html', form=form, teacher=target_staff)
 
 
-@teacher.route('/admin/delete/teacher/<int:teacher_id>')
+@teacher.route('/admin/delete/teacher/<int:teacher_id>', methods=['POST'])
 @login_required
 def delete_teacher(teacher_id):
     """
@@ -679,6 +679,9 @@ def delete_teacher(teacher_id):
         TeacherRequest.query.filter_by(reviewed_by_id=target_staff.id).update({'reviewed_by_id': None})
         PageComment.query.filter_by(author_user_id=target_staff.id).update({'author_user_id': None})
         SubjectTeacher.query.filter_by(teacher_id=target_staff.id).delete()
+        UserFeedback.query.filter_by(user_id=target_staff.id).update({'user_id': None})
+        UserFeedback.query.filter_by(replied_by_id=target_staff.id).update({'replied_by_id': None})
+        PortalNotification.query.filter_by(sender_user_id=target_staff.id).update({'sender_user_id': None})
 
         # 3. Iterate through owned Subjects
         subjects_to_clear = Subject.query.filter_by(teacher_id=target_staff.id).all()
@@ -692,6 +695,9 @@ def delete_teacher(teacher_id):
             ExamResult.query.filter_by(subject_id=subj.id).delete()
 
             # C. Clean up Public & Private Questions (before Pages due to page_id FK)
+            _qids = [q.id for q in Question.query.filter_by(subject_id=subj.id).all()]
+            if _qids:
+                AdminNotification.query.filter(AdminNotification.related_question_id.in_(_qids)).update({'related_question_id': None}, synchronize_session=False)
             Question.query.filter_by(subject_id=subj.id).delete()
             pe_ids = [pe.id for pe in PrivateExam.query.filter_by(subject_id=subj.id).all()]
             pq_ids = [pq.id for pq in PrivateQuestion.query.filter_by(subject_id=subj.id).all()]
@@ -827,7 +833,7 @@ def transfer_subject(subject_id):
         return redirect(url_for('teacher.teacher_dashboard'))
 
     old_teacher_id = subject.teacher_id
-    old_teacher_name = subject.teacher.username
+    old_teacher_name = subject.teacher.username if subject.teacher else ''
     subject.teacher_id = new_teacher_id
 
     # Remove old primary teacher's assignment so former teachers don't linger
@@ -1136,7 +1142,7 @@ def manage_students():
                         continue
             if not target_tids:
                 target_tids = [current_user.id]
-            target_teachers = [User.query.get(tid) for tid in target_tids if User.query.get(tid)]
+            target_teachers = User.query.filter(User.id.in_(target_tids)).all() if target_tids else []
 
             try:
                 was_guest, added_teachers = _attach_account_to_teachers(
@@ -1351,7 +1357,7 @@ def lookup_accounts():
                 'name_en': acc.name_en,
                 'name_ku': acc.name_ku,
                 'email': acc.email or '',
-                'code': acc.student_code,
+                'code': (acc.student_code if (current_user.is_admin or acc.id in my_assigned_ids) else ''),
                 'role': 'student' if acc.is_student else 'guest',
                 'department_en': acc.department_en or '',
                 'department_ku': acc.department_ku or '',
@@ -1386,7 +1392,7 @@ def attach_existing_student():
                 continue
     if not target_tids:
         target_tids = [current_user.id]
-    target_teachers = [User.query.get(tid) for tid in target_tids if User.query.get(tid)]
+    target_teachers = User.query.filter(User.id.in_(target_tids)).all() if target_tids else []
 
     try:
         was_guest, added_teachers = _attach_account_to_teachers(
@@ -1592,13 +1598,18 @@ def bulk_share_students():
     target_teacher = User.query.get_or_404(target_tid)
     added_students = []
     try:
+        _sids = []
         for raw_sid in raw_sids:
             try:
-                sid = int(raw_sid)
+                _sids.append(int(raw_sid))
             except ValueError:
                 continue
-            stu = Student.query.get(sid)
-            if stu and not StudentTeacher.query.filter_by(student_id=sid, teacher_id=target_teacher.id).first():
+        _stu_map = {st.id: st for st in Student.query.filter(Student.id.in_(_sids)).all()} if _sids else {}
+        _linked = {lk.student_id for lk in StudentTeacher.query.filter(
+            StudentTeacher.teacher_id == target_teacher.id, StudentTeacher.student_id.in_(_sids)).all()} if _sids else set()
+        for sid in dict.fromkeys(_sids):
+            stu = _stu_map.get(sid)
+            if stu and sid not in _linked:
                 stu.is_student = True
                 db.session.add(StudentTeacher(student_id=sid, teacher_id=target_teacher.id))
                 added_students.append(stu)

@@ -701,3 +701,15 @@ Whenever a change or new feature is added, append a new version block following 
   - Expanded `/admin/export/full_backup`, `_wipe_all_non_user_tables()`, and `restore_system()` to **34 CSVs** (`33_private_exam_students.csv`, `34_footer_contacts.csv`, backwards compatible with older archives).
   - Translated all 296 missing/fuzzy Sorani Kurdish entries (0 missing, 0 fuzzy remaining, compiled `app/translations/ku/LC_MESSAGES/messages.mo`) and added `tests/test_v097_features.py` (**79/79 tests passing**, 100% pass rate).
   - Created local `version_0.9.7` snapshot under `~/Documents/statinfopro/`.
+
+---
+
+## Version 0.9.8
+**Date:** 2026-12-10
+**Summary:** Full-Codebase Security, InnoDB FK, Atomic 34-CSV Restore, Performance (N+1), Dark Mode & RTL Audit Fixes.
+
+### Changes & Improvements:
+- **Security & Access Control**: Converted 6 destructive GET delete routes (`delete_teacher`, `delete_subject`, `delete_page`, `delete_resource`, `delete_question`, `delete_command`) to POST-only with CSRF forms; fixed Stored XSS in `page.html` resource embeds and TinyMCE configs; masked unlinked `student_code` in `/staff/students/lookup`; enforced `can_edit_subject()` on comment replies and hidden subjects; validated `page_id` ownership in question imports/saves; closed legacy guest-code bypass on student-only exams; added same-origin redirect checks and session/upload hardening in `config.py`.
+- **Database, Backup/Restore & Email/Automation**: Added InnoDB `ondelete` FK constraints in `models.py` and missing FK nullifications in delete routes; fixed auto-migration ordering/dialect guards in `app/__init__.py`; made 34-CSV `restore_system()` atomic with 2-pass nested comment restore, sentinel handling for `admin_email_notif_types`, guarded `.isoformat()`, and header-based cron token support; fixed `email_service.py` transaction safety, CR/LF subject sanitization, and `record_server_error()` rollback.
+- **Performance, Dark Mode, RTL & i18n**: Resolved N+1 queries across `analytics.py`, `portal.py`, `teacher.py`, `content.py`, `automation_engine.py`, and `inject_locale`; fixed TinyMCE dark-mode styling; switched `.card-accent` and `.rich-text-content` to RTL-safe CSS logical properties; wrapped remaining English strings in `_()` and recompiled Kurdish `messages.mo`.
+- **Verification**: Updated 2 regression tests for the new security rules (`79/79` tests passing) and created local snapshot `version_0.9.8`.

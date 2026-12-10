@@ -114,8 +114,17 @@ def test_comment_modal_outside_cards_and_direct_teacher_comments(app, client, db
     assert direct_row is not None and direct_row.is_teacher_reply is True
     client.get('/logout')
 
-    # Second (unassigned) logged-in teacher can also reply directly without extra questions
+    # Second (unassigned) logged-in teacher is blocked (403) from replying to an unassigned subject
     client.post('/login', data={'email': 'visit@test.com', 'password': 'teacher2pw'})
+    unassigned_resp = client.post(
+        f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment/{guest_comment.id}/reply',
+        data={'comment_text': 'Unassigned reply attempt'},
+    )
+    assert unassigned_resp.status_code == 403
+    client.get('/logout')
+
+    # Assigned teacher can reply directly without extra questions
+    client.post('/login', data={'email': 'teacher@test.com', 'password': 'teacher123'})
     reply_resp = client.post(
         f'/subject/{sample_subject.slug}/page/{sample_page.id}/comment/{guest_comment.id}/reply',
         data={'comment_text': 'Another instructor perspective!'},

@@ -23,6 +23,9 @@ def can_edit_subject(subject, user=current_user):
     Returns:
         bool: True if user has edit permission, False otherwise
     """
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return False
+
     # Admin can edit anything
     if user.is_admin:
         return True

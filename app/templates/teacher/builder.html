@@ -126,14 +126,11 @@
                             </div>
                             <div class="d-flex gap-2 flex-shrink-0">
                                 {% if is_video %}
-                                <button type="button" class="btn btn-sm btn-outline-info" onclick="previewVideo('{{ res.link }}', '{{ res.title }}')">
+                                <button type="button" class="btn btn-sm btn-outline-info" data-link="{{ res.link }}" data-title="{{ res.title }}" onclick="previewVideo(this.dataset.link, this.dataset.title)">
                                     <i class="fas fa-eye"></i> {{ _('Preview') }}
                                 </button>
                                 {% endif %}
-                                <a href="/teacher/resource/delete/{{ res.id }}" class="btn btn-sm btn-outline-danger"
-                                    onclick="return confirm('Remove this resource?')">
-                                    <i class="fas fa-trash"></i>
-                                </a>
+                                <form method="POST" action="/teacher/resource/delete/{{ res.id }}" class="d-inline" onsubmit="return confirm({{ _('Remove this resource?')|tojson|forceescape }})"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button></form>
                             </div>
                         </div>
                         {% endfor %}
@@ -210,11 +207,11 @@
                                 <th class="ps-3" style="width: 40px;">#</th>
                                 <th style="min-width: 280px;">{{ _('Question (EN / KU)') }}</th>
                                 <th style="min-width: 170px;">{{ _('Assigned Lecture') }}</th>
-                                <th style="min-width: 140px;">Opt A (EN / KU)</th>
-                                <th style="min-width: 140px;">Opt B (EN / KU)</th>
-                                <th style="min-width: 140px;">Opt C (EN / KU)</th>
-                                <th style="min-width: 140px;">Opt D (EN / KU)</th>
-                                <th style="width: 70px;">Ans</th>
+                                <th style="min-width: 140px;">{{ _('Opt A (EN / KU)') }}</th>
+                                <th style="min-width: 140px;">{{ _('Opt B (EN / KU)') }}</th>
+                                <th style="min-width: 140px;">{{ _('Opt C (EN / KU)') }}</th>
+                                <th style="min-width: 140px;">{{ _('Opt D (EN / KU)') }}</th>
+                                <th style="width: 70px;">{{ _('Ans') }}</th>
                                 <th style="width: 50px;"></th>
                             </tr>
                         </thead>
@@ -398,6 +395,8 @@
         const tinyPlugins = 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount';
         const desktopCss = 'body { max-width: 21cm; min-height: 29.7cm; margin: 1cm auto; padding: 2cm; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #f0f2f5; }';
         const mobileCss = 'body { max-width: 100%; margin: 0; padding: 12px; background: white; font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #ffffff; }';
+        const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        const darkCss = isDark ? ' body { background: #1e1e1e !important; color: #e0e0e0; } html { background: #121212 !important; } a { color: #6ea8fe; }' : '';
         const videoCss = ' .video-container { position: relative; width: 100%; max-width: 100%; height: 0; background: #000; border-radius: 8px; margin: 1rem 0; overflow: hidden; } .video-container::before { content: ""; display: block; padding-bottom: 56.25%; width: 100%; height: 0; } .video-container iframe, .video-container video, .video-container embed { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px; }';
 
         const fullToolbar = 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link media | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl';
@@ -414,9 +413,10 @@
             image_advtab: true,
             paste_data_images: true,
             promotion: false,
-            valid_elements: '*[*]',
-            extended_valid_elements: 'script[src|async|defer|type|charset]',
-            content_style: (isMobile ? mobileCss : desktopCss) + videoCss,
+            extended_valid_elements: 'iframe[src|width|height|frameborder|allow|allowfullscreen|loading|style|class],video[*],source[src|type]',
+            skin: isDark ? 'oxide-dark' : 'oxide',
+            content_css: isDark ? 'dark' : 'default',
+            content_style: (isMobile ? mobileCss : desktopCss) + videoCss + darkCss,
             paste_preprocess: function (plugin, args) {
                 let content = args.content || '';
                 content = content.replace(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:embed\/|v\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/g, function (match, id) {

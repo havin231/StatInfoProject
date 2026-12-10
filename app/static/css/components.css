@@ -119,6 +119,11 @@
     font-weight: 700;
 }
 
+.mobile-nav-item i {
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
 /* TABLES & FORMS */
 /* Force tables to scroll on mobile */
 .table-responsive {

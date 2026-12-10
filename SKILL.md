@@ -19,7 +19,7 @@
 ## RECENT CHANGES (v0.9.9)
 - **Mobile Bottom Navigation Cleanup (`app/templates/base.html`, `app/static/css/components.css`, `tests/test_v097_features.py`)**:
   - Removed overlapping text labels (`mobile-nav-label`) under mobile bottom nav icons and kept accessible `aria-label`/`title` attributes on each button.
-  - Removed the `Feedback` button from `.mobile-bottom-nav`, leaving a clean 4-icon bar (`Home`, `Stats`, `Tools`, `Staff`/`Portal`/`Sign In`).
+  - Removed the `Feedback` button from `.mobile-bottom-nav`, leaving a clean 4-icon bar (`Home`, `Stats`, `Tools`, `Staff`/`Portal`/`Sign In`), and enlarged the icons by ~20% (`1.5rem`).
 
 ## RECENT CHANGES (v0.9.8)
 - **Security Hardening & CSRF/IDOR/XSS Fixes (`app/routes/`, `app/templates/`, `config.py`)**:

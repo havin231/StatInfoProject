@@ -134,6 +134,43 @@
                 </div>
             </div>
             {% endif %}
+
+            {% if portal_account and subject.is_public %}
+            <!-- MANUAL READING PROGRESS & BOOKMARK CONTROLS (v0.9.12) -->
+            <div class="card-footer bg-body-tertiary border-top d-flex flex-wrap justify-content-between align-items-center gap-2 py-3 px-4">
+                <div class="small text-muted">
+                    <i class="fas fa-book-open me-1 text-primary"></i>{{ _('Track Your Reading Progress') }}
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <form method="POST" action="{{ url_for('portal.toggle_lecture_complete', page_id=page.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next_url" value="{{ url_for('public.view_page', slug=subject.slug, page_id=page.id) }}">
+                        {% if lecture_progress and lecture_progress.is_completed %}
+                        <button type="submit" class="btn btn-sm btn-success fw-bold">
+                            <i class="fas fa-check-circle me-1"></i>{{ _('Completed') }}
+                        </button>
+                        {% else %}
+                        <button type="submit" class="btn btn-sm btn-outline-success fw-bold">
+                            <i class="far fa-check-circle me-1"></i>{{ _('Mark as Completed') }}
+                        </button>
+                        {% endif %}
+                    </form>
+                    <form method="POST" action="{{ url_for('portal.toggle_lecture_bookmark', page_id=page.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next_url" value="{{ url_for('public.view_page', slug=subject.slug, page_id=page.id) }}">
+                        {% if lecture_progress and lecture_progress.is_bookmarked %}
+                        <button type="submit" class="btn btn-sm btn-warning fw-bold">
+                            <i class="fas fa-bookmark me-1"></i>{{ _('Bookmarked') }}
+                        </button>
+                        {% else %}
+                        <button type="submit" class="btn btn-sm btn-outline-warning fw-bold">
+                            <i class="far fa-bookmark me-1"></i>{{ _('Bookmark') }}
+                        </button>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+            {% endif %}
         </div>
 
         <!--

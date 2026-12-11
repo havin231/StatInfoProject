@@ -120,6 +120,31 @@
                                 </td>
                                 <td>
                                     <span class="badge bg-primary-subtle text-primary-emphasis border">{{ ex.question_links|length }}</span>
+                                    {% if ex.question_limit and ex.question_limit > ex.question_links|length %}
+                                    <div class="badge bg-warning text-dark mt-1" title="{{ _('Question limit exceeds assigned questions; all available questions will be used.') }}">
+                                        <i class="fas fa-exclamation-triangle"></i> {{ ex.question_limit }}/{{ ex.question_links|length }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="mt-1">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-bs-toggle="collapse" data-bs-target="#exRandBox{{ ex.id }}">
+                                            <i class="fas fa-random me-1 small"></i>{{ _('Shuffle') }}
+                                        </button>
+                                    </div>
+                                    <div class="collapse mt-2" id="exRandBox{{ ex.id }}">
+                                        <form method="POST" action="{{ url_for('content.update_private_exam_settings', exam_id=ex.id) }}" class="p-2 border rounded bg-body-tertiary" style="min-width: 200px;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <div class="form-check form-switch small mb-1">
+                                                <input class="form-check-input" type="checkbox" name="shuffle_questions" id="peSq{{ ex.id }}" {% if ex.shuffle_questions %}checked{% endif %}>
+                                                <label class="form-check-label" for="peSq{{ ex.id }}">{{ _('Shuffle Qs') }}</label>
+                                            </div>
+                                            <div class="form-check form-switch small mb-1">
+                                                <input class="form-check-input" type="checkbox" name="shuffle_options" id="peSo{{ ex.id }}" {% if ex.shuffle_options %}checked{% endif %}>
+                                                <label class="form-check-label" for="peSo{{ ex.id }}">{{ _('Shuffle Opts') }}</label>
+                                            </div>
+                                            <input type="number" name="question_limit" min="1" class="form-control form-control-sm mb-1" value="{{ ex.question_limit or '' }}" placeholder="{{ _('Pick N (blank=all)') }}">
+                                            <button type="submit" class="btn btn-primary btn-sm w-100 py-0">{{ _('Save') }}</button>
+                                        </form>
+                                    </div>
                                 </td>
                                 <td>
                                     <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
@@ -250,6 +275,7 @@
                                 <th style="min-width: 135px;">Opt C (EN / KU)</th>
                                 <th style="min-width: 135px;">Opt D (EN / KU)</th>
                                 <th style="width: 70px;">Ans</th>
+                                <th style="min-width: 190px;">{{ _('Explanation & Lock') }}</th>
                                 <th style="width: 45px;"></th>
                             </tr>
                         </thead>
@@ -388,6 +414,20 @@
                             </div>
                         </div>`).join('')}
                     </div>
+                    <div class="row g-2 mt-2 pt-2 border-top align-items-center">
+                        <div class="col-md-5">
+                            <input type="text" class="form-control form-control-sm" value="${escAttr(q.explanation_en)}" oninput="updatePrivate(${idx}, 'explanation_en', this.value)" placeholder="{{ _('Explanation (EN, optional)') }}">
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" dir="rtl" class="form-control form-control-sm" value="${escAttr(q.explanation_ku)}" oninput="updatePrivate(${idx}, 'explanation_ku', this.value)" placeholder="{{ _('ڕوونکردنەوە (KU, ئارەزوومەندانە)') }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-check form-switch small mb-0">
+                                <input class="form-check-input" type="checkbox" ${q.lock_options ? 'checked' : ''} onchange="updatePrivate(${idx}, 'lock_options', this.checked)">
+                                <span class="form-check-label">{{ _('Lock Opts') }}</span>
+                            </label>
+                        </div>
+                    </div>
                 </div>`;
             box.appendChild(card);
         });
@@ -471,6 +511,14 @@
                         <option value="D" ${q.correct === 'D' ? 'selected' : ''}>D</option>
                     </select>
                 </td>
+                <td>
+                    <input type="text" class="form-control form-control-sm border-0 bg-transparent" value="${escAttr(q.explanation_en)}" oninput="updatePrivate(${index}, 'explanation_en', this.value)" placeholder="EN Explain...">
+                    <input type="text" class="form-control form-control-sm border-0 bg-transparent text-info border-top mt-1" value="${escAttr(q.explanation_ku)}" oninput="updatePrivate(${index}, 'explanation_ku', this.value)" style="direction: rtl; text-align: right;" placeholder="KU ڕوونکردنەوە...">
+                    <label class="form-check form-switch small mt-1 mb-0">
+                        <input class="form-check-input" type="checkbox" ${q.lock_options ? 'checked' : ''} onchange="updatePrivate(${index}, 'lock_options', this.checked)">
+                        <span class="form-check-label text-muted" style="font-size: 0.7rem;">{{ _('Lock Opts') }}</span>
+                    </label>
+                </td>
                 <td class="text-center align-middle">
                     <button type="button" class="btn btn-link text-danger p-0" onclick="removePrivate(${index})"><i class="fas fa-times"></i></button>
                 </td>
@@ -479,7 +527,7 @@
         });
 
         if (privateQuestions.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-5 text-muted">{{ _("No hidden questions yet. Add a row or import CSV/Excel.") }}</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center py-5 text-muted">{{ _("No hidden questions yet. Add a row or import CSV/Excel.") }}</td></tr>';
         }
     }
 
@@ -503,7 +551,7 @@
         privateQuestions.push({
             id: null, text: '', a: '', b: '', c: '', d: '',
             text_ku: '', a_ku: '', b_ku: '', c_ku: '', d_ku: '',
-            correct: 'A', exam_ids: []
+            correct: 'A', lock_options: false, explanation_en: '', explanation_ku: '', exam_ids: []
         });
         renderPrivateQuestions();
     }

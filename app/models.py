@@ -121,6 +121,11 @@ class Subject(db.Model):
     # Restriction Flag (v0.9.0): If True, Final Exam is hidden & requires an authorized Student Code
     exam_student_only = db.Column(db.Boolean, default=False)
 
+    # Randomization & Shuffling Settings (v0.9.12)
+    exam_shuffle_questions = db.Column(db.Boolean, default=False)
+    exam_shuffle_options = db.Column(db.Boolean, default=False)
+    exam_question_limit = db.Column(db.Integer, nullable=True)
+
     # Foreign Key: Link to the Teacher who owns this subject
     teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
 
@@ -160,6 +165,11 @@ class Page(db.Model):
 
     # Restriction Flag (v0.9.0): If True, Lecture Quiz is hidden & requires an authorized Student Code
     quiz_student_only = db.Column(db.Boolean, default=False)
+
+    # Randomization & Shuffling Settings (v0.9.12)
+    quiz_shuffle_questions = db.Column(db.Boolean, default=False)
+    quiz_shuffle_options = db.Column(db.Boolean, default=False)
+    quiz_question_limit = db.Column(db.Integer, nullable=True)
 
     subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=False)
 
@@ -230,6 +240,16 @@ class Question(db.Model):
 
     # Legacy fallback flag for Kurdish Language
     is_kurdish = db.Column(db.Boolean, default=False)
+
+    # Option lock & bilingual explanations (v0.9.12)
+    lock_options = db.Column(db.Boolean, default=False)
+    explanation_en = db.Column(db.Text, nullable=True)
+    explanation_ku = db.Column(db.Text, nullable=True)
+
+    def get_explanation(self, lang='en'):
+        if lang == 'ku':
+            return self.explanation_ku or self.explanation_en or ''
+        return self.explanation_en or self.explanation_ku or ''
 
     def get_text(self, lang='en'):
         if lang == 'ku':
@@ -680,6 +700,9 @@ class PrivateExam(db.Model):
     access_token = db.Column(db.String(32), unique=True, nullable=False, index=True)
     is_active = db.Column(db.Boolean, default=True)
     restrict_to_assigned_students = db.Column(db.Boolean, nullable=False, default=False)
+    shuffle_questions = db.Column(db.Boolean, default=False)
+    shuffle_options = db.Column(db.Boolean, default=False)
+    question_limit = db.Column(db.Integer, nullable=True)
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -750,9 +773,15 @@ class PrivateQuestion(db.Model):
     option_d_kurdish = db.Column(db.String(200), nullable=True)
 
     correct_answer = db.Column(db.String(1), nullable=False)
+    lock_options = db.Column(db.Boolean, default=False)
+    explanation_en = db.Column(db.Text, nullable=True)
+    explanation_ku = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     subject = db.relationship('Subject', backref=db.backref('private_questions', lazy=True))
+
+    def get_explanation(self, lang='en'):
+        return Question.get_explanation(self, lang)
 
     def get_text(self, lang='en'):
         return Question.get_text(self, lang)
@@ -1296,3 +1325,84 @@ class AdminAuditLog(db.Model):
 
     def __repr__(self):
         return f"AdminAuditLog({self.action_type} by {self.actor_name} -> {self.target_type}:{self.target_id})"
+
+
+# ==========================================
+# 25. EXAM ATTEMPT ANSWERS (v0.9.12)
+# ==========================================
+class ExamAttemptAnswer(db.Model):
+    """Per-question answer snapshot for Mistake Review, Weak Topics, and Distractor Analytics."""
+    __tablename__ = 'exam_attempt_answer'
+
+    id = db.Column(db.Integer, primary_key=True)
+    exam_result_id = db.Column(db.Integer, db.ForeignKey('exam_result.id', ondelete='CASCADE'), nullable=False, index=True)
+    question_id = db.Column(db.Integer, db.ForeignKey('question.id', ondelete='SET NULL'), nullable=True, index=True)
+    private_question_id = db.Column(db.Integer, db.ForeignKey('private_question.id', ondelete='SET NULL'), nullable=True, index=True)
+    selected_option = db.Column(db.String(5), nullable=True)
+    correct_option = db.Column(db.String(5), nullable=False)
+    is_correct = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    exam_result = db.relationship('ExamResult', backref=db.backref('attempt_answers', lazy=True, cascade='all, delete-orphan'))
+    question = db.relationship('Question', foreign_keys=[question_id])
+    private_question = db.relationship('PrivateQuestion', foreign_keys=[private_question_id])
+
+    def __repr__(self):
+        return f"ExamAttemptAnswer(Result:{self.exam_result_id}, Q:{self.question_id or self.private_question_id}, Correct:{self.is_correct})"
+
+
+# ==========================================
+# 26. WEAK TOPIC MASTERY (v0.9.12)
+# ==========================================
+class WeakTopicMastery(db.Model):
+    """Spaced-repetition tracker for missed public questions; cleared after 2 correct answers in a row."""
+    __tablename__ = 'weak_topic_mastery'
+
+    id = db.Column(db.Integer, primary_key=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='CASCADE'), nullable=False, index=True)
+    question_id = db.Column(db.Integer, db.ForeignKey('question.id', ondelete='CASCADE'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='CASCADE'), nullable=False, index=True)
+    miss_count = db.Column(db.Integer, nullable=False, default=1)
+    practice_correct_streak = db.Column(db.Integer, nullable=False, default=0)
+    is_mastered = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    last_missed_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_practiced_at = db.Column(db.DateTime, nullable=True)
+
+    student_record = db.relationship('Student', backref=db.backref('weak_topics', lazy=True, cascade='all, delete-orphan'))
+    question = db.relationship('Question', backref=db.backref('weak_topic_entries', lazy=True, cascade='all, delete-orphan'))
+    subject = db.relationship('Subject', backref=db.backref('weak_topic_entries', lazy=True, cascade='all, delete-orphan'))
+
+    __table_args__ = (
+        db.UniqueConstraint('student_record_id', 'question_id', name='uq_weak_topic_student_question'),
+    )
+
+    def __repr__(self):
+        return f"WeakTopicMastery(Stu:{self.student_record_id}, Q:{self.question_id}, Mastered:{self.is_mastered})"
+
+
+# ==========================================
+# 27. LECTURE READING PROGRESS & BOOKMARKS (v0.9.12)
+# ==========================================
+class LectureProgress(db.Model):
+    """Tracks manual completion and bookmarks per portal Student/Guest and Lecture."""
+    __tablename__ = 'lecture_progress'
+
+    id = db.Column(db.Integer, primary_key=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='CASCADE'), nullable=False, index=True)
+    page_id = db.Column(db.Integer, db.ForeignKey('page.id', ondelete='CASCADE'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='CASCADE'), nullable=False, index=True)
+    is_completed = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    is_bookmarked = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    completed_at = db.Column(db.DateTime, nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    student_record = db.relationship('Student', backref=db.backref('lecture_progress_entries', lazy=True, cascade='all, delete-orphan'))
+    page = db.relationship('Page', backref=db.backref('lecture_progress_entries', lazy=True, cascade='all, delete-orphan'))
+    subject = db.relationship('Subject', backref=db.backref('lecture_progress_entries', lazy=True, cascade='all, delete-orphan'))
+
+    __table_args__ = (
+        db.UniqueConstraint('student_record_id', 'page_id', name='uq_lecture_progress_student_page'),
+    )
+
+    def __repr__(self):
+        return f"LectureProgress(Stu:{self.student_record_id}, Page:{self.page_id}, Done:{self.is_completed}, Star:{self.is_bookmarked})"

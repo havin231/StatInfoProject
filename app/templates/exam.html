@@ -90,11 +90,13 @@
                 <!-- Options Area -->
                 <div class="card-body px-4 pb-4">
                     <div class="d-flex flex-column gap-3">
-                        {% for opt_key in ['A', 'B', 'C', 'D'] %}
+                        {% set disp_letters = ['A', 'B', 'C', 'D'] %}
+                        {% set q_opts = option_orders.get(q.id, disp_letters) if option_orders is defined else disp_letters %}
+                        {% for opt_key in q_opts %}
                         <label class="option-container">
                             <input type="radio" name="q_{{ q.id }}" value="{{ opt_key }}" required>
                             <div class="option-card">
-                                <div class="option-indicator">{{ opt_key }}</div>
+                                <div class="option-indicator">{{ disp_letters[loop.index0] }}</div>
                                 <div class="option-text">{{ q.get_option(opt_key, cur_lang) }}</div>
                                 <div class="check-icon"><i class="fas fa-check"></i></div>
                             </div>

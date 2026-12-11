@@ -13,7 +13,7 @@ from flask import (
 )
 from flask_babel import gettext as _, get_locale
 from flask_login import login_required, current_user
-from sqlalchemy import desc, or_
+from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import joinedload
 
 from app import db, csrf
@@ -27,7 +27,7 @@ from app.models import (
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
     PortalAccessToken, PortalNotification, UserFeedback, AutomationRule,
-    AdminAuditLog
+    AdminAuditLog, ExamAttemptAnswer, WeakTopicMastery, LectureProgress
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
@@ -181,6 +181,105 @@ def teacher_analytics():
     return redirect(url_for('analytics.teacher_stats'))
 
 
+def _compute_learning_and_weak_stats(subject_ids, lang='en', include_student_details=False):
+    """Compute Weak Topics Insights and Lecture Reading Progress metrics scoped to subject_ids."""
+    if not subject_ids:
+        return {
+            'weak_summary': {'total_entries': 0, 'unmastered': 0, 'mastered': 0, 'mastery_rate': 0},
+            'weak_top_questions': [],
+            'lecture_progress_rows': [],
+            'student_progress_details': [],
+        }
+
+    wt_rows = (
+        WeakTopicMastery.query
+        .options(joinedload(WeakTopicMastery.question), joinedload(WeakTopicMastery.subject))
+        .filter(WeakTopicMastery.subject_id.in_(subject_ids))
+        .all()
+    )
+    total_wt = len(wt_rows)
+    mastered_wt = sum(1 for w in wt_rows if w.is_mastered)
+    unmastered_wt = total_wt - mastered_wt
+    mastery_rate = round((mastered_wt / total_wt) * 100, 1) if total_wt > 0 else 0
+
+    q_agg = {}
+    for w in wt_rows:
+        if not w.question:
+            continue
+        bucket = q_agg.setdefault(w.question_id, {
+            'question': w.question,
+            'subject_name': w.subject.display_name(lang) if w.subject else '',
+            'total_misses': 0,
+            'active_learners': 0,
+        })
+        bucket['total_misses'] += int(w.miss_count or 1)
+        if not w.is_mastered:
+            bucket['active_learners'] += 1
+
+    weak_top_questions = sorted(
+        q_agg.values(),
+        key=lambda x: (-x['active_learners'], -x['total_misses'])
+    )[:10]
+
+    pages_in_scope = Page.query.options(joinedload(Page.subject)).filter(Page.subject_id.in_(subject_ids)).all()
+    lp_rows = LectureProgress.query.filter(LectureProgress.subject_id.in_(subject_ids)).all()
+    lp_by_page = {}
+    for lp in lp_rows:
+        b = lp_by_page.setdefault(lp.page_id, {'completed': 0, 'bookmarked': 0})
+        if lp.is_completed:
+            b['completed'] += 1
+        if lp.is_bookmarked:
+            b['bookmarked'] += 1
+
+    lecture_progress_rows = []
+    for p in pages_in_scope:
+        counts = lp_by_page.get(p.id, {'completed': 0, 'bookmarked': 0})
+        lecture_progress_rows.append({
+            'page': p,
+            'subject_name': p.subject.display_name(lang) if p.subject else '',
+            'completed_count': counts['completed'],
+            'bookmarked_count': counts['bookmarked'],
+        })
+
+    student_progress_details = []
+    if include_student_details:
+        stu_lp = {}
+        for lp in lp_rows:
+            sb = stu_lp.setdefault(lp.student_record_id, {'completed': 0, 'bookmarked': 0, 'weak': 0})
+            if lp.is_completed:
+                sb['completed'] += 1
+            if lp.is_bookmarked:
+                sb['bookmarked'] += 1
+        for w in wt_rows:
+            if not w.is_mastered:
+                sb = stu_lp.setdefault(w.student_record_id, {'completed': 0, 'bookmarked': 0, 'weak': 0})
+                sb['weak'] += 1
+        if stu_lp:
+            stus = {s.id: s for s in Student.query.filter(Student.id.in_(list(stu_lp.keys()))).all()}
+            for sid, metrics in stu_lp.items():
+                st_obj = stus.get(sid)
+                if st_obj:
+                    student_progress_details.append({
+                        'student': st_obj,
+                        'completed': metrics['completed'],
+                        'bookmarked': metrics['bookmarked'],
+                        'weak_active': metrics['weak'],
+                    })
+            student_progress_details.sort(key=lambda x: (-x['completed'], -x['weak_active']))
+
+    return {
+        'weak_summary': {
+            'total_entries': total_wt,
+            'unmastered': unmastered_wt,
+            'mastered': mastered_wt,
+            'mastery_rate': mastery_rate,
+        },
+        'weak_top_questions': weak_top_questions,
+        'lecture_progress_rows': lecture_progress_rows,
+        'student_progress_details': student_progress_details[:50],
+    }
+
+
 @analytics.route('/teacher/stats')
 @login_required
 def teacher_stats():
@@ -217,6 +316,7 @@ def teacher_stats():
 
     payload = _compute_stats_payload(results, active_subjects, lang)
     student_rows = _student_stats_rows(my_students, results)
+    learning_stats = _compute_learning_and_weak_stats(active_ids, lang, include_student_details=False)
 
     return render_template(
         'teacher/stats.html',
@@ -225,7 +325,8 @@ def teacher_stats():
         results=results,
         student_rows=student_rows,
         inspected_teacher=target_teacher if target_teacher.id != current_user.id else None,
-        **payload
+        **payload,
+        **learning_stats
     )
 
 
@@ -298,6 +399,7 @@ def _filtered_admin_results_and_context():
 
     payload = _compute_stats_payload(filtered_results, active_subjects, lang)
     student_rows = _student_stats_rows(all_students, filtered_results)
+    learning_stats = _compute_learning_and_weak_stats(active_ids, lang, include_student_details=True)
 
     # Department averages across student attempts
     dept_buckets = {}
@@ -322,7 +424,8 @@ def _filtered_admin_results_and_context():
         'results': filtered_results,
         'student_rows': student_rows,
         'dept_stats': dept_stats,
-        **payload
+        **payload,
+        **learning_stats
     }
 
 
@@ -435,9 +538,13 @@ def build_full_backup_zip_bytes():
         write_csv(
             '2_subjects.csv',
             ['ID', 'Name', 'Name_KU', 'Slug', 'Description', 'Description_KU',
-             'Teacher_ID', 'Is_Public', 'Exam_Student_Only'],
+             'Teacher_ID', 'Is_Public', 'Exam_Student_Only',
+             'Exam_Shuffle_Questions', 'Exam_Shuffle_Options', 'Exam_Question_Limit'],
             [[s.id, s.name, s.name_kurdish or '', s.slug, s.description or '',
-              s.description_kurdish or '', s.teacher_id, s.is_public, bool(s.exam_student_only)]
+              s.description_kurdish or '', s.teacher_id, s.is_public, bool(s.exam_student_only),
+              bool(getattr(s, 'exam_shuffle_questions', False)),
+              bool(getattr(s, 'exam_shuffle_options', False)),
+              s.exam_question_limit if getattr(s, 'exam_question_limit', None) else '']
              for s in Subject.query.order_by(Subject.id.asc()).all()]
         )
 
@@ -453,9 +560,13 @@ def build_full_backup_zip_bytes():
         # 4. Pages (Lectures)
         write_csv(
             '4_pages.csv',
-            ['ID', 'Subject_ID', 'Title', 'Title_KU', 'Content_EN', 'Content_KU', 'Quiz_Student_Only'],
+            ['ID', 'Subject_ID', 'Title', 'Title_KU', 'Content_EN', 'Content_KU', 'Quiz_Student_Only',
+             'Quiz_Shuffle_Questions', 'Quiz_Shuffle_Options', 'Quiz_Question_Limit'],
             [[p.id, p.subject_id, p.title, p.title_kurdish or '', p.content_body,
-              p.content_body_kurdish or '', bool(p.quiz_student_only)]
+              p.content_body_kurdish or '', bool(p.quiz_student_only),
+              bool(getattr(p, 'quiz_shuffle_questions', False)),
+              bool(getattr(p, 'quiz_shuffle_options', False)),
+              p.quiz_question_limit if getattr(p, 'quiz_question_limit', None) else '']
              for p in Page.query.order_by(Page.id.asc()).all()]
         )
 
@@ -467,19 +578,22 @@ def build_full_backup_zip_bytes():
              for r in Resource.query.order_by(Resource.id.asc()).all()]
         )
 
-        # 6. Questions (Dual EN & KU faces)
+        # 6. Questions (Dual EN & KU faces + v0.9.12 options lock & explanations)
         write_csv(
             '6_questions.csv',
             ['ID', 'Subject_ID', 'Page_ID', 'Question_Text', 'Question_Text_KU',
              'Option_A', 'Option_B', 'Option_C', 'Option_D',
              'Option_A_KU', 'Option_B_KU', 'Option_C_KU', 'Option_D_KU',
-             'Correct', 'Is_Kurdish'],
+             'Correct', 'Is_Kurdish', 'Lock_Options', 'Explanation_EN', 'Explanation_KU'],
             [[q.id, q.subject_id, q.page_id if q.page_id else '',
               q.question_text, q.question_text_kurdish or '',
               q.option_a, q.option_b, q.option_c, q.option_d,
               q.option_a_kurdish or '', q.option_b_kurdish or '',
               q.option_c_kurdish or '', q.option_d_kurdish or '',
-              q.correct_answer, q.is_kurdish]
+              q.correct_answer, q.is_kurdish,
+              bool(getattr(q, 'lock_options', False)),
+              getattr(q, 'explanation_en', None) or '',
+              getattr(q, 'explanation_ku', None) or '']
              for q in Question.query.order_by(Question.id.asc()).all()]
         )
 
@@ -634,9 +748,13 @@ def build_full_backup_zip_bytes():
         write_csv(
             '17_private_exams.csv',
             ['ID', 'Subject_ID', 'Title', 'Title_KU', 'Access_Token', 'Is_Active',
-             'Restrict_To_Assigned_Students', 'Created_By_ID', 'Created_At'],
+             'Restrict_To_Assigned_Students', 'Shuffle_Questions', 'Shuffle_Options',
+             'Question_Limit', 'Created_By_ID', 'Created_At'],
             [[pe.id, pe.subject_id, pe.title, pe.title_kurdish or '', pe.access_token,
               bool(pe.is_active), bool(getattr(pe, 'restrict_to_assigned_students', False)),
+              bool(getattr(pe, 'shuffle_questions', False)),
+              bool(getattr(pe, 'shuffle_options', False)),
+              pe.question_limit if getattr(pe, 'question_limit', None) else '',
               pe.created_by_id if pe.created_by_id else '',
               pe.created_at.isoformat(sep=' ') if pe.created_at else '']
              for pe in PrivateExam.query.order_by(PrivateExam.id.asc()).all()]
@@ -648,12 +766,16 @@ def build_full_backup_zip_bytes():
             ['ID', 'Subject_ID', 'Question_Text', 'Question_Text_KU',
              'Option_A', 'Option_B', 'Option_C', 'Option_D',
              'Option_A_KU', 'Option_B_KU', 'Option_C_KU', 'Option_D_KU',
-             'Correct', 'Created_At'],
+             'Correct', 'Lock_Options', 'Explanation_EN', 'Explanation_KU', 'Created_At'],
             [[pq.id, pq.subject_id, pq.question_text, pq.question_text_kurdish or '',
               pq.option_a, pq.option_b, pq.option_c, pq.option_d,
               pq.option_a_kurdish or '', pq.option_b_kurdish or '',
               pq.option_c_kurdish or '', pq.option_d_kurdish or '',
-              pq.correct_answer, pq.created_at.isoformat(sep=' ') if pq.created_at else '']
+              pq.correct_answer,
+              bool(getattr(pq, 'lock_options', False)),
+              getattr(pq, 'explanation_en', None) or '',
+              getattr(pq, 'explanation_ku', None) or '',
+              pq.created_at.isoformat(sep=' ') if pq.created_at else '']
              for pq in PrivateQuestion.query.order_by(PrivateQuestion.id.asc()).all()]
         )
 
@@ -880,6 +1002,44 @@ def build_full_backup_zip_bytes():
              for al in AdminAuditLog.query.order_by(AdminAuditLog.id.asc()).all()]
         )
 
+        # 36. ExamAttemptAnswers (v0.9.12 Mistake Review & Distractor History)
+        write_csv(
+            '36_exam_attempt_answers.csv',
+            ['ID', 'Exam_Result_ID', 'Question_ID', 'Private_Question_ID',
+             'Selected_Option', 'Correct_Option', 'Is_Correct', 'Created_At'],
+            [[ea.id, ea.exam_result_id,
+              ea.question_id if ea.question_id else '',
+              ea.private_question_id if ea.private_question_id else '',
+              ea.selected_option or '', ea.correct_option, bool(ea.is_correct),
+              ea.created_at.isoformat(sep=' ') if ea.created_at else '']
+             for ea in ExamAttemptAnswer.query.order_by(ExamAttemptAnswer.id.asc()).all()]
+        )
+
+        # 37. WeakTopicMastery (v0.9.12 Spaced-Repetition Practice Queue)
+        write_csv(
+            '37_weak_topic_mastery.csv',
+            ['ID', 'Student_Record_ID', 'Question_ID', 'Subject_ID', 'Miss_Count',
+             'Practice_Correct_Streak', 'Is_Mastered', 'Last_Missed_At', 'Last_Practiced_At'],
+            [[wm.id, wm.student_record_id, wm.question_id, wm.subject_id,
+              int(wm.miss_count or 0), int(wm.practice_correct_streak or 0),
+              bool(wm.is_mastered),
+              wm.last_missed_at.isoformat(sep=' ') if wm.last_missed_at else '',
+              wm.last_practiced_at.isoformat(sep=' ') if wm.last_practiced_at else '']
+             for wm in WeakTopicMastery.query.order_by(WeakTopicMastery.id.asc()).all()]
+        )
+
+        # 38. LectureProgress (v0.9.12 Manual Reading Progress & Bookmarks)
+        write_csv(
+            '38_lecture_progress.csv',
+            ['ID', 'Student_Record_ID', 'Page_ID', 'Subject_ID',
+             'Is_Completed', 'Is_Bookmarked', 'Completed_At', 'Updated_At'],
+            [[lp.id, lp.student_record_id, lp.page_id, lp.subject_id,
+              bool(lp.is_completed), bool(lp.is_bookmarked),
+              lp.completed_at.isoformat(sep=' ') if lp.completed_at else '',
+              lp.updated_at.isoformat(sep=' ') if lp.updated_at else '']
+             for lp in LectureProgress.query.order_by(LectureProgress.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.utcnow().strftime("%Y_%m_%d_%H%M%S")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -1027,6 +1187,9 @@ def export_full_backup():
 def _wipe_all_non_user_tables():
     """Delete all domain tables in strict InnoDB bottom-up foreign-key order."""
     db.session.query(AdminAuditLog).delete()
+    db.session.query(ExamAttemptAnswer).delete()
+    db.session.query(WeakTopicMastery).delete()
+    db.session.query(LectureProgress).delete()
     db.session.query(AutomationRule).delete()
     db.session.query(PortalAccessToken).delete()
     db.session.query(PortalNotification).delete()
@@ -1071,19 +1234,19 @@ _PENDING_RESTORES_SUBDIR = 'pending_restores'
 _RESTORE_INSPECT_SPECS = [
     ('1_users.csv', 'Users (Admin & Teachers)', lambda: User.query.count()),
     ('2_subjects.csv', 'Subjects', lambda: Subject.query.count()),
-    ('3_pages.csv', 'Lectures / Pages', lambda: Page.query.count()),
-    ('4_resources.csv', 'Lecture Resources', lambda: Resource.query.count()),
-    ('5_questions.csv', 'Public Question Bank', lambda: Question.query.count()),
-    ('6_subject_teachers.csv', 'Subject-Teacher Links', lambda: SubjectTeacher.query.count()),
-    ('7_student_teachers.csv', 'Student-Teacher Links', lambda: StudentTeacher.query.count()),
+    ('3_subject_teachers.csv', 'Subject-Teacher Links', lambda: SubjectTeacher.query.count()),
+    ('4_pages.csv', 'Lectures / Pages', lambda: Page.query.count()),
+    ('5_resources.csv', 'Lecture Resources', lambda: Resource.query.count()),
+    ('6_questions.csv', 'Public Question Bank', lambda: Question.query.count()),
+    ('7_results.csv', 'Exam & Quiz Results', lambda: ExamResult.query.count()),
     ('8_students.csv', 'Students & Unified Guests', lambda: Student.query.count()),
-    ('9_exam_results.csv', 'Exam & Quiz Results', lambda: ExamResult.query.count()),
-    ('10_site_info.csv', 'Site CMS Pages', lambda: SiteInfo.query.count()),
-    ('11_commands.csv', 'System Commands', lambda: SystemCommand.query.count()),
-    ('12_tools.csv', 'Tools Directory', lambda: Tool.query.count()),
-    ('13_notifications.csv', 'Admin Notifications', lambda: AdminNotification.query.count()),
+    ('9_commands.csv', 'System Commands', lambda: SystemCommand.query.count()),
+    ('10_siteinfo.csv', 'Site CMS Pages', lambda: SiteInfo.query.count()),
+    ('11_tools.csv', 'Tools Directory', lambda: Tool.query.count()),
+    ('12_comments.csv', 'Lecture Comments', lambda: PageComment.query.count()),
+    ('13_student_teachers.csv', 'Student-Teacher Links', lambda: StudentTeacher.query.count()),
     ('14_teacher_requests.csv', 'Teacher Applications', lambda: TeacherRequest.query.count()),
-    ('15_page_comments.csv', 'Lecture Comments', lambda: PageComment.query.count()),
+    ('15_admin_notifications.csv', 'Admin Notifications', lambda: AdminNotification.query.count()),
     ('16_teacher_notifications.csv', 'Teacher Notifications', lambda: TeacherNotification.query.count()),
     ('17_private_exams.csv', 'Private Exams', lambda: PrivateExam.query.count()),
     ('18_private_questions.csv', 'Private Questions', lambda: PrivateQuestion.query.count()),
@@ -1104,6 +1267,9 @@ _RESTORE_INSPECT_SPECS = [
     ('33_private_exam_students.csv', 'Private Exam Assignments', lambda: PrivateExamStudent.query.count()),
     ('34_footer_contacts.csv', 'Footer Contacts', lambda: FooterContactItem.query.count()),
     ('35_admin_audit_logs.csv', 'Admin Audit Logs', lambda: AdminAuditLog.query.count()),
+    ('36_exam_attempt_answers.csv', 'Exam Attempt Answers', lambda: ExamAttemptAnswer.query.count()),
+    ('37_weak_topic_mastery.csv', 'Weak Topic Mastery', lambda: WeakTopicMastery.query.count()),
+    ('38_lecture_progress.csv', 'Lecture Reading Progress', lambda: LectureProgress.query.count()),
 ]
 
 
@@ -1143,8 +1309,10 @@ def _inspect_backup_zip(zip_bytes):
                     errors.append(_('Missing required archive file: %(name)s', name=req))
 
             csv_count = sum(1 for n in file_list if n.lower().endswith('.csv'))
-            if '35_admin_audit_logs.csv' in file_list:
-                archive_version = '35-CSV (v0.9.11+)'
+            if '38_lecture_progress.csv' in file_list:
+                archive_version = '38-CSV (v0.9.12+)'
+            elif '35_admin_audit_logs.csv' in file_list:
+                archive_version = '35-CSV (v0.9.11)'
             elif '34_footer_contacts.csv' in file_list:
                 archive_version = '34-CSV (v0.9.7–v0.9.10)'
             else:
@@ -1323,6 +1491,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
 
                 # C. Subjects
                 for row in stream_csv('2_subjects.csv'):
+                    _ex_lim = (row.get('Exam_Question_Limit') or '').strip()
                     db.session.add(Subject(
                         id=int(row['ID']),
                         name=row['Name'],
@@ -1332,7 +1501,10 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         description_kurdish=clean_newlines(row.get('Description_KU', '')) or None,
                         teacher_id=int(row['Teacher_ID']),
                         is_public=(row.get('Is_Public', 'True') == 'True'),
-                        exam_student_only=(row.get('Exam_Student_Only', 'False') == 'True')
+                        exam_student_only=(row.get('Exam_Student_Only', 'False') == 'True'),
+                        exam_shuffle_questions=(row.get('Exam_Shuffle_Questions', 'False') == 'True'),
+                        exam_shuffle_options=(row.get('Exam_Shuffle_Options', 'False') == 'True'),
+                        exam_question_limit=int(_ex_lim) if _ex_lim.isdigit() and int(_ex_lim) > 0 else None,
                     ))
                 db.session.flush()
 
@@ -1413,6 +1585,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                 # G. Pages (Lectures)
                 batch = []
                 for row in stream_csv('4_pages.csv'):
+                    _qz_lim = (row.get('Quiz_Question_Limit') or '').strip()
                     batch.append(Page(
                         id=int(row['ID']),
                         subject_id=int(row['Subject_ID']),
@@ -1420,7 +1593,10 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         title_kurdish=row.get('Title_KU') or None,
                         content_body=clean_newlines(row['Content_EN']),
                         content_body_kurdish=clean_newlines(row.get('Content_KU', '')) or None,
-                        quiz_student_only=(row.get('Quiz_Student_Only', 'False') == 'True')
+                        quiz_student_only=(row.get('Quiz_Student_Only', 'False') == 'True'),
+                        quiz_shuffle_questions=(row.get('Quiz_Shuffle_Questions', 'False') == 'True'),
+                        quiz_shuffle_options=(row.get('Quiz_Shuffle_Options', 'False') == 'True'),
+                        quiz_question_limit=int(_qz_lim) if _qz_lim.isdigit() and int(_qz_lim) > 0 else None,
                     ))
                     if len(batch) >= 50:
                         db.session.add_all(batch)
@@ -1460,7 +1636,10 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         option_c_kurdish=clean_newlines(row.get('Option_C_KU', '')) or None,
                         option_d_kurdish=clean_newlines(row.get('Option_D_KU', '')) or None,
                         correct_answer=row['Correct'],
-                        is_kurdish=(row.get('Is_Kurdish') == 'True')
+                        is_kurdish=(row.get('Is_Kurdish') == 'True'),
+                        lock_options=(row.get('Lock_Options', 'False') == 'True'),
+                        explanation_en=clean_newlines(row.get('Explanation_EN', '')) or None,
+                        explanation_ku=clean_newlines(row.get('Explanation_KU', '')) or None,
                     ))
                     if len(batch) >= 100:
                         db.session.add_all(batch)
@@ -1472,6 +1651,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
 
                 # I2. PrivateExams, PrivateQuestions, PrivateExamQuestions, CommentGuests & ExamGuests
                 for row in stream_csv('17_private_exams.csv'):
+                    _pq_lim = (row.get('Question_Limit') or '').strip()
                     db.session.add(PrivateExam(
                         id=int(row['ID']),
                         subject_id=int(row['Subject_ID']),
@@ -1480,6 +1660,9 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         access_token=row['Access_Token'],
                         is_active=(row.get('Is_Active', 'True') == 'True'),
                         restrict_to_assigned_students=(row.get('Restrict_To_Assigned_Students', 'False') == 'True'),
+                        shuffle_questions=(row.get('Shuffle_Questions', 'False') == 'True'),
+                        shuffle_options=(row.get('Shuffle_Options', 'False') == 'True'),
+                        question_limit=int(_pq_lim) if _pq_lim.isdigit() and int(_pq_lim) > 0 else None,
                         created_by_id=int(row['Created_By_ID']) if row.get('Created_By_ID') else None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
@@ -1500,6 +1683,9 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         option_c_kurdish=clean_newlines(row.get('Option_C_KU', '')) or None,
                         option_d_kurdish=clean_newlines(row.get('Option_D_KU', '')) or None,
                         correct_answer=row['Correct'],
+                        lock_options=(row.get('Lock_Options', 'False') == 'True'),
+                        explanation_en=clean_newlines(row.get('Explanation_EN', '')) or None,
+                        explanation_ku=clean_newlines(row.get('Explanation_KU', '')) or None,
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True)
                     ))
                 db.session.flush()
@@ -1894,11 +2080,56 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                batch = []
+                for row in stream_csv('36_exam_attempt_answers.csv'):
+                    batch.append(ExamAttemptAnswer(
+                        id=int(row['ID']),
+                        exam_result_id=int(row['Exam_Result_ID']),
+                        question_id=int(row['Question_ID']) if row.get('Question_ID') else None,
+                        private_question_id=int(row['Private_Question_ID']) if row.get('Private_Question_ID') else None,
+                        selected_option=row.get('Selected_Option') or None,
+                        correct_option=row.get('Correct_Option') or 'A',
+                        is_correct=(row.get('Is_Correct', 'False') == 'True'),
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+                    if len(batch) >= 200:
+                        db.session.add_all(batch)
+                        db.session.flush()
+                        batch = []
+                if batch:
+                    db.session.add_all(batch)
+                    db.session.flush()
+
+                for row in stream_csv('37_weak_topic_mastery.csv'):
+                    db.session.add(WeakTopicMastery(
+                        id=int(row['ID']),
+                        student_record_id=int(row['Student_Record_ID']),
+                        question_id=int(row['Question_ID']),
+                        subject_id=int(row['Subject_ID']),
+                        miss_count=int(row['Miss_Count']) if row.get('Miss_Count') else 1,
+                        practice_correct_streak=int(row['Practice_Correct_Streak']) if row.get('Practice_Correct_Streak') else 0,
+                        is_mastered=(row.get('Is_Mastered', 'False') == 'True'),
+                        last_missed_at=_parse_dt(row.get('Last_Missed_At', ''), default_now=True),
+                        last_practiced_at=_parse_dt(row.get('Last_Practiced_At', '')),
+                    ))
+
+                for row in stream_csv('38_lecture_progress.csv'):
+                    db.session.add(LectureProgress(
+                        id=int(row['ID']),
+                        student_record_id=int(row['Student_Record_ID']),
+                        page_id=int(row['Page_ID']),
+                        subject_id=int(row['Subject_ID']),
+                        is_completed=(row.get('Is_Completed', 'False') == 'True'),
+                        is_bookmarked=(row.get('Is_Bookmarked', 'False') == 'True'),
+                        completed_at=_parse_dt(row.get('Completed_At', '')),
+                        updated_at=_parse_dt(row.get('Updated_At', ''), default_now=True),
+                    ))
+
                 db.session.flush()
                 db.session.commit()
                 from app import migrate_legacy_guests_to_unified_records
                 migrate_legacy_guests_to_unified_records()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 35-CSV backup archive.')
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 38-CSV backup archive.')
                 log_admin_audit(
                     audit_action,
                     target_type='system',

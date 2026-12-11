@@ -75,7 +75,7 @@ def test_admin_audit_log_hooks_filters_export_and_35csv_roundtrip(app, client, d
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
         assert '35_admin_audit_logs.csv' in names
-        assert len(names) == 35
+        assert len(names) == 38
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     assert AdminAuditLog.query.count() == 0
@@ -125,7 +125,7 @@ def test_dry_run_restore_diff_preview_and_confirm_safety_backup(app, client, db,
     assert prev_resp.status_code == 200
     prev_html = prev_resp.get_data(as_text=True)
     assert 'Step 2: Dry-Run Restore Diff Preview' in prev_html
-    assert '35-CSV' in prev_html
+    assert '38-CSV' in prev_html
     assert Subject.query.count() == 2  # Untouched during preview!
 
     m = re.search(r'name="preview_token"\s+value="([a-f0-9]{32})"', prev_html)

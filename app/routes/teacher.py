@@ -9,7 +9,8 @@ from app.models import (
     SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     Student, StudentTeacher, TeacherRequest, GuestAccount, ErrorReport,
     PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
-    PortalNotification, PortalAccessToken, UserFeedback, AdminAuditLog
+    PortalNotification, PortalAccessToken, UserFeedback, AdminAuditLog,
+    ExamAttemptAnswer, WeakTopicMastery, LectureProgress
 )
 from app.forms import (
     SubjectForm, TeacherSignupForm, TeacherEditForm,
@@ -710,7 +711,12 @@ def delete_teacher(teacher_id):
             TeacherNotification.query.filter_by(related_subject_id=subj.id).delete()
             AdminNotification.query.filter_by(related_subject_id=subj.id).delete()
 
-            # B. Clean up Exam Results
+            # B. Clean up Exam Results, Attempt Answers, Weak Topics & Lecture Progress
+            er_ids = [er.id for er in ExamResult.query.filter_by(subject_id=subj.id).all()]
+            if er_ids:
+                ExamAttemptAnswer.query.filter(ExamAttemptAnswer.exam_result_id.in_(er_ids)).delete(synchronize_session=False)
+            WeakTopicMastery.query.filter_by(subject_id=subj.id).delete()
+            LectureProgress.query.filter_by(subject_id=subj.id).delete()
             ExamResult.query.filter_by(subject_id=subj.id).delete()
 
             # C. Clean up Public & Private Questions (before Pages due to page_id FK)
@@ -1552,6 +1558,8 @@ def delete_student(student_id):
         PortalNotification.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
         PrivateExamStudent.query.filter_by(student_id=s.id).delete(synchronize_session=False)
         StudentTeacher.query.filter_by(student_id=s.id).delete(synchronize_session=False)
+        WeakTopicMastery.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
+        LectureProgress.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
         ExamResult.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
         PageComment.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
         UserFeedback.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)

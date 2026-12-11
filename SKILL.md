@@ -10,11 +10,19 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.11 (2026-12-11)
+- **Current Version:** 0.9.12 (2026-12-11)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.12)
+- **Phase 2 — Assessment & Learning Loop (`6c9ff44420fd_phase2_v0912_learning_loop.py`, 41 SQLAlchemy Models, 38 CSVs)**:
+  - **#4 Question Bank Randomization & Option Shuffling (`app/models.py`, `app/routes/content.py`, `app/routes/public.py`, `teacher/builder.html`, `teacher/private_builder.html`, `exam.html`)**: Added per-Subject (`exam_shuffle_questions`, `exam_shuffle_options`, `exam_question_limit`), per-Page (`quiz_shuffle_questions`, `quiz_shuffle_options`, `quiz_question_limit`), and per-PrivateExam (`shuffle_questions`, `shuffle_options`, `question_limit`) randomization settings; per-question `lock_options` checkbox; session-seeded per-attempt subset/option-order persistence across refreshes (`exam_attempt_state`); teacher warning banner when `N > total` while gracefully using all available questions.
+  - **#1 Exam Mistake Review & Study Sheet (`ExamAttemptAnswer`, `GET /exam/review/<int:result_id>`, `exam_review.html`, `portal/dashboard.html`)**: Added immediate post-submit Mistake Review across public, lecture quiz, and private exams showing ALL attempted questions with an instant `All Questions` / `Missed Only` toggle, user choice vs canonical answer, bilingual `explanation_en`/`explanation_ku`, linked lecture URLs, and re-open buttons inside `/my-account` (with session/owner/staff access checks cleared cleanly on `/portal/logout`).
+  - **#3 Spaced-Repetition "Weak Topics" Practice Mode (`WeakTopicMastery`, `GET/POST /my-account/practice`, `portal/weak_practice.html`, `app/routes/analytics.py`)**: Records missed public Subject/Lecture questions ONLY (never Private Exams) ordered by `last_missed_at DESC, miss_count DESC`, filters by Subject and `5`/`10`/`20` question count, tracks 2-correct-in-a-row mastery without creating `ExamResult` rows, and surfaces Weak Topics Insights to owning Subject Teachers (`/teacher/stats`) and Admins (`/admin/stats`).
+  - **#2 Lecture Reading Progress & Bookmarks (`LectureProgress`, `page.html`, `subject.html`, `app/routes/portal.py`, `stats.html`, `teacher/stats.html`, `admin/stats.html`)**: Added manual `Mark as Completed` and `Bookmark` toggles for Portal Students & Guests (`POST /portal/lecture/<id>/toggle-complete`, `/toggle-bookmark`), lecture badges on `subject.html`, progress bars & bookmarked lists on `/my-account`, generalized totals on `/public/stats`, subject-scoped metrics on `/teacher/stats`, and full per-lecture + per-student/guest details on `/admin/stats`.
+  - **38-CSV Backup/Restore, Fixes & Localization (`app/routes/analytics.py`, `app/translations/ku/`)**: Expanded export/wipe/Dry-Run Preview/restore to **38 CSVs** (`36_exam_attempt_answers.csv`, `37_weak_topic_mastery.csv`, `38_lecture_progress.csv` plus new randomization/explanation/lock_options columns), fixed `_RESTORE_INSPECT_SPECS` CSV filenames (`3_subject_teachers.csv`..`15_admin_notifications.csv`), translated all 87 Kurdish entries (0 missing, 0 fuzzy, compiled `messages.mo`), and added `tests/test_v0912_phase2.py` (**89/89 tests passing**).
 
 ## RECENT CHANGES (v0.9.11)
 - **Phase 1 — Foundation & Admin Operations (Alembic, Audit Log, Restore Diff Preview, System Health)**:
@@ -399,18 +407,18 @@ StatInfoProject_PlayGround (Project Root)
 Database Engine: MySQL (Production) / SQLite (Dev).
 Constraint: InnoDB Engine (Enforces Foreign Keys).
 
-Models & Fields (37 SQLAlchemy Models)
+Models & Fields (41 SQLAlchemy Models)
 
 - User: id, username (String 100), username_kurdish (String 100, nullable), email, email_verified (Bool, default=True), email_notifications_enabled (Bool, default=True), accept_student_messages (Bool, default=True), admin_email_notif_types (Text, nullable CSV list), email_digest_mode (String 20, 'instant'|'daily'), password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
 - TeacherRequest (`teacher_request`): id, name_en, name_ku, email, password_hash, gender, birth_date, bio (nullable), reason, status ('pending' | 'approved' | 'rejected'), reviewed_by_id (FK user.id), reviewed_at, admin_note, created_at.
-- Subject: id, name, name_kurdish (VARCHAR 100, nullable), slug, description, description_kurdish (TEXT, nullable), teacher_id (FK user.id), is_public (Bool, default=True), exam_student_only (Bool, default=False).
+- Subject: id, name, name_kurdish (VARCHAR 100, nullable), slug, description, description_kurdish (TEXT, nullable), teacher_id (FK user.id), is_public (Bool, default=True), exam_student_only (Bool, default=False), exam_shuffle_questions (Bool, default=False), exam_shuffle_options (Bool, default=False), exam_question_limit (Int, nullable).
 - SubjectTeacher: id, subject_id (FK subject.id), teacher_id (FK user.id), is_primary (Bool), show_name (Bool, default=True), added_at. Unique (subject_id, teacher_id).
-- Page (Lecture): id, title (VARCHAR 200), title_kurdish (VARCHAR 200, nullable), content_body (HTML), content_body_kurdish (HTML), subject_id (FK subject.id), quiz_student_only (Bool, default=False). Relationship: resources (Cascade Delete), questions (Backref), comments (Order by created_at).
+- Page (Lecture): id, title (VARCHAR 200), title_kurdish (VARCHAR 200, nullable), content_body (HTML), content_body_kurdish (HTML), subject_id (FK subject.id), quiz_student_only (Bool, default=False), quiz_shuffle_questions (Bool, default=False), quiz_shuffle_options (Bool, default=False), quiz_question_limit (Int, nullable). Relationship: resources (Cascade Delete), questions (Backref), comments (Order by created_at).
 - Resource: id, title, title_kurdish (VARCHAR 100, nullable), link, page_id (FK page.id).
-- Question: id, question_text, option_a..option_d, question_text_kurdish (nullable), option_a_kurdish..option_d_kurdish (nullable), correct_answer, subject_id (FK subject.id), page_id (Nullable FK page.id), is_kurdish (Bool legacy).
-- PrivateExam (`private_exam`): id, subject_id (FK subject.id), title, title_kurdish, access_token (String 32, unique), is_active (Bool), restrict_to_assigned_students (Bool, default=True), created_by_id (FK user.id), created_at.
+- Question: id, question_text, option_a..option_d, question_text_kurdish (nullable), option_a_kurdish..option_d_kurdish (nullable), correct_answer, subject_id (FK subject.id), page_id (Nullable FK page.id), is_kurdish (Bool legacy), lock_options (Bool, default=False), explanation_en (Text, nullable), explanation_ku (Text, nullable).
+- PrivateExam (`private_exam`): id, subject_id (FK subject.id), title, title_kurdish, access_token (String 32, unique), is_active (Bool), restrict_to_assigned_students (Bool, default=True), shuffle_questions (Bool, default=False), shuffle_options (Bool, default=False), question_limit (Int, nullable), created_by_id (FK user.id), created_at.
 - PrivateExamStudent (`private_exam_student`): id, private_exam_id (FK private_exam.id), student_id (FK student_record.id), assigned_at. Unique (private_exam_id, student_id).
-- PrivateQuestion (`private_question`): id, subject_id (FK subject.id), question_text, question_text_kurdish, option_a..d, option_a_kurdish..d_kurdish, correct_answer, created_at.
+- PrivateQuestion (`private_question`): id, subject_id (FK subject.id), question_text, question_text_kurdish, option_a..d, option_a_kurdish..d_kurdish, correct_answer, lock_options (Bool, default=False), explanation_en (Text, nullable), explanation_ku (Text, nullable), created_at.
 - PrivateExamQuestion (`private_exam_question`): id, private_exam_id (FK private_exam.id), private_question_id (FK private_question.id). Unique (private_exam_id, private_question_id).
 - Student (`student_record`): id, is_student (Bool, default=True; False = Guest), name_en, name_ku, email (String 120, unique, nullable), email_verified (Bool), email_notifications_enabled (Bool), preferred_lang (String 10), portal_code (String 16, unique, nullable), birth_date (Date), gender, department_en, department_ku, bio_en (Text, nullable), bio_ku (Text, nullable), student_code (String 16, unique, >= 8 chars), linked_guest_account_id (FK guest_account.id, nullable), created_by_id (FK user.id), created_at.
 - StudentTeacher (`student_teacher`): id, student_id (FK student_record.id), teacher_id (FK user.id), assigned_at. Unique (student_id, teacher_id).
@@ -436,6 +444,10 @@ Models & Fields (37 SQLAlchemy Models)
 - UserFeedback (`user_feedback`): id, guest_account_id (FK guest_account.id, nullable), student_record_id (FK student_record.id, nullable), user_id (FK user.id, nullable), author_name, author_email, source_page, feedback_text, admin_reply, replied_by_id (FK user.id, nullable), replied_at, created_at.
 - PortalNotification (`portal_notification`): id, recipient_type ('guest' | 'student'), guest_account_id (FK guest_account.id, nullable), student_record_id (FK student_record.id, nullable), notification_type ('comment_reply' | 'feedback_reply' | 'staff_message' | 'automation_rule'), title, message, sender_user_id (FK user.id, nullable), related_url, is_read, created_at.
 - AutomationRule (`automation_rule`): id, name, description, trigger_event, match_mode ('all' | 'any'), conditions_json, action_channels ('email' | 'in_app' | 'both'), recipient_target ('actor' | 'subject_teachers' | 'all_admins' | 'all_teachers' | 'custom_email'), custom_recipients, subject_en, subject_ku, body_en, body_ku, is_critical (Bool), cooldown_minutes (Int), is_enabled (Bool), is_preset (Bool), preset_key (unique), trigger_count, last_triggered_at, created_by_id (FK user.id), created_at, updated_at.
+- AdminAuditLog (`admin_audit_log`): id, actor_user_id (FK user.id), actor_name, actor_email, action_type, target_type, target_id, summary, details_json, ip_address, created_at.
+- ExamAttemptAnswer (`exam_attempt_answer`): id, exam_result_id (FK exam_result.id), question_id (FK question.id, nullable), private_question_id (FK private_question.id, nullable), selected_option, correct_option, is_correct, created_at.
+- WeakTopicMastery (`weak_topic_mastery`): id, student_record_id (FK student_record.id), question_id (FK question.id), subject_id (FK subject.id), miss_count, practice_correct_streak, is_mastered, last_missed_at, last_practiced_at. Unique (student_record_id, question_id).
+- LectureProgress (`lecture_progress`): id, student_record_id (FK student_record.id), page_id (FK page.id), subject_id (FK subject.id), is_completed, is_bookmarked, completed_at, updated_at. Unique (student_record_id, page_id).
 - SystemCommand: id, title, title_kurdish (VARCHAR 100, nullable), command_text, description, description_kurdish (TEXT, nullable). Bulk Import Supported via `/admin/system/commands/import`.
 - Tool: id, title, title_kurdish (VARCHAR 100, nullable), link, description, description_kurdish (TEXT, nullable), created_at.
 
@@ -495,17 +507,17 @@ If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Fina
 
 If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Final Exam).
 
-F. Full System Restore Strategy (Zero-Loss 34-CSV Backup)
+F. Full System Restore Strategy (Zero-Loss 38-CSV Backup)
 
-Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI: `restore_center.html`).
+Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI: `restore_center.html` with Step-1 Preview `/admin/system/restore/preview` -> Step-2 Confirm `/admin/system/restore/confirm`).
 
 Logic:
 1. Wipe: `_wipe_all_non_user_tables()` deletes rows in strict InnoDB bottom-up FK order, then `1_users.csv` upserts/syncs users safely.
 2. Rehydrate: Streams UTF-8-SIG CSVs from the backup ZIP, normalizing line endings cleanly (`\r\n`/`\r` -> `\n` without touching `rn` substrings).
-3. Strict Dependency Order (34 CSVs):
-   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `33_private_exam_students.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `34_footer_contacts.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv` -> `32_automation_rules.csv`.
+3. Strict Dependency Order (38 CSVs):
+   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `33_private_exam_students.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `34_footer_contacts.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv` -> `32_automation_rules.csv` -> `35_admin_audit_logs.csv` -> `36_exam_attempt_answers.csv` -> `37_weak_topic_mastery.csv` -> `38_lecture_progress.csv`.
 
-Backup Compatibility: Backwards compatible with v0.6–v0.9.6 backup ZIPs while preserving 100% of v0.9.7 fields and foreign keys.
+Backup Compatibility: Backwards compatible with v0.6–v0.9.11 backup ZIPs while preserving 100% of v0.9.12 fields and foreign keys.
 
 G. The Translation Toggle Fix (v2.x)
 

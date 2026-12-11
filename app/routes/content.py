@@ -11,7 +11,8 @@ from app.models import (
     User, Subject, Page, Question, Resource, ExamResult,
     SystemCommand, SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
-    GuestAccount, Student, StudentTeacher
+    GuestAccount, Student, StudentTeacher,
+    ExamAttemptAnswer, WeakTopicMastery, LectureProgress
 )
 from app.forms import (
     SubjectForm, PageForm, QuestionForm, BulkImportForm, ResourceForm, PrivateExamCreateForm
@@ -421,7 +422,12 @@ def delete_subject(subject_id):
         TeacherNotification.query.filter_by(related_subject_id=subj_record.id).delete()
         AdminNotification.query.filter_by(related_subject_id=subj_record.id).delete()
 
-        # B. Clear exam results
+        # B. Clear exam results & attempt answers + learning progress / weak topics
+        er_ids = [er.id for er in ExamResult.query.filter_by(subject_id=subj_record.id).all()]
+        if er_ids:
+            ExamAttemptAnswer.query.filter(ExamAttemptAnswer.exam_result_id.in_(er_ids)).delete(synchronize_session=False)
+        WeakTopicMastery.query.filter_by(subject_id=subj_record.id).delete()
+        LectureProgress.query.filter_by(subject_id=subj_record.id).delete()
         ExamResult.query.filter_by(subject_id=subj_record.id).delete()
 
         # C. Clear public and private question banks & private exam links
@@ -584,6 +590,7 @@ def delete_page(page_id):
     try:
         TeacherNotification.query.filter_by(related_page_id=target_page.id).delete()
         AdminNotification.query.filter_by(related_page_id=target_page.id).delete()
+        LectureProgress.query.filter_by(page_id=target_page.id).delete()
         ExamResult.query.filter_by(page_id=target_page.id).update({'page_id': None})
         PageComment.query.filter(PageComment.page_id == target_page.id, PageComment.parent_id.isnot(None)).delete(synchronize_session=False)
         PageComment.query.filter_by(page_id=target_page.id).delete()
@@ -811,7 +818,10 @@ def builder_exam():
             'c_ku': question.option_c_kurdish or '',
             'd_ku': question.option_d_kurdish or '',
             'correct': question.correct_answer,
-            'page_id': question.page_id
+            'page_id': question.page_id,
+            'lock_options': bool(question.lock_options),
+            'explanation_en': question.explanation_en or '',
+            'explanation_ku': question.explanation_ku or '',
         })
 
     return render_template(
@@ -874,6 +884,8 @@ def save_questions_api(subject_id):
         for q_db in current_db_questions:
             if q_db.id not in sent_ids:
                 AdminNotification.query.filter_by(related_question_id=q_db.id).update({'related_question_id': None})
+                ExamAttemptAnswer.query.filter_by(question_id=q_db.id).update({'question_id': None})
+                WeakTopicMastery.query.filter_by(question_id=q_db.id).delete()
                 db.session.delete(q_db)
 
         for data_row in incoming_json_data:
@@ -885,6 +897,9 @@ def save_questions_api(subject_id):
             pid_val = _safe_optional_int(data_row.get('page_id'))
             ans_val = (data_row.get('correct') or 'A').strip().upper()[:1] or 'A'
             q_id = _safe_optional_int(data_row.get('id'))
+            lock_opts = bool(data_row.get('lock_options'))
+            exp_en = (data_row.get('explanation_en') or '').strip() or None
+            exp_ku = (data_row.get('explanation_ku') or '').strip() or None
 
             if q_id:
                 target_q = questions_by_id.get(q_id)
@@ -902,6 +917,9 @@ def save_questions_api(subject_id):
                     target_q.correct_answer = ans_val
                     target_q.page_id = pid_val
                     target_q.is_kurdish = False
+                    target_q.lock_options = lock_opts
+                    target_q.explanation_en = exp_en
+                    target_q.explanation_ku = exp_ku
             else:
                 db.session.add(Question(
                     question_text=text_content,
@@ -917,7 +935,10 @@ def save_questions_api(subject_id):
                     correct_answer=ans_val,
                     subject_id=target_subject.id,
                     page_id=pid_val,
-                    is_kurdish=False
+                    is_kurdish=False,
+                    lock_options=lock_opts,
+                    explanation_en=exp_en,
+                    explanation_ku=exp_ku,
                 ))
 
         bank_notif = None
@@ -1017,6 +1038,8 @@ def delete_question(question_id):
     subject_slug_ref = target_q.subject.slug
     try:
         AdminNotification.query.filter_by(related_question_id=target_q.id).update({'related_question_id': None})
+        ExamAttemptAnswer.query.filter_by(question_id=target_q.id).update({'question_id': None})
+        WeakTopicMastery.query.filter_by(question_id=target_q.id).delete()
         db.session.delete(target_q)
         db.session.commit()
         flash(_('Question removed from bank.'), 'success')
@@ -1129,6 +1152,9 @@ def builder_private_exams():
             'c_ku': pq.option_c_kurdish or '',
             'd_ku': pq.option_d_kurdish or '',
             'correct': pq.correct_answer,
+            'lock_options': bool(pq.lock_options),
+            'explanation_en': pq.explanation_en or '',
+            'explanation_ku': pq.explanation_ku or '',
             'exam_ids': [link.private_exam_id for link in pq.exam_links]
         })
 
@@ -1323,6 +1349,7 @@ def save_private_questions_api(subject_id):
         existing_pqs = PrivateQuestion.query.filter_by(subject_id=target_subject.id).all()
         for pq_db in existing_pqs:
             if pq_db.id not in sent_ids:
+                ExamAttemptAnswer.query.filter_by(private_question_id=pq_db.id).update({'private_question_id': None})
                 PrivateExamQuestion.query.filter_by(private_question_id=pq_db.id).delete()
                 db.session.delete(pq_db)
 
@@ -1334,6 +1361,9 @@ def save_private_questions_api(subject_id):
 
             ans_val = (row.get('correct') or 'A').strip().upper()[:1] or 'A'
             pq_id = _safe_optional_int(row.get('id'))
+            lock_opts = bool(row.get('lock_options'))
+            exp_en = (row.get('explanation_en') or '').strip() or None
+            exp_ku = (row.get('explanation_ku') or '').strip() or None
 
             raw_eids = row.get('exam_ids') or []
             target_eids = set()
@@ -1357,6 +1387,9 @@ def save_private_questions_api(subject_id):
                 target_pq.option_c_kurdish = (row.get('c_ku') or '').strip() or None
                 target_pq.option_d_kurdish = (row.get('d_ku') or '').strip() or None
                 target_pq.correct_answer = ans_val
+                target_pq.lock_options = lock_opts
+                target_pq.explanation_en = exp_en
+                target_pq.explanation_ku = exp_ku
             else:
                 target_pq = PrivateQuestion(
                     subject_id=target_subject.id,
@@ -1370,7 +1403,10 @@ def save_private_questions_api(subject_id):
                     option_b_kurdish=(row.get('b_ku') or '').strip() or None,
                     option_c_kurdish=(row.get('c_ku') or '').strip() or None,
                     option_d_kurdish=(row.get('d_ku') or '').strip() or None,
-                    correct_answer=ans_val
+                    correct_answer=ans_val,
+                    lock_options=lock_opts,
+                    explanation_en=exp_en,
+                    explanation_ku=exp_ku,
                 )
                 db.session.add(target_pq)
                 db.session.flush()
@@ -1434,3 +1470,66 @@ def import_private_questions_step1(subject_id):
 
     flash(_('Invalid request or file format.'), 'danger')
     return redirect(url_for('content.builder_private_exams', subject=target_subject.id))
+
+
+@content.route('/teacher/subject/<int:subject_id>/exam_settings', methods=['POST'])
+@login_required
+def update_subject_exam_settings(subject_id):
+    """Save shuffle & question-limit randomization settings for a Subject Final Exam."""
+    target_subject = Subject.query.get_or_404(subject_id)
+    if not can_edit_subject(target_subject):
+        abort(403)
+
+    target_subject.exam_shuffle_questions = bool(request.form.get('exam_shuffle_questions'))
+    target_subject.exam_shuffle_options = bool(request.form.get('exam_shuffle_options'))
+    raw_lim = request.form.get('exam_question_limit', type=int)
+    target_subject.exam_question_limit = raw_lim if (raw_lim and raw_lim > 0) else None
+    try:
+        db.session.commit()
+        flash(_('Subject exam randomization settings saved.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error saving exam settings: %(error)s', error=str(e)), 'danger')
+    return redirect(url_for('content.builder_exam', subject=target_subject.id))
+
+
+@content.route('/teacher/page/<int:page_id>/quiz_settings', methods=['POST'])
+@login_required
+def update_page_quiz_settings(page_id):
+    """Save shuffle & question-limit randomization settings for a Lecture Quiz."""
+    target_page = Page.query.get_or_404(page_id)
+    if not can_edit_subject(target_page.subject):
+        abort(403)
+
+    target_page.quiz_shuffle_questions = bool(request.form.get('quiz_shuffle_questions'))
+    target_page.quiz_shuffle_options = bool(request.form.get('quiz_shuffle_options'))
+    raw_lim = request.form.get('quiz_question_limit', type=int)
+    target_page.quiz_question_limit = raw_lim if (raw_lim and raw_lim > 0) else None
+    try:
+        db.session.commit()
+        flash(_('Lecture quiz randomization settings saved.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error saving quiz settings: %(error)s', error=str(e)), 'danger')
+    return redirect(url_for('content.edit_page', page_id=target_page.id))
+
+
+@content.route('/teacher/private_exam/<int:exam_id>/settings', methods=['POST'])
+@login_required
+def update_private_exam_settings(exam_id):
+    """Save shuffle & question-limit randomization settings for a Private Exam link."""
+    pe = PrivateExam.query.get_or_404(exam_id)
+    if not can_edit_subject(pe.subject):
+        abort(403)
+
+    pe.shuffle_questions = bool(request.form.get('shuffle_questions'))
+    pe.shuffle_options = bool(request.form.get('shuffle_options'))
+    raw_lim = request.form.get('question_limit', type=int)
+    pe.question_limit = raw_lim if (raw_lim and raw_lim > 0) else None
+    try:
+        db.session.commit()
+        flash(_('Hidden exam randomization settings saved.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error saving hidden exam settings: %(error)s', error=str(e)), 'danger')
+    return redirect(url_for('content.builder_private_exams', subject=pe.subject_id))

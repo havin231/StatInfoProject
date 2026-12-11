@@ -1,3 +1,4 @@
+import random
 from datetime import datetime, date
 from flask import Blueprint, render_template, url_for, flash, redirect, request, jsonify, session, abort
 from flask_babel import gettext as _, get_locale
@@ -9,7 +10,8 @@ from app.models import (
     User, Subject, ExamResult, SiteInfo, Page, Question,
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
     Student, PrivateExam, PrivateExamStudent, GuestAccount, CommentGuest, ExamGuest, FaqItem,
-    TeacherRequest, ErrorReport, UserFeedback, calculate_age
+    TeacherRequest, ErrorReport, UserFeedback, calculate_age,
+    ExamAttemptAnswer, WeakTopicMastery, LectureProgress
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
@@ -224,6 +226,17 @@ def public_stats():
     passing_grade_count = ExamResult.query.filter(ExamResult.score >= 50).count()
     failing_grade_count = ExamResult.query.filter(ExamResult.score < 50).count()
 
+    # 6. Generalized Lecture Reading Progress & Bookmarks (v0.9.12)
+    public_completed_lectures = db.session.query(LectureProgress).join(Subject).filter(
+        Subject.is_public == True,
+        LectureProgress.is_completed == True,
+    ).count()
+    public_bookmarked_lectures = db.session.query(LectureProgress).join(Subject).filter(
+        Subject.is_public == True,
+        LectureProgress.is_bookmarked == True,
+    ).count()
+    total_public_lectures = db.session.query(Page).join(Subject).filter(Subject.is_public == True).count()
+
     return render_template(
         'stats.html',
         labels=chart_labels,
@@ -232,7 +245,10 @@ def public_stats():
         total_subjects=total_subjects_count,
         global_average=global_average_percent,
         pass_count=passing_grade_count,
-        fail_count=failing_grade_count
+        fail_count=failing_grade_count,
+        public_completed_lectures=public_completed_lectures,
+        public_bookmarked_lectures=public_bookmarked_lectures,
+        total_public_lectures=total_public_lectures,
     )
 
 @public.route('/test-lang')
@@ -337,11 +353,22 @@ def subject_detail(slug):
     visible_teachers = [a.teacher for a in current_assignments if a.show_name and a.teacher]
     can_edit = current_user.is_authenticated and can_edit_subject(target_subject)
 
+    _is_staff, _prole, portal_acc = _current_viewer_portal_or_staff()
+    progress_by_page_id = {}
+    if portal_acc:
+        prog_rows = LectureProgress.query.filter_by(
+            student_record_id=portal_acc.id,
+            subject_id=target_subject.id,
+        ).all()
+        progress_by_page_id = {pr.page_id: pr for pr in prog_rows}
+
     return render_template(
         'subject.html',
         subject=target_subject,
         visible_teachers=visible_teachers,
         can_edit=can_edit,
+        portal_account=portal_acc,
+        progress_by_page_id=progress_by_page_id,
         new_exam_guest_code=session.pop('new_exam_guest_code', None)
     )
 
@@ -404,6 +431,14 @@ def view_page(slug, page_id):
     new_comment_guest_code = session.pop('new_comment_guest_code', None)
     new_exam_guest_code = session.pop('new_exam_guest_code', None)
 
+    _is_staff, _prole, portal_acc = _current_viewer_portal_or_staff()
+    lecture_progress = None
+    if portal_acc:
+        lecture_progress = LectureProgress.query.filter_by(
+            student_record_id=portal_acc.id,
+            page_id=target_lecture.id,
+        ).first()
+
     return render_template(
         'page.html',
         page=target_lecture,
@@ -414,6 +449,8 @@ def view_page(slug, page_id):
         comment_form=comment_form,
         reply_form=reply_form,
         can_moderate=can_moderate,
+        portal_account=portal_acc,
+        lecture_progress=lecture_progress,
         new_comment_guest_code=new_comment_guest_code,
         new_exam_guest_code=new_exam_guest_code,
         get_reply_display_name=get_reply_display_name,
@@ -592,19 +629,104 @@ def _resolve_unlocked_student(target_subject):
     return None
 
 
+def _prepare_exam_questions(attempt_key, all_questions, shuffle_q=False, shuffle_opt=False, q_limit=None):
+    """
+    Build or reuse a session-seeded randomized question subset & option order.
+    Guarantees page refreshes within the same attempt keep identical questions & option ordering.
+    """
+    q_by_id = {q.id: q for q in all_questions}
+    all_state = session.get('exam_attempt_state')
+    if not isinstance(all_state, dict):
+        all_state = {}
+
+    saved = all_state.get(attempt_key)
+    if isinstance(saved, dict):
+        saved_qids = [qid for qid in (saved.get('q_ids') or []) if qid in q_by_id]
+        expected_len = min(len(all_questions), q_limit) if (q_limit and q_limit > 0) else len(all_questions)
+        if saved_qids and len(saved_qids) == expected_len and len(saved_qids) == len(saved.get('q_ids') or []):
+            ordered_qs = [q_by_id[qid] for qid in saved_qids]
+            opt_map = {}
+            raw_opts = saved.get('opt_orders') or {}
+            for q in ordered_qs:
+                if q.lock_options or not shuffle_opt:
+                    opt_map[q.id] = ['A', 'B', 'C', 'D']
+                else:
+                    saved_o = raw_opts.get(str(q.id))
+                    opt_map[q.id] = saved_o if (isinstance(saved_o, list) and set(saved_o) == {'A', 'B', 'C', 'D'}) else ['A', 'B', 'C', 'D']
+            return ordered_qs, opt_map
+
+    pool = list(all_questions)
+    if shuffle_q:
+        random.shuffle(pool)
+    if q_limit and q_limit > 0 and q_limit < len(pool):
+        pool = pool[:q_limit]
+
+    opt_map = {}
+    opt_store = {}
+    for q in pool:
+        if shuffle_opt and not getattr(q, 'lock_options', False):
+            letters = ['A', 'B', 'C', 'D']
+            random.shuffle(letters)
+        else:
+            letters = ['A', 'B', 'C', 'D']
+        opt_map[q.id] = letters
+        opt_store[str(q.id)] = letters
+
+    # Keep only recent 8 attempt keys in session cookie to avoid bloat
+    if len(all_state) >= 8:
+        oldest_key = next(iter(all_state))
+        all_state.pop(oldest_key, None)
+    all_state[attempt_key] = {'q_ids': [q.id for q in pool], 'opt_orders': opt_store}
+    session['exam_attempt_state'] = all_state
+    session.modified = True
+    return pool, opt_map
+
+
+def _consume_attempt_questions(attempt_key, all_questions):
+    """If a randomized subset was issued in take_exam(), grade against that exact subset and clear it."""
+    all_state = session.get('exam_attempt_state')
+    if not isinstance(all_state, dict) or attempt_key not in all_state:
+        return all_questions
+    saved = all_state.pop(attempt_key, None) or {}
+    session['exam_attempt_state'] = all_state
+    session.modified = True
+    q_by_id = {q.id: q for q in all_questions}
+    qids = [qid for qid in (saved.get('q_ids') or []) if qid in q_by_id]
+    return [q_by_id[qid] for qid in qids] if qids else all_questions
+
+
+def _grant_exam_review_access(result_id):
+    """Record result_id in session so any submitter (including guests) can open /exam/review/<id> immediately."""
+    allowed = session.get('allowed_exam_review_ids')
+    if not isinstance(allowed, list):
+        allowed = []
+    if result_id not in allowed:
+        allowed.append(result_id)
+    session['allowed_exam_review_ids'] = allowed[-20:]
+    session.modified = True
+
+
 def _grade_questions_submission(expected_questions, form_data):
-    """Grade all expected questions against submitted form selections."""
+    """Grade all expected questions against submitted form selections and return per-question breakdown."""
     correct_choices_count = 0
     total_exam_questions = len(expected_questions)
+    answer_records = []
     if total_exam_questions > 0:
         for question in expected_questions:
-            selection = (form_data.get(f'q_{question.id}') or '').strip().upper()
-            if selection == question.correct_answer:
+            selection = (form_data.get(f'q_{question.id}') or '').strip().upper()[:5]
+            is_ok = bool(selection and selection == question.correct_answer)
+            if is_ok:
                 correct_choices_count += 1
+            answer_records.append({
+                'question': question,
+                'selected': selection or None,
+                'correct': question.correct_answer,
+                'is_correct': is_ok,
+            })
         final_percentage = int((correct_choices_count / total_exam_questions) * 100)
     else:
         final_percentage = 0
-    return correct_choices_count, total_exam_questions, final_percentage
+    return correct_choices_count, total_exam_questions, final_percentage, answer_records
 
 
 def _handle_student_unlock(target_subject, dest_url, private_exam=None):
@@ -689,10 +811,26 @@ def take_exam(slug, page_id=None):
             restricted_msg=_('This exam/quiz is restricted to Students assigned to this subject\'s teacher.'),
         )
 
+    if page_id:
+        attempt_key = f'pub_{target_subject.id}_p_{page_id}'
+        shuffle_q = bool(lecture_record.quiz_shuffle_questions)
+        shuffle_opt = bool(lecture_record.quiz_shuffle_options)
+        q_limit = lecture_record.quiz_question_limit
+    else:
+        attempt_key = f'pub_{target_subject.id}_final'
+        shuffle_q = bool(target_subject.exam_shuffle_questions)
+        shuffle_opt = bool(target_subject.exam_shuffle_options)
+        q_limit = target_subject.exam_question_limit
+
+    prepared_questions, option_orders = _prepare_exam_questions(
+        attempt_key, active_questions, shuffle_q=shuffle_q, shuffle_opt=shuffle_opt, q_limit=q_limit
+    )
+
     return render_template(
         'exam.html',
         subject=target_subject,
-        questions=active_questions,
+        questions=prepared_questions,
+        option_orders=option_orders,
         quiz_title=exam_title_text,
         page_id=page_id,
         is_restricted=is_restricted,
@@ -736,10 +874,19 @@ def take_private_exam(token):
             ), 403
         unlocked_student = candidate
 
+    prepared_questions, option_orders = _prepare_exam_questions(
+        f'priv_{pe.id}',
+        pe.assigned_questions,
+        shuffle_q=bool(pe.shuffle_questions),
+        shuffle_opt=bool(pe.shuffle_options),
+        q_limit=pe.question_limit,
+    )
+
     return render_template(
         'exam.html',
         subject=target_subject,
-        questions=pe.assigned_questions,
+        questions=prepared_questions,
+        option_orders=option_orders,
         quiz_title=exam_title_text,
         page_id=None,
         is_restricted=True,
@@ -793,12 +940,13 @@ def submit_private_exam(token):
                 restricted_msg=_('Access denied: you are not assigned to this hidden exam.'),
             ), 403
 
-    correct_choices_count, total_exam_questions, final_percentage = _grade_questions_submission(
-        pe.assigned_questions, request.form
+    expected_pqs = _consume_attempt_questions(f'priv_{pe.id}', pe.assigned_questions)
+    correct_choices_count, total_exam_questions, final_percentage, answer_records = _grade_questions_submission(
+        expected_pqs, request.form
     )
 
     try:
-        db.session.add(ExamResult(
+        exam_res = ExamResult(
             score=final_percentage,
             correct_count=correct_choices_count,
             total_questions=total_exam_questions,
@@ -810,8 +958,19 @@ def submit_private_exam(token):
             taker_email=student.email if student else current_user.email,
             taker_birth_date=student.birth_date if student else current_user.birth_date,
             taker_gender=student.gender if student else current_user.gender,
-        ))
+        )
+        db.session.add(exam_res)
+        db.session.flush()
+        for ar in answer_records:
+            db.session.add(ExamAttemptAnswer(
+                exam_result_id=exam_res.id,
+                private_question_id=ar['question'].id,
+                selected_option=ar['selected'],
+                correct_option=ar['correct'],
+                is_correct=ar['is_correct'],
+            ))
         db.session.commit()
+        _grant_exam_review_access(exam_res.id)
         from app.automation_engine import emit_event
         emit_event('exam_submitted', {
             'score': final_percentage,
@@ -839,9 +998,7 @@ def submit_private_exam(token):
           correct=correct_choices_count, total=total_exam_questions, grade=final_percentage),
         'success'
     )
-    if target_subject.is_public or (current_user.is_authenticated and can_edit_subject(target_subject)):
-        return redirect(url_for('public.subject_detail', slug=target_subject.slug))
-    return redirect(url_for('portal.my_account') if portal_acc else url_for('public.index'))
+    return redirect(url_for('public.exam_review', result_id=exam_res.id))
 
 
 @public.route('/subject/<slug>/exam/submit', methods=['POST'])
@@ -939,12 +1096,14 @@ def submit_exam(slug):
         parsed_dob = current_user.birth_date
         taker_gender = current_user.gender
 
-    correct_choices_count, total_exam_questions, final_percentage = _grade_questions_submission(
+    attempt_key = f'pub_{target_subject.id}_p_{page_id}' if page_id else f'pub_{target_subject.id}_final'
+    expected_questions = _consume_attempt_questions(attempt_key, expected_questions)
+    correct_choices_count, total_exam_questions, final_percentage, answer_records = _grade_questions_submission(
         expected_questions, request.form
     )
 
     try:
-        db.session.add(ExamResult(
+        exam_res = ExamResult(
             score=final_percentage,
             correct_count=correct_choices_count,
             total_questions=total_exam_questions,
@@ -957,8 +1116,52 @@ def submit_exam(slug):
             taker_email=taker_email,
             taker_birth_date=parsed_dob,
             taker_gender=taker_gender
-        ))
+        )
+        db.session.add(exam_res)
+        db.session.flush()
+        now_utc = datetime.utcnow()
+        missed_qids = []
+        for ar in answer_records:
+            q_obj = ar['question']
+            db.session.add(ExamAttemptAnswer(
+                exam_result_id=exam_res.id,
+                question_id=q_obj.id,
+                selected_option=ar['selected'],
+                correct_option=ar['correct'],
+                is_correct=ar['is_correct'],
+            ))
+            if not ar['is_correct'] and student_record_id:
+                missed_qids.append(q_obj.id)
+
+        # Record missed public Subject/Lecture questions in WeakTopicMastery (never Private Exams)
+        if student_record_id and missed_qids:
+            existing_wt = {
+                wt.question_id: wt
+                for wt in WeakTopicMastery.query.filter(
+                    WeakTopicMastery.student_record_id == student_record_id,
+                    WeakTopicMastery.question_id.in_(missed_qids),
+                ).all()
+            }
+            for qid in missed_qids:
+                wt = existing_wt.get(qid)
+                if wt:
+                    wt.miss_count = int(wt.miss_count or 0) + 1
+                    wt.practice_correct_streak = 0
+                    wt.is_mastered = False
+                    wt.last_missed_at = now_utc
+                else:
+                    db.session.add(WeakTopicMastery(
+                        student_record_id=student_record_id,
+                        question_id=qid,
+                        subject_id=target_subject.id,
+                        miss_count=1,
+                        practice_correct_streak=0,
+                        is_mastered=False,
+                        last_missed_at=now_utc,
+                    ))
+
         db.session.commit()
+        _grant_exam_review_access(exam_res.id)
         from app.automation_engine import emit_event
         ev_taker_type = acc_obj.account_role if acc_obj else ('staff' if is_staff else 'legacy_guest')
         ev_actor_type = acc_obj.account_role if acc_obj else ('user' if is_staff else '')
@@ -990,9 +1193,36 @@ def submit_exam(slug):
           correct=correct_choices_count, total=total_exam_questions, grade=final_percentage),
         'success'
     )
-    if page_id:
-        return redirect(url_for('public.view_page', slug=target_subject.slug, page_id=page_id))
-    return redirect(url_for('public.subject_detail', slug=target_subject.slug))
+    return redirect(url_for('public.exam_review', result_id=exam_res.id))
+
+
+@public.route('/exam/review/<int:result_id>')
+def exam_review(result_id):
+    """
+    EXAM MISTAKE REVIEW & STUDY SHEET (v0.9.12)
+    Accessible immediately after submission (session), by the owning portal user, or authorized staff.
+    Shows ALL attempted questions with a Missed-Only filter toggle, bilingual explanations, & lecture links.
+    """
+    res = ExamResult.query.get_or_404(result_id)
+    target_subject = res.subject
+
+    is_staff, _prole, portal_acc = _current_viewer_portal_or_staff()
+    is_authorized_staff = is_staff and target_subject and can_edit_subject(target_subject)
+    is_owner = bool(portal_acc and res.student_record_id and portal_acc.id == res.student_record_id)
+    allowed_session_ids = session.get('allowed_exam_review_ids') or []
+    is_session_submitter = (result_id in allowed_session_ids)
+
+    if not (is_authorized_staff or is_owner or is_session_submitter):
+        abort(403)
+
+    answers = ExamAttemptAnswer.query.filter_by(exam_result_id=res.id).order_by(ExamAttemptAnswer.id.asc()).all()
+    return render_template(
+        'exam_review.html',
+        result=res,
+        subject=target_subject,
+        answers=answers,
+        portal_account=portal_acc,
+    )
 
 
 def _safe_local_redirect(candidate, fallback_endpoint='public.index'):

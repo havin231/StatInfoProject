@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from urllib.parse import urlparse
 
 from flask import (
-    Blueprint, abort, current_app, flash, make_response, redirect,
+    Blueprint, abort, current_app, flash, jsonify, make_response, redirect,
     render_template, request, session, url_for
 )
 from flask_babel import get_locale, gettext as _
@@ -18,10 +18,10 @@ from app.email_service import (
     validate_real_email
 )
 from app.models import (
-    AdminNotification, ExamResult, GuestAccount, Page, PageComment,
+    AdminNotification, ExamResult, GuestAccount, LectureProgress, Page, PageComment,
     PortalAccessToken, PortalNotification, PrivateExam, PrivateExamStudent,
-    Student, StudentTeacher, Subject, SubjectTeacher, TeacherNotification,
-    User, UserFeedback, calculate_age
+    Question, Student, StudentTeacher, Subject, SubjectTeacher, TeacherNotification,
+    User, UserFeedback, WeakTopicMastery, calculate_age
 )
 from app.routes.helpers import (
     find_account_by_code, find_account_by_email, generate_unified_guest_code
@@ -80,7 +80,14 @@ def _set_portal_session_and_cookie(resp, account_type, account_obj, device_id, r
 
 def clear_portal_session():
     """Remove Guest/Student portal session keys cleanly."""
-    for key in ('portal_account_type', 'portal_account_id', 'portal_device_hash', 'portal_link_token'):
+    for key in (
+        'portal_account_type',
+        'portal_account_id',
+        'portal_device_hash',
+        'portal_link_token',
+        'allowed_exam_review_ids',
+        'exam_attempt_state',
+    ):
         session.pop(key, None)
 
 
@@ -621,6 +628,47 @@ def _build_portal_dashboard_context(account_type, account_obj, view_as_admin=Fal
     if raw_link_tok and not view_as_admin:
         portal_share_url = url_for('portal.portal_link', token=raw_link_tok, _external=True)
 
+    # Weak Topics count + Lecture Progress & Bookmarks (v0.9.12)
+    weak_topics_count = WeakTopicMastery.query.filter_by(
+        student_record_id=account_obj.id,
+        is_mastered=False,
+    ).count()
+
+    lp_rows = (
+        LectureProgress.query
+        .filter_by(student_record_id=account_obj.id)
+        .order_by(LectureProgress.updated_at.desc())
+        .all()
+    )
+    bookmarked_lectures = [
+        lp for lp in lp_rows
+        if lp.is_bookmarked and lp.page and lp.subject and lp.subject.is_public
+    ]
+
+    completed_by_subj = {}
+    for lp in lp_rows:
+        if lp.is_completed:
+            completed_by_subj[lp.subject_id] = completed_by_subj.get(lp.subject_id, 0) + 1
+
+    subject_progress = []
+    if completed_by_subj or bookmarked_lectures:
+        pub_subjects = Subject.query.filter_by(is_public=True).order_by(Subject.id.asc()).all()
+        page_counts = dict(
+            db.session.query(Page.subject_id, func.count(Page.id))
+            .group_by(Page.subject_id)
+            .all()
+        )
+        for s in pub_subjects:
+            tot_p = int(page_counts.get(s.id, 0) or 0)
+            done_p = int(completed_by_subj.get(s.id, 0) or 0)
+            if tot_p > 0 and (done_p > 0 or any(b.subject_id == s.id for b in bookmarked_lectures)):
+                subject_progress.append({
+                    'subject': s,
+                    'completed': done_p,
+                    'total': tot_p,
+                    'pct': min(100, int((done_p / tot_p) * 100)),
+                })
+
     return {
         'account_type': role,
         'account': account_obj,
@@ -643,6 +691,9 @@ def _build_portal_dashboard_context(account_type, account_obj, view_as_admin=Fal
         'assigned_tids': assigned_tids,
         'assigned_teachers': assigned_teachers,
         'assigned_private_exams': assigned_private_exams,
+        'weak_topics_count': weak_topics_count,
+        'bookmarked_lectures': bookmarked_lectures,
+        'subject_progress': subject_progress,
     }
 
 
@@ -1367,3 +1418,203 @@ def admin_reply_feedback(feedback_id):
         'admin_reply': reply_text,
     })
     return redirect(request.referrer or url_for('portal.admin_feedback'))
+
+
+# ==============================================================================
+# SPACED-REPETITION WEAK TOPICS PRACTICE & MANUAL LECTURE PROGRESS (v0.9.12)
+# ==============================================================================
+
+@portal.route('/my-account/practice', methods=['GET', 'POST'])
+def weak_topics_practice():
+    """
+    Spaced-Repetition Weak Topics Practice Mode (Portal Students & Guests).
+    Targets previously missed public Subject/Lecture questions ONLY.
+    Never creates ExamResult rows; answering right 2 times in a row marks the question mastered.
+    """
+    _acc_type, acc_obj = get_active_portal_account()
+    if not acc_obj:
+        flash(_('Please sign in to access Weak Topics Practice.'), 'info')
+        return redirect(url_for('portal.portal_access', next=url_for('portal.weak_topics_practice')))
+
+    subject_id = request.values.get('subject_id', type=int)
+    limit = request.values.get('limit', type=int) or 10
+    if limit not in (5, 10, 20):
+        limit = 10
+
+    available_subjects = (
+        db.session.query(Subject)
+        .join(WeakTopicMastery, WeakTopicMastery.subject_id == Subject.id)
+        .filter(
+            WeakTopicMastery.student_record_id == acc_obj.id,
+            WeakTopicMastery.is_mastered == False,
+            Subject.is_public == True,
+        )
+        .distinct()
+        .order_by(Subject.name.asc())
+        .all()
+    )
+
+    practice_results = None
+    if request.method == 'POST':
+        raw_wt_ids = request.form.getlist('wt_id')
+        wt_ids = []
+        for r in raw_wt_ids:
+            try:
+                wt_ids.append(int(r))
+            except (ValueError, TypeError):
+                continue
+
+        items = (
+            WeakTopicMastery.query
+            .filter(
+                WeakTopicMastery.student_record_id == acc_obj.id,
+                WeakTopicMastery.id.in_(wt_ids) if wt_ids else False,
+            )
+            .all()
+        )
+        items_by_id = {it.id: it for it in items}
+        ordered_items = [items_by_id[i] for i in wt_ids if i in items_by_id]
+
+        now_utc = datetime.utcnow()
+        correct_cnt = 0
+        mastered_now = 0
+        breakdown = []
+
+        for wt in ordered_items:
+            q_obj = wt.question
+            if not q_obj:
+                continue
+            chosen = (request.form.get(f'q_{q_obj.id}') or '').strip().upper()[:5]
+            is_ok = bool(chosen and chosen == q_obj.correct_answer)
+            wt.last_practiced_at = now_utc
+            if is_ok:
+                correct_cnt += 1
+                wt.practice_correct_streak = int(wt.practice_correct_streak or 0) + 1
+                if wt.practice_correct_streak >= 2:
+                    wt.is_mastered = True
+                    mastered_now += 1
+            else:
+                wt.miss_count = int(wt.miss_count or 0) + 1
+                wt.practice_correct_streak = 0
+                wt.is_mastered = False
+                wt.last_missed_at = now_utc
+
+            breakdown.append({
+                'wt': wt,
+                'question': q_obj,
+                'selected': chosen or None,
+                'correct': q_obj.correct_answer,
+                'is_correct': is_ok,
+                'streak': wt.practice_correct_streak,
+                'mastered': wt.is_mastered,
+            })
+
+        db.session.commit()
+        practice_results = {
+            'total': len(breakdown),
+            'correct_count': correct_cnt,
+            'mastered_now': mastered_now,
+            'breakdown': breakdown,
+        }
+        flash(
+            _('Practice complete: %(c)s/%(t)s correct (%(m)s question(s) mastered!).',
+              c=correct_cnt, t=len(breakdown), m=mastered_now),
+            'success' if correct_cnt == len(breakdown) else 'info'
+        )
+
+    deck_query = (
+        WeakTopicMastery.query
+        .join(Subject, WeakTopicMastery.subject_id == Subject.id)
+        .filter(
+            WeakTopicMastery.student_record_id == acc_obj.id,
+            WeakTopicMastery.is_mastered == False,
+            Subject.is_public == True,
+        )
+    )
+    if subject_id:
+        deck_query = deck_query.filter(WeakTopicMastery.subject_id == subject_id)
+
+    deck_items = (
+        deck_query
+        .order_by(WeakTopicMastery.last_missed_at.desc(), WeakTopicMastery.miss_count.desc())
+        .limit(limit)
+        .all()
+    )
+
+    total_unmastered = WeakTopicMastery.query.filter_by(
+        student_record_id=acc_obj.id, is_mastered=False
+    ).count()
+    total_mastered = WeakTopicMastery.query.filter_by(
+        student_record_id=acc_obj.id, is_mastered=True
+    ).count()
+
+    return render_template(
+        'portal/weak_practice.html',
+        account=acc_obj,
+        deck_items=deck_items,
+        available_subjects=available_subjects,
+        selected_subject_id=subject_id,
+        selected_limit=limit,
+        total_unmastered=total_unmastered,
+        total_mastered=total_mastered,
+        practice_results=practice_results,
+    )
+
+
+def _toggle_lecture_progress_field(page_id, field_name):
+    """Toggle manual `is_completed` or `is_bookmarked` for the active portal Student or Guest."""
+    _acc_type, acc_obj = get_active_portal_account()
+    if not acc_obj:
+        if request.is_json or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify(status='unauthorized', message='Sign in required'), 401
+        flash(_('Please sign in to save your lecture progress.'), 'info')
+        return redirect(url_for('portal.portal_access'))
+
+    lecture = Page.query.get_or_404(page_id)
+    if not lecture.subject or not lecture.subject.is_public:
+        abort(403)
+
+    lp = LectureProgress.query.filter_by(
+        student_record_id=acc_obj.id,
+        page_id=lecture.id,
+    ).first()
+    if not lp:
+        lp = LectureProgress(
+            student_record_id=acc_obj.id,
+            page_id=lecture.id,
+            subject_id=lecture.subject_id,
+            is_completed=False,
+            is_bookmarked=False,
+        )
+        db.session.add(lp)
+
+    new_val = not bool(getattr(lp, field_name))
+    setattr(lp, field_name, new_val)
+    if field_name == 'is_completed':
+        lp.completed_at = datetime.utcnow() if new_val else None
+    lp.updated_at = datetime.utcnow()
+    db.session.commit()
+
+    if request.is_json or request.headers.get('Accept', '').startswith('application/json'):
+        return jsonify(
+            status='ok',
+            page_id=lecture.id,
+            is_completed=bool(lp.is_completed),
+            is_bookmarked=bool(lp.is_bookmarked),
+        )
+
+    if field_name == 'is_completed':
+        flash(_('Marked lecture as completed.') if new_val else _('Marked lecture as not completed.'), 'success')
+    else:
+        flash(_('Lecture added to bookmarks.') if new_val else _('Lecture removed from bookmarks.'), 'info')
+    return redirect(_safe_next_url(request.form.get('next_url')) or url_for('public.view_page', slug=lecture.subject.slug, page_id=lecture.id))
+
+
+@portal.route('/portal/lecture/<int:page_id>/toggle-complete', methods=['POST'])
+def toggle_lecture_complete(page_id):
+    return _toggle_lecture_progress_field(page_id, 'is_completed')
+
+
+@portal.route('/portal/lecture/<int:page_id>/toggle-bookmark', methods=['POST'])
+def toggle_lecture_bookmark(page_id):
+    return _toggle_lecture_progress_field(page_id, 'is_bookmarked')

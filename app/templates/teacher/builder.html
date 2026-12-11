@@ -157,6 +157,37 @@
                             </div>
                         </form>
                     </div>
+
+                    <!-- LECTURE QUIZ RANDOMIZATION SETTINGS -->
+                    <div class="mt-4 pt-3 border-top">
+                        <h6 class="fw-bold text-primary mb-2"><i class="fas fa-random me-2"></i>{{ _('Lecture Quiz Randomization Settings') }}</h6>
+                        {% if page.quiz_question_limit and page.quiz_question_limit > page.questions|length %}
+                        <div class="alert alert-warning small py-2 mb-2">
+                            <i class="fas fa-exclamation-triangle me-1"></i>{{ _('Warning: Question limit (%(lim)s) exceeds available lecture questions (%(avail)s). All available questions will be used.', lim=page.quiz_question_limit, avail=page.questions|length) }}
+                        </div>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('content.update_page_quiz_settings', page_id=page.id) }}" class="row g-2 align-items-center p-2 rounded border bg-body-tertiary">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="col-md-4">
+                                <div class="form-check form-switch small">
+                                    <input class="form-check-input" type="checkbox" name="quiz_shuffle_questions" id="qShuffleQ" {% if page.quiz_shuffle_questions %}checked{% endif %}>
+                                    <label class="form-check-label fw-bold" for="qShuffleQ">{{ _('Shuffle Questions') }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check form-switch small">
+                                    <input class="form-check-input" type="checkbox" name="quiz_shuffle_options" id="qShuffleO" {% if page.quiz_shuffle_options %}checked{% endif %}>
+                                    <label class="form-check-label fw-bold" for="qShuffleO">{{ _('Shuffle Options (A-D)') }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <input type="number" name="quiz_question_limit" min="1" class="form-control form-control-sm" value="{{ page.quiz_question_limit or '' }}" placeholder="{{ _('Pick N') }}">
+                            </div>
+                            <div class="col-md-2 d-grid">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">{{ _('Save') }}</button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
                 {% else %}
                 {% if not questions_json %}
@@ -172,6 +203,37 @@
                 {% elif questions_json is defined %}
                 <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" id="subject_id" value="{{ subject.id }}">
+
+                <!-- SUBJECT EXAM RANDOMIZATION SETTINGS -->
+                <div class="p-3 rounded border bg-body-tertiary mb-3">
+                    <div class="small fw-bold text-primary mb-2"><i class="fas fa-random me-1"></i>{{ _('Final Exam Randomization & Option Shuffling') }}</div>
+                    {% if subject.exam_question_limit and subject.exam_question_limit > questions_json|length %}
+                    <div class="alert alert-warning small py-2 mb-2">
+                        <i class="fas fa-exclamation-triangle me-1"></i>{{ _('Warning: Question limit (%(lim)s) exceeds available questions (%(avail)s). All available questions will be used.', lim=subject.exam_question_limit, avail=questions_json|length) }}
+                    </div>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('content.update_subject_exam_settings', subject_id=subject.id) }}" class="row g-2 align-items-center">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="col-md-3">
+                            <div class="form-check form-switch small">
+                                <input class="form-check-input" type="checkbox" name="exam_shuffle_questions" id="subjShuffleQ" {% if subject.exam_shuffle_questions %}checked{% endif %}>
+                                <label class="form-check-label fw-bold" for="subjShuffleQ">{{ _('Shuffle Questions') }}</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch small">
+                                <input class="form-check-input" type="checkbox" name="exam_shuffle_options" id="subjShuffleO" {% if subject.exam_shuffle_options %}checked{% endif %}>
+                                <label class="form-check-label fw-bold" for="subjShuffleO">{{ _('Shuffle Options (A-D)') }}</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <input type="number" name="exam_question_limit" min="1" class="form-control form-control-sm" value="{{ subject.exam_question_limit or '' }}" placeholder="{{ _('Pick N random (blank = all)') }}">
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" class="btn btn-sm btn-primary">{{ _('Save Settings') }}</button>
+                        </div>
+                    </form>
+                </div>
 
                 <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center mb-3 gap-2">
                     <div>
@@ -212,6 +274,7 @@
                                 <th style="min-width: 140px;">{{ _('Opt C (EN / KU)') }}</th>
                                 <th style="min-width: 140px;">{{ _('Opt D (EN / KU)') }}</th>
                                 <th style="width: 70px;">{{ _('Ans') }}</th>
+                                <th style="min-width: 190px;">{{ _('Explanation & Lock') }}</th>
                                 <th style="width: 50px;"></th>
                             </tr>
                         </thead>
@@ -557,6 +620,20 @@
                             </div>
                         </div>`).join('')}
                     </div>
+                    <div class="row g-2 mt-2 pt-2 border-top align-items-center">
+                        <div class="col-md-5">
+                            <input type="text" class="form-control form-control-sm" value="${escAttr(q.explanation_en)}" oninput="updateData(${idx}, 'explanation_en', this.value)" placeholder="{{ _('Explanation (EN, optional)') }}">
+                        </div>
+                        <div class="col-md-5">
+                            <input type="text" dir="rtl" class="form-control form-control-sm" value="${escAttr(q.explanation_ku)}" oninput="updateData(${idx}, 'explanation_ku', this.value)" placeholder="{{ _('ڕوونکردنەوە (KU, ئارەزوومەندانە)') }}">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-check form-switch small mb-0">
+                                <input class="form-check-input" type="checkbox" ${q.lock_options ? 'checked' : ''} onchange="updateData(${idx}, 'lock_options', this.checked)">
+                                <span class="form-check-label">{{ _('Lock Opts') }}</span>
+                            </label>
+                        </div>
+                    </div>
                 </div>`;
             box.appendChild(card);
         });
@@ -592,19 +669,27 @@
                         <option value="D" ${q.correct === 'D' ? 'selected' : ''}>D</option>
                     </select>
                 </td>
+                <td>
+                    <input type="text" class="form-control form-control-sm border-0 bg-transparent" value="${escAttr(q.explanation_en)}" oninput="updateData(${index}, 'explanation_en', this.value)" placeholder="EN Explain...">
+                    <input type="text" class="form-control form-control-sm border-0 bg-transparent text-info border-top mt-1" value="${escAttr(q.explanation_ku)}" oninput="updateData(${index}, 'explanation_ku', this.value)" style="direction: rtl; text-align: right;" placeholder="KU ڕوونکردنەوە...">
+                    <label class="form-check form-switch small mt-1 mb-0">
+                        <input class="form-check-input" type="checkbox" ${q.lock_options ? 'checked' : ''} onchange="updateData(${index}, 'lock_options', this.checked)">
+                        <span class="form-check-label text-muted" style="font-size: 0.7rem;">{{ _('Lock Opts') }}</span>
+                    </label>
+                </td>
                 <td class="text-center align-middle">
                     <button type="button" class="btn btn-link text-danger p-0" onclick="removeQuestion(${index})"><i class="fas fa-times"></i></button>
                 </td>`;
             tbody.appendChild(tr);
         });
         if (questionsData.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-5 text-muted">No questions found. Add a question manually or import from Excel.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center py-5 text-muted">No questions found. Add a question manually or import from Excel.</td></tr>';
         }
     }
 
     function updateData(index, field, value) { questionsData[index][field] = value; }
     function addQuestion() {
-        questionsData.push({ id: null, text: '', a: '', b: '', c: '', d: '', text_ku: '', a_ku: '', b_ku: '', c_ku: '', d_ku: '', correct: 'A', page_id: null });
+        questionsData.push({ id: null, text: '', a: '', b: '', c: '', d: '', text_ku: '', a_ku: '', b_ku: '', c_ku: '', d_ku: '', correct: 'A', page_id: null, lock_options: false, explanation_en: '', explanation_ku: '' });
         renderQuestions();
     }
     function removeQuestion(index) { questionsData.splice(index, 1); renderQuestions(); }

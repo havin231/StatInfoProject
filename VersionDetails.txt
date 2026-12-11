@@ -724,3 +724,14 @@ Whenever a change or new feature is added, append a new version block following 
 - **Mobile UI**: Removed text labels (`mobile-nav-label`) under the icons in `.mobile-bottom-nav` (`app/templates/base.html`, `app/static/css/components.css`) to prevent icon/text overlap, keeping `aria-label` and `title` attributes for accessibility.
 - **Mobile Navigation**: Removed the `Feedback` button from the mobile bottom bar, leaving 4 centered icons (`Home`, `Stats`, `Tools`, and `Staff`/`Portal`/`Sign In`), and increased the mobile nav icon size by ~20% (`1.5rem`).
 - **Verification**: Updated `tests/test_v097_features.py` and created local snapshot `version_0.9.9`.
+
+---
+
+## Version 0.9.10
+**Date:** 2026-12-11
+**Summary:** Guided 3-Step Bilingual Visual No-JSON IF-THEN Email Automation Builder.
+
+### Changes & Improvements:
+- **Bilingual Engine UI Metadata (`app/automation_engine.py`, `app/routes/admin.py`)**: Added `FIELD_METADATA`, `CHANNEL_LABELS`, `RECIPIENT_LABELS`, and `build_automation_ui_metadata(subjects)` providing friendly EN/KU labels and smart dropdown options (live DB Subjects, Exam Types, Roles, Genders, Request Kinds, HTTP Methods, Registration Sources), plus `conditions_present` support so removing all visual conditions clears cleanly to `[]`.
+- **Guided 3-Step Visual Builder & Edit UI (`app/templates/admin/emails.html`)**: Replaced the technical form and raw `Conditions JSON` box with a 3-step builder (`When & If` → `Then & Who` → `Message & Preview`), visual condition rows on both Create and Edit forms, live plain-language IF-THEN summary sentence, clickable placeholder chips, live EN/KU email preview, rule status/search filters, and bilingual Dry-Run simulator output.
+- **Localization & Verification**: Added Sorani Kurdish translations (0 missing/fuzzy, recompiled `messages.mo`), added `test_visual_3step_builder_no_json_and_condition_clearing` (`80/80` tests passing), and created local snapshot `version_0.9.10`.

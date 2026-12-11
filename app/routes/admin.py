@@ -25,8 +25,9 @@ from app.email_service import (
     log_security_event
 )
 from app.automation_engine import (
-    TRIGGER_DEFINITIONS, OPERATOR_DEFINITIONS, emit_event,
-    ensure_starter_automation_rules
+    TRIGGER_DEFINITIONS, OPERATOR_DEFINITIONS, CHANNEL_LABELS,
+    RECIPIENT_LABELS, FIELD_METADATA, build_automation_ui_metadata,
+    emit_event, ensure_starter_automation_rules
 )
 
 admin = Blueprint('admin', __name__)
@@ -457,6 +458,13 @@ def admin_emails():
     if active_tab not in ('settings', 'templates', 'rules', 'logs'):
         active_tab = 'settings'
 
+    subjects_list = Subject.query.order_by(Subject.name.asc()).all()
+    subjects_by_id = {
+        str(s.id): {'en': s.name, 'ku': s.name_kurdish or s.name}
+        for s in subjects_list
+    }
+    automation_meta = build_automation_ui_metadata(subjects_list)
+
     return render_template(
         'admin/emails.html',
         settings=settings,
@@ -467,6 +475,11 @@ def admin_emails():
         rules=rules_list,
         trigger_defs=TRIGGER_DEFINITIONS,
         operator_defs=OPERATOR_DEFINITIONS,
+        channel_labels=CHANNEL_LABELS,
+        recipient_labels=RECIPIENT_LABELS,
+        field_meta=FIELD_METADATA,
+        subjects_by_id=subjects_by_id,
+        automation_meta=automation_meta,
         logs=logs,
         active_tab=active_tab,
         template_form=EmailTemplateForm()
@@ -878,7 +891,7 @@ def update_automation_rule(rule_id):
     rule.description = (request.form.get('description') or '').strip()[:500] or None
     rule.trigger_event = trigger_event
     rule.match_mode = match_mode if match_mode in ('all', 'any') else 'all'
-    if 'cond_field' in request.form or 'conditions_json' in request.form:
+    if 'conditions_present' in request.form or 'cond_field' in request.form or 'conditions_json' in request.form:
         rule.conditions_json = json.dumps(_parse_conditions_from_form(request.form))
     rule.action_channels = action_channels if action_channels in ('email', 'in_app', 'both') else 'both'
     rule.recipient_target = (

@@ -303,3 +303,71 @@ def test_dry_run_simulator_kurdish_ui_and_32csv_backup_restore(app, client, db, 
     assert restored is not None
     assert restored.is_critical is True and restored.cooldown_minutes == 30
     assert restored.body_ku == 'بەش: {department_ku}'
+
+
+def test_visual_3step_builder_no_json_and_condition_clearing(app, client, db, admin_user, sample_subject):
+    """v0.9.10: Rules UI renders 3-step no-JSON visual builder with real DB subjects and clears conditions cleanly."""
+    _login(client, 'admin@test.com', 'admin123')
+    rules_html = client.get('/admin/emails?tab=rules').get_data(as_text=True)
+    assert 'When &amp; If' in rules_html or 'When & If' in rules_html
+    assert 'Then &amp; Who' in rules_html or 'Then & Who' in rules_html
+    assert 'Message &amp; Preview' in rules_html or 'Message & Preview' in rules_html
+    assert 'name="conditions_json"' not in rules_html
+    assert sample_subject.name in rules_html
+
+    # Create rule and edit via visual arrays + clear conditions with conditions_present=1
+    client.post('/admin/emails/rules/create', data={
+        'name': 'Visual Rule Test',
+        'trigger_event': 'exam_submitted',
+        'match_mode': 'all',
+        'cond_field': ['score', 'subject_id'],
+        'cond_op': ['gte', 'eq'],
+        'cond_value': ['80', str(sample_subject.id)],
+        'action_channels': 'email',
+        'recipient_target': 'all_admins',
+        'subject_en': 'Score {score}%',
+        'body_en': 'Subject: {subject_name}',
+        'is_enabled': 'on',
+    }, follow_redirects=True)
+    rule = AutomationRule.query.filter_by(name='Visual Rule Test').first()
+    assert rule is not None
+    assert len(rule.parsed_conditions()) == 2
+
+    # Update via visual arrays
+    client.post(f'/admin/emails/rules/{rule.id}/update', data={
+        'name': 'Visual Rule Test',
+        'trigger_event': 'exam_submitted',
+        'match_mode': 'all',
+        'conditions_present': '1',
+        'cond_field': ['taker_type'],
+        'cond_op': ['eq'],
+        'cond_value': ['student'],
+        'action_channels': 'both',
+        'recipient_target': 'actor',
+        'subject_en': 'Updated {score}%',
+        'body_en': 'Body',
+    }, follow_redirects=True)
+    db.session.refresh(rule)
+    assert rule.parsed_conditions() == [{'field': 'taker_type', 'op': 'eq', 'value': 'student'}]
+
+    # Remove all visual conditions (conditions_present=1 with zero cond_field)
+    client.post(f'/admin/emails/rules/{rule.id}/update', data={
+        'name': 'Visual Rule Test',
+        'trigger_event': 'exam_submitted',
+        'match_mode': 'all',
+        'conditions_present': '1',
+        'action_channels': 'both',
+        'recipient_target': 'actor',
+        'subject_en': 'Updated {score}%',
+        'body_en': 'Body',
+    }, follow_redirects=True)
+    db.session.refresh(rule)
+    assert rule.parsed_conditions() == []
+
+    # Kurdish UI renders localized 3-step labels
+    c_ku = app.test_client()
+    _login(c_ku, 'admin@test.com', 'admin123')
+    c_ku.get('/set-lang/ku', follow_redirects=True)
+    ku_html = c_ku.get('/admin/emails?tab=rules').get_data(as_text=True)
+    assert 'کەی و ئەگەر' in ku_html
+    assert 'پەیام و پێشبینین' in ku_html

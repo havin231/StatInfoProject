@@ -230,6 +230,352 @@ OPERATOR_DEFINITIONS = [
     ('is_false', 'is false', 'هەڵەیە (False)'),
 ]
 
+CHANNEL_LABELS = {
+    'both': {'en': 'Email + Dashboard Alert', 'ku': 'ئیمەیڵ + ئاگادارکردنەوەی داشبۆرد'},
+    'email': {'en': 'Email Only', 'ku': 'تەنها ئیمەیڵ'},
+    'in_app': {'en': 'Dashboard Alert Only', 'ku': 'تەنها ئاگادارکردنەوەی داشبۆرد'},
+}
+
+RECIPIENT_LABELS = {
+    'all_admins': {'en': 'All Administrators', 'ku': 'هەموو بەڕێوەبەران'},
+    'actor': {'en': 'Triggering User (Guest / Student / Staff)', 'ku': 'بەکارهێنەری ئەنجامدەر (میوان / قوتابی / ستاف)'},
+    'subject_teachers': {'en': 'Subject Teacher(s)', 'ku': 'مامۆستا(کان)ی بابەت'},
+    'all_teachers': {'en': 'All Teachers', 'ku': 'هەموو مامۆستایان'},
+    'custom_email': {'en': 'Custom Email Addresses', 'ku': 'ناونیشانی ئیمەیڵی دیاریکراو'},
+}
+
+FIELD_METADATA = {
+    'score': {
+        'label_en': 'Exam Score (%)',
+        'label_ku': 'نمرەی تاقیکردنەوە (%)',
+        'type': 'number',
+        'placeholder_en': 'e.g. 90',
+        'placeholder_ku': 'نموونە: 90',
+    },
+    'correct_count': {
+        'label_en': 'Correct Answers',
+        'label_ku': 'وەڵامە ڕاستەکان',
+        'type': 'number',
+        'placeholder_en': 'e.g. 15',
+        'placeholder_ku': 'نموونە: 15',
+    },
+    'total_questions': {
+        'label_en': 'Total Questions',
+        'label_ku': 'کۆی پرسیارەکان',
+        'type': 'number',
+        'placeholder_en': 'e.g. 20',
+        'placeholder_ku': 'نموونە: 20',
+    },
+    'subject_id': {
+        'label_en': 'Subject',
+        'label_ku': 'بابەت',
+        'type': 'subject',
+    },
+    'subject_name': {
+        'label_en': 'Subject Name',
+        'label_ku': 'ناوی بابەت',
+        'type': 'text',
+        'placeholder_en': 'e.g. Applied Statistics',
+        'placeholder_ku': 'نموونە: ئاماری کارپێکراو',
+    },
+    'exam_type': {
+        'label_en': 'Exam Type',
+        'label_ku': 'جۆری تاقیکردنەوە',
+        'type': 'select',
+        'options': [
+            {'value': 'final', 'label_en': 'Final Exam', 'label_ku': 'تاقیکردنەوەی کۆتایی'},
+            {'value': 'quiz', 'label_en': 'Lecture Quiz', 'label_ku': 'کویزی وانە'},
+            {'value': 'private', 'label_en': 'Hidden Exam', 'label_ku': 'تاقیکردنەوەی شاراوە'},
+        ],
+    },
+    'taker_type': {
+        'label_en': 'Participant Role',
+        'label_ku': 'ڕۆڵی بەشداربوو',
+        'type': 'select',
+        'options': [
+            {'value': 'student', 'label_en': 'Student', 'label_ku': 'قوتابی'},
+            {'value': 'guest', 'label_en': 'Guest', 'label_ku': 'میوان'},
+            {'value': 'staff', 'label_en': 'Staff', 'label_ku': 'ستاف'},
+        ],
+    },
+    'taker_name': {
+        'label_en': 'Participant Name',
+        'label_ku': 'ناوی بەشداربوو',
+        'type': 'text',
+    },
+    'taker_email': {
+        'label_en': 'Participant Email',
+        'label_ku': 'ئیمەیڵی بەشداربوو',
+        'type': 'text',
+    },
+    'taker_gender': {
+        'label_en': 'Participant Gender',
+        'label_ku': 'ڕەگەزی بەشداربوو',
+        'type': 'select',
+        'options': [
+            {'value': 'male', 'label_en': 'Male', 'label_ku': 'نێر'},
+            {'value': 'female', 'label_en': 'Female', 'label_ku': 'مێ'},
+        ],
+    },
+    'author_name': {
+        'label_en': 'Author Name',
+        'label_ku': 'ناوی نووسەر',
+        'type': 'text',
+    },
+    'author_email': {
+        'label_en': 'Author Email',
+        'label_ku': 'ئیمەیڵی نووسەر',
+        'type': 'text',
+    },
+    'author_type': {
+        'label_en': 'Author Role',
+        'label_ku': 'ڕۆڵی نووسەر',
+        'type': 'select',
+        'options': [
+            {'value': 'student', 'label_en': 'Student', 'label_ku': 'قوتابی'},
+            {'value': 'guest', 'label_en': 'Guest', 'label_ku': 'میوان'},
+            {'value': 'staff', 'label_en': 'Staff', 'label_ku': 'ستاف'},
+        ],
+    },
+    'lesson_title': {
+        'label_en': 'Lesson Title',
+        'label_ku': 'ناونیشانی وانە',
+        'type': 'text',
+    },
+    'comment_text': {
+        'label_en': 'Comment Text',
+        'label_ku': 'دەقی لێدوان',
+        'type': 'text',
+        'placeholder_en': 'keyword to match...',
+        'placeholder_ku': 'وشەی سەرەکی...',
+    },
+    'replier_name': {
+        'label_en': 'Replier Name',
+        'label_ku': 'ناوی وەڵامدەرەوە',
+        'type': 'text',
+    },
+    'reply_text': {
+        'label_en': 'Reply Text',
+        'label_ku': 'دەقی وەڵام',
+        'type': 'text',
+    },
+    'actor_type': {
+        'label_en': 'Sender Role',
+        'label_ku': 'ڕۆڵی نێرەر',
+        'type': 'select',
+        'options': [
+            {'value': 'student', 'label_en': 'Student', 'label_ku': 'قوتابی'},
+            {'value': 'guest', 'label_en': 'Guest', 'label_ku': 'میوان'},
+            {'value': 'staff', 'label_en': 'Staff', 'label_ku': 'ستاف'},
+        ],
+    },
+    'source_page': {
+        'label_en': 'Source Page URL',
+        'label_ku': 'لینکی پەڕەی سەرچاوە',
+        'type': 'text',
+        'placeholder_en': 'e.g. /about',
+        'placeholder_ku': 'نموونە: /about',
+    },
+    'feedback_text': {
+        'label_en': 'Feedback Message',
+        'label_ku': 'دەقی فیدباک',
+        'type': 'text',
+        'placeholder_en': 'e.g. urgent',
+        'placeholder_ku': 'نموونە: بەپەلە',
+    },
+    'admin_name': {
+        'label_en': 'Admin Name',
+        'label_ku': 'ناوی بەڕێوەبەر',
+        'type': 'text',
+    },
+    'admin_reply': {
+        'label_en': 'Admin Reply Text',
+        'label_ku': 'وەڵامی بەڕێوەبەر',
+        'type': 'text',
+    },
+    'name_en': {
+        'label_en': 'Full Name (English)',
+        'label_ku': 'ناوی تەواو (ئینگلیزی)',
+        'type': 'text',
+    },
+    'name_ku': {
+        'label_en': 'Full Name (Kurdish)',
+        'label_ku': 'ناوی تەواو (کوردی)',
+        'type': 'text',
+    },
+    'email': {
+        'label_en': 'Email Address',
+        'label_ku': 'ناونیشانی ئیمەیڵ',
+        'type': 'text',
+    },
+    'gender': {
+        'label_en': 'Gender',
+        'label_ku': 'ڕەگەز',
+        'type': 'select',
+        'options': [
+            {'value': 'male', 'label_en': 'Male', 'label_ku': 'نێر'},
+            {'value': 'female', 'label_en': 'Female', 'label_ku': 'مێ'},
+        ],
+    },
+    'reason': {
+        'label_en': 'Application Reason',
+        'label_ku': 'هۆکاری داواکاری',
+        'type': 'text',
+    },
+    'department_en': {
+        'label_en': 'Department (English)',
+        'label_ku': 'بەش (ئینگلیزی)',
+        'type': 'text',
+    },
+    'department_ku': {
+        'label_en': 'Department (Kurdish)',
+        'label_ku': 'بەش (کوردی)',
+        'type': 'text',
+    },
+    'student_code': {
+        'label_en': 'Student Code',
+        'label_ku': 'کۆدی قوتابی',
+        'type': 'text',
+    },
+    'creator_name': {
+        'label_en': 'Created By Staff',
+        'label_ku': 'دروستکراو لەلایەن',
+        'type': 'text',
+    },
+    'name': {
+        'label_en': 'Full Name',
+        'label_ku': 'ناوی تەواو',
+        'type': 'text',
+    },
+    'guest_code': {
+        'label_en': 'Guest Code',
+        'label_ku': 'کۆدی میوان',
+        'type': 'text',
+    },
+    'source': {
+        'label_en': 'Registration Source',
+        'label_ku': 'سەرچاوەی تۆمارکردن',
+        'type': 'select',
+        'options': [
+            {'value': 'portal_signup', 'label_en': 'Portal Sign Up', 'label_ku': 'تۆمارکردنی پۆرتاڵ'},
+            {'value': 'comment', 'label_en': 'Comment', 'label_ku': 'لێدوان'},
+            {'value': 'exam', 'label_en': 'Exam', 'label_ku': 'تاقیکردنەوە'},
+            {'value': 'feedback', 'label_en': 'Feedback', 'label_ku': 'فیدباک'},
+        ],
+    },
+    'sender_name': {
+        'label_en': 'Sender Name',
+        'label_ku': 'ناوی نێرەر',
+        'type': 'text',
+    },
+    'sender_type': {
+        'label_en': 'Sender Role',
+        'label_ku': 'ڕۆڵی نێرەر',
+        'type': 'select',
+        'options': [
+            {'value': 'student', 'label_en': 'Student', 'label_ku': 'قوتابی'},
+            {'value': 'guest', 'label_en': 'Guest', 'label_ku': 'میوان'},
+            {'value': 'staff', 'label_en': 'Staff', 'label_ku': 'ستاف'},
+        ],
+    },
+    'request_kind': {
+        'label_en': 'Message Type',
+        'label_ku': 'جۆری پەیام',
+        'type': 'select',
+        'options': [
+            {'value': 'teacher_question', 'label_en': 'Question for Teacher', 'label_ku': 'پرسیار بۆ مامۆستا'},
+            {'value': 'account_change_request', 'label_en': 'Account Change Request', 'label_ku': 'داواکاری گۆڕانکاری هەژمار'},
+        ],
+    },
+    'title': {
+        'label_en': 'Message Title',
+        'label_ku': 'ناونیشانی پەیام',
+        'type': 'text',
+    },
+    'message': {
+        'label_en': 'Message Text',
+        'label_ku': 'دەقی پەیام',
+        'type': 'text',
+    },
+    'teacher_id': {
+        'label_en': 'Teacher ID',
+        'label_ku': 'ئایدی مامۆستا',
+        'type': 'number',
+    },
+    'ref_code': {
+        'label_en': 'Error Reference Code',
+        'label_ku': 'کۆدی ئاماژەی هەڵە',
+        'type': 'text',
+    },
+    'error_type': {
+        'label_en': 'Error Type',
+        'label_ku': 'جۆری هەڵە',
+        'type': 'text',
+        'placeholder_en': 'e.g. ZeroDivisionError',
+        'placeholder_ku': 'نموونە: ZeroDivisionError',
+    },
+    'request_path': {
+        'label_en': 'Request URL Path',
+        'label_ku': 'ڕێڕەوی داواکاری URL',
+        'type': 'text',
+        'placeholder_en': 'e.g. /subject/',
+        'placeholder_ku': 'نموونە: /subject/',
+    },
+    'request_method': {
+        'label_en': 'HTTP Method',
+        'label_ku': 'شێوازی داواکاری HTTP',
+        'type': 'select',
+        'options': [
+            {'value': 'GET', 'label_en': 'GET', 'label_ku': 'GET'},
+            {'value': 'POST', 'label_en': 'POST', 'label_ku': 'POST'},
+        ],
+    },
+    'hit_count': {
+        'label_en': 'Occurrence Count',
+        'label_ku': 'ژمارەی دووبارەبوونەوە',
+        'type': 'number',
+        'placeholder_en': 'e.g. 5',
+        'placeholder_ku': 'نموونە: 5',
+    },
+    'code': {
+        'label_en': 'Account Code',
+        'label_ku': 'کۆدی هەژمار',
+        'type': 'text',
+    },
+    'teacher_name': {
+        'label_en': 'Teacher Name',
+        'label_ku': 'ناوی مامۆستا',
+        'type': 'text',
+    },
+}
+
+
+def build_automation_ui_metadata(subjects=None):
+    """Build JSON-serializable bilingual UI metadata for the IF-THEN automation builder."""
+    fields_copy = {}
+    for k, v in FIELD_METADATA.items():
+        entry = dict(v)
+        if 'options' in v:
+            entry['options'] = [dict(opt) for opt in v['options']]
+        fields_copy[k] = entry
+
+    subject_opts = []
+    for s in (subjects or []):
+        subject_opts.append({
+            'value': str(s.id),
+            'label_en': s.name,
+            'label_ku': s.name_kurdish or s.name,
+        })
+    fields_copy['subject_id']['options'] = subject_opts
+
+    return {
+        'triggers': TRIGGER_DEFINITIONS,
+        'operators': OPERATOR_DEFINITIONS,
+        'fields': fields_copy,
+        'channels': CHANNEL_LABELS,
+        'recipients': RECIPIENT_LABELS,
+    }
+
 STARTER_PRESET_RULES = [
     {
         'preset_key': 'preset_high_score_congrats',

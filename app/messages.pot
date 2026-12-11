@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-10 00:04+0300\n"
+"POT-Creation-Date: 2026-12-11 13:01+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,72 +17,72 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: app/email_service.py:585
+#: app/email_service.py:814
 msgid "Email address is required."
 msgstr ""
 
-#: app/email_service.py:591
+#: app/email_service.py:820
 msgid "Please enter a valid email address."
 msgstr ""
 
-#: app/email_service.py:595
+#: app/email_service.py:824
 msgid ""
 "Temporary or disposable email addresses are not allowed. Please use a "
 "real email address."
 msgstr ""
 
-#: app/email_service.py:609
+#: app/email_service.py:838
 msgid ""
 "This email domain cannot receive emails. Please check the address and try"
 " again."
 msgstr ""
 
-#: app/email_service.py:1075
+#: app/email_service.py:1319
 msgid ""
 "Please click \"Send 6-Digit Code\" and enter the verification code sent "
 "to your email."
 msgstr ""
 
-#: app/email_service.py:1084
+#: app/email_service.py:1328
 msgid ""
 "No active verification code found for this email. Please request a new "
 "6-digit code."
 msgstr ""
 
-#: app/email_service.py:1089
+#: app/email_service.py:1333
 msgid "Your verification code has expired. Please request a new 6-digit code."
 msgstr ""
 
-#: app/email_service.py:1094
+#: app/email_service.py:1338
 msgid ""
 "Too many incorrect verification attempts. Please request a new 6-digit "
 "code."
 msgstr ""
 
-#: app/email_service.py:1102
+#: app/email_service.py:1346
 msgid "Invalid verification code. Please check your email and try again."
 msgstr ""
 
-#: app/email_service.py:1172
+#: app/email_service.py:1416
 msgid "System"
 msgstr ""
 
-#: app/forms.py:15 app/routes/public.py:1069
+#: app/forms.py:15
 msgid "Birth date cannot be in the future."
 msgstr ""
 
-#: app/forms.py:18 app/routes/public.py:900 app/routes/public.py:1072
+#: app/forms.py:18 app/routes/portal.py:360 app/routes/portal.py:712
 msgid "Please enter a valid birth date (age must be between 5 and 120)."
 msgstr ""
 
 #: app/forms.py:28 app/forms.py:66 app/forms.py:80
-#: app/templates/admin_dashboard.html:526
-#: app/templates/admin_dashboard.html:610
+#: app/templates/admin_dashboard.html:615
+#: app/templates/admin_dashboard.html:682
 msgid "Email"
 msgstr ""
 
-#: app/forms.py:29 app/forms.py:39 app/forms.py:67 app/forms.py:350
-#: app/templates/admin_dashboard.html:613 app/templates/login.html:43
+#: app/forms.py:29 app/forms.py:39 app/forms.py:67 app/forms.py:352
+#: app/templates/admin_dashboard.html:685 app/templates/login.html:43
 #: app/templates/teacher_apply.html:75
 msgid "Password"
 msgstr ""
@@ -91,7 +91,7 @@ msgstr ""
 msgid "Remember Me"
 msgstr ""
 
-#: app/forms.py:31 app/templates/base.html:179
+#: app/forms.py:31 app/templates/base.html:192
 msgid "Login"
 msgstr ""
 
@@ -99,15 +99,18 @@ msgstr ""
 msgid "Headmaster Name"
 msgstr ""
 
-#: app/forms.py:38 app/forms.py:107 app/forms.py:349 app/forms.py:377
-#: app/forms.py:459 app/templates/forgot_password.html:19
-#: app/templates/login.html:31 app/templates/teacher/dashboard.html:126
-#: app/templates/teacher/edit_student.html:25
-#: app/templates/teacher/students.html:42 app/templates/teacher_apply.html:40
+#: app/forms.py:38 app/forms.py:108 app/forms.py:351 app/forms.py:379
+#: app/forms.py:463 app/templates/admin/guests.html:41
+#: app/templates/forgot_password.html:19 app/templates/login.html:31
+#: app/templates/portal/access.html:96 app/templates/portal/access.html:168
+#: app/templates/teacher/dashboard.html:141
+#: app/templates/teacher/edit_student.html:35
+#: app/templates/teacher/students.html:74 app/templates/teacher_apply.html:40
 msgid "Email Address"
 msgstr ""
 
-#: app/forms.py:40 app/forms.py:352 app/templates/teacher_apply.html:79
+#: app/forms.py:40 app/forms.py:354 app/templates/admin_dashboard.html:525
+#: app/templates/teacher_apply.html:79
 msgid "Confirm Password"
 msgstr ""
 
@@ -119,19 +122,21 @@ msgstr ""
 msgid "Prefer not to say / Optional"
 msgstr ""
 
-#: app/forms.py:49 app/forms.py:55 app/templates/admin/stats.html:70
-#: app/templates/admin/stats.html:240 app/templates/exam.html:81
+#: app/forms.py:49 app/forms.py:55 app/templates/admin/guests.html:52
+#: app/templates/admin/stats.html:70 app/templates/admin/stats.html:243
+#: app/templates/portal/access.html:191 app/templates/portal/dashboard.html:438
 #: app/templates/teacher_profile.html:41
 msgid "Male"
 msgstr ""
 
-#: app/forms.py:50 app/forms.py:56 app/templates/admin/stats.html:71
-#: app/templates/admin/stats.html:240 app/templates/exam.html:82
+#: app/forms.py:50 app/forms.py:56 app/templates/admin/guests.html:53
+#: app/templates/admin/stats.html:71 app/templates/admin/stats.html:243
+#: app/templates/portal/access.html:192 app/templates/portal/dashboard.html:439
 #: app/templates/teacher_profile.html:41
 msgid "Female"
 msgstr ""
 
-#: app/forms.py:54 app/templates/exam.html:80
+#: app/forms.py:54
 msgid "Select Gender"
 msgstr ""
 
@@ -143,24 +148,22 @@ msgstr ""
 msgid "Teacher Name (Kurdish)"
 msgstr ""
 
-#: app/forms.py:68 app/forms.py:82 app/forms.py:108
-#: app/templates/admin_dashboard.html:176
-#: app/templates/admin_dashboard.html:616
-#: app/templates/teacher/dashboard.html:143
+#: app/forms.py:68 app/forms.py:82 app/forms.py:109
+#: app/templates/admin_dashboard.html:688
+#: app/templates/teacher/dashboard.html:158
 msgid "Gender (Optional)"
 msgstr ""
 
-#: app/forms.py:69 app/forms.py:83 app/forms.py:109
-#: app/templates/admin_dashboard.html:180
-#: app/templates/admin_dashboard.html:620
-#: app/templates/teacher/dashboard.html:147
+#: app/forms.py:69 app/forms.py:83 app/forms.py:110
+#: app/templates/admin_dashboard.html:692
+#: app/templates/teacher/dashboard.html:162
 msgid "Birth Date (Optional)"
 msgstr ""
 
-#: app/forms.py:70 app/forms.py:84 app/forms.py:110 app/forms.py:357
-#: app/templates/admin_dashboard.html:184
-#: app/templates/admin_dashboard.html:624
-#: app/templates/teacher/dashboard.html:151 app/templates/teacher_apply.html:85
+#: app/forms.py:70 app/forms.py:84 app/forms.py:111 app/forms.py:359
+#: app/templates/admin_dashboard.html:517
+#: app/templates/admin_dashboard.html:696
+#: app/templates/teacher/dashboard.html:166 app/templates/teacher_apply.html:85
 msgid "Bio (Optional)"
 msgstr ""
 
@@ -180,1702 +183,2105 @@ msgstr ""
 msgid "Show my name on subject pages"
 msgstr ""
 
-#: app/forms.py:87
+#: app/forms.py:87 app/forms.py:112
+msgid "Accept messages from students and guests"
+msgstr ""
+
+#: app/forms.py:88
 msgid "Receive Email Notifications"
 msgstr ""
 
-#: app/forms.py:89 app/forms.py:113
+#: app/forms.py:90 app/forms.py:115
 msgid "Email Delivery Mode"
 msgstr ""
 
-#: app/forms.py:90 app/forms.py:114
+#: app/forms.py:91 app/forms.py:116
 msgid "Instant Emails"
 msgstr ""
 
-#: app/forms.py:90 app/forms.py:114
+#: app/forms.py:91 app/forms.py:116
 msgid "Daily Digest Summary"
 msgstr ""
 
-#: app/forms.py:94 app/forms.py:118
+#: app/forms.py:95 app/forms.py:120
 msgid "Make my teacher profile public"
 msgstr ""
 
-#: app/forms.py:95 app/forms.py:119
+#: app/forms.py:96 app/forms.py:121
 msgid "Show my name on profile"
 msgstr ""
 
-#: app/forms.py:96 app/forms.py:120
+#: app/forms.py:97 app/forms.py:122
 msgid "Show my bio on profile"
 msgstr ""
 
-#: app/forms.py:97 app/forms.py:121
+#: app/forms.py:98 app/forms.py:123
 msgid "Show my age on profile"
 msgstr ""
 
-#: app/forms.py:98 app/forms.py:122
+#: app/forms.py:99 app/forms.py:124
 msgid "Show my gender on profile"
 msgstr ""
 
-#: app/forms.py:99
+#: app/forms.py:100
 msgid "Update Account"
 msgstr ""
 
-#: app/forms.py:105 app/templates/admin_dashboard.html:168
-#: app/templates/admin_dashboard.html:604
-#: app/templates/teacher/dashboard.html:118
+#: app/forms.py:106 app/templates/admin_dashboard.html:501
+#: app/templates/admin_dashboard.html:676
+#: app/templates/teacher/dashboard.html:133
 msgid "Full Name"
 msgstr ""
 
-#: app/forms.py:106 app/forms.py:348 app/templates/admin_dashboard.html:172
-#: app/templates/teacher/dashboard.html:122 app/templates/teacher_apply.html:34
+#: app/forms.py:107 app/forms.py:350 app/forms.py:378
+#: app/templates/admin_dashboard.html:505 app/templates/portal/access.html:159
+#: app/templates/teacher/dashboard.html:137
+#: app/templates/teacher/edit_student.html:30
+#: app/templates/teacher/students.html:70 app/templates/teacher_apply.html:34
 msgid "Full Name (Kurdish)"
 msgstr ""
 
-#: app/forms.py:111
+#: app/forms.py:113
 msgid "Receive Notification Emails"
 msgstr ""
 
-#: app/forms.py:123 app/templates/admin_dashboard.html:250
-#: app/templates/teacher/dashboard.html:194
+#: app/forms.py:125 app/templates/teacher/dashboard.html:213
 msgid "New Password (Optional)"
 msgstr ""
 
-#: app/forms.py:125 app/forms.py:467 app/templates/admin_dashboard.html:254
-#: app/templates/reset_password.html:26
-#: app/templates/teacher/dashboard.html:198
+#: app/forms.py:127 app/forms.py:471 app/templates/reset_password.html:26
+#: app/templates/teacher/dashboard.html:217
 msgid "Confirm New Password"
 msgstr ""
 
-#: app/forms.py:126 app/forms.py:353 app/forms.py:468
+#: app/forms.py:128 app/forms.py:355 app/forms.py:472
 msgid "Passwords must match."
 msgstr ""
 
-#: app/forms.py:128 app/templates/admin_dashboard.html:258
-#: app/templates/teacher/dashboard.html:203
+#: app/forms.py:130 app/templates/admin_dashboard.html:598
+#: app/templates/teacher/dashboard.html:222
 msgid "Save Profile"
 msgstr ""
 
-#: app/forms.py:134 app/templates/admin_dashboard.html:135
+#: app/forms.py:136 app/templates/admin_dashboard.html:239
 msgid "Send To"
 msgstr ""
 
-#: app/forms.py:135 app/templates/admin_dashboard.html:139
+#: app/forms.py:137 app/templates/admin_dashboard.html:243
 msgid "Message Subject"
 msgstr ""
 
-#: app/forms.py:136 app/templates/admin_dashboard.html:143
+#: app/forms.py:138 app/templates/admin/guests.html:142
+#: app/templates/admin_dashboard.html:247
+#: app/templates/teacher/students.html:255
 msgid "Message"
 msgstr ""
 
-#: app/forms.py:137 app/templates/admin_dashboard.html:148
+#: app/forms.py:139 app/templates/admin_dashboard.html:251
+#: app/templates/portal/dashboard.html:526
 msgid "Send Message"
 msgstr ""
 
-#: app/forms.py:149
+#: app/forms.py:151
 msgid "Page Title (English)"
 msgstr ""
 
-#: app/forms.py:150 app/forms.py:201
+#: app/forms.py:152 app/forms.py:203
 msgid "Page Title (Kurdish)"
 msgstr ""
 
-#: app/forms.py:151
+#: app/forms.py:153
 msgid "Page Content (English)"
 msgstr ""
 
-#: app/forms.py:152
+#: app/forms.py:154
 msgid "Page Content (Kurdish)"
 msgstr ""
 
-#: app/forms.py:153
+#: app/forms.py:155
 msgid "Save Page"
 msgstr ""
 
-#: app/forms.py:160 app/forms.py:213 app/templates/admin/edit_about.html:244
+#: app/forms.py:162 app/forms.py:215 app/templates/admin/edit_about.html:515
 msgid "Question (English)"
 msgstr ""
 
-#: app/forms.py:161 app/forms.py:219 app/templates/admin/edit_about.html:248
+#: app/forms.py:163 app/forms.py:221 app/templates/admin/edit_about.html:519
 msgid "Question (Kurdish)"
 msgstr ""
 
-#: app/forms.py:162 app/templates/admin/edit_about.html:252
+#: app/forms.py:164 app/templates/admin/edit_about.html:523
 msgid "Answer (English)"
 msgstr ""
 
-#: app/forms.py:163 app/templates/admin/edit_about.html:256
+#: app/forms.py:165 app/templates/admin/edit_about.html:527
 msgid "Answer (Kurdish)"
 msgstr ""
 
-#: app/forms.py:164 app/templates/admin/edit_about.html:260
+#: app/forms.py:166 app/templates/admin/edit_about.html:531
 msgid "Display Order"
 msgstr ""
 
-#: app/forms.py:165
+#: app/forms.py:167
 msgid "Save FAQ"
 msgstr ""
 
-#: app/forms.py:172 app/routes/analytics.py:1780
+#: app/forms.py:174 app/routes/analytics.py:2163
 msgid "Please enter the question in English or Kurdish."
 msgstr ""
 
-#: app/forms.py:175 app/routes/analytics.py:1783
+#: app/forms.py:177 app/routes/analytics.py:2166
 msgid "Please enter the answer in English or Kurdish."
 msgstr ""
 
-#: app/forms.py:187 app/templates/admin_dashboard.html:338
-#: app/templates/teacher/builder.html:274
+#: app/forms.py:189 app/templates/admin_dashboard.html:293
+#: app/templates/teacher/builder.html:236
 msgid "Subject Name"
 msgstr ""
 
-#: app/forms.py:188 app/templates/admin_dashboard.html:342
-#: app/templates/teacher/builder.html:278
+#: app/forms.py:190 app/templates/admin_dashboard.html:297
+#: app/templates/teacher/builder.html:240
 msgid "Subject Name (Kurdish)"
 msgstr ""
 
-#: app/forms.py:189
+#: app/forms.py:191
 msgid "Unique Slug (e.g. math-101)"
 msgstr ""
 
-#: app/forms.py:190 app/forms.py:317 app/templates/admin/import_preview.html:95
-#: app/templates/admin_dashboard.html:366
+#: app/forms.py:192 app/forms.py:319 app/templates/admin/import_preview.html:95
+#: app/templates/admin_dashboard.html:320
 msgid "Description"
 msgstr ""
 
-#: app/forms.py:191 app/forms.py:287 app/forms.py:318
-#: app/templates/admin_dashboard.html:371 app/templates/toolbase.html:66
+#: app/forms.py:193 app/forms.py:289 app/forms.py:320
+#: app/templates/admin_dashboard.html:324 app/templates/toolbase.html:66
 #: app/templates/toolbase.html:214
 msgid "Description (Kurdish)"
 msgstr ""
 
-#: app/forms.py:192
+#: app/forms.py:194
 msgid "Assign Teacher"
 msgstr ""
 
-#: app/forms.py:193
+#: app/forms.py:195
 msgid "Create Subject"
 msgstr ""
 
-#: app/forms.py:199
+#: app/forms.py:201
 msgid "Select Subject"
 msgstr ""
 
-#: app/forms.py:200
+#: app/forms.py:202
 msgid "Page Title"
 msgstr ""
 
-#: app/forms.py:202
+#: app/forms.py:204
 msgid "Content (English)"
 msgstr ""
 
-#: app/forms.py:203
+#: app/forms.py:205
 msgid "Content (Kurdish)"
 msgstr ""
 
-#: app/forms.py:204
+#: app/forms.py:206
 msgid "Publish Content"
 msgstr ""
 
-#: app/forms.py:210 app/forms.py:366 app/templates/admin/comments.html:36
-#: app/templates/admin/stats.html:176 app/templates/stats.html:72
-#: app/templates/teacher/dashboard.html:238
-#: app/templates/teacher/stats.html:138
+#: app/forms.py:212 app/forms.py:368 app/templates/admin/comments.html:36
+#: app/templates/admin/guests.html:178 app/templates/admin/stats.html:176
+#: app/templates/portal/dashboard.html:257
+#: app/templates/portal/dashboard.html:404
+#: app/templates/portal/dashboard.html:514 app/templates/stats.html:72
+#: app/templates/teacher/dashboard.html:257
+#: app/templates/teacher/stats.html:138 app/templates/teacher/students.html:277
 msgid "Subject"
 msgstr ""
 
-#: app/forms.py:211
+#: app/forms.py:213
 msgid "Link to Specific Lecture (Optional)"
 msgstr ""
 
-#: app/forms.py:214
+#: app/forms.py:216
 msgid "Option A (English)"
 msgstr ""
 
-#: app/forms.py:215
+#: app/forms.py:217
 msgid "Option B (English)"
 msgstr ""
 
-#: app/forms.py:216
+#: app/forms.py:218
 msgid "Option C (English)"
 msgstr ""
 
-#: app/forms.py:217
+#: app/forms.py:219
 msgid "Option D (English)"
 msgstr ""
 
-#: app/forms.py:220
+#: app/forms.py:222
 msgid "Option A (Kurdish)"
 msgstr ""
 
-#: app/forms.py:221
+#: app/forms.py:223
 msgid "Option B (Kurdish)"
 msgstr ""
 
-#: app/forms.py:222
+#: app/forms.py:224
 msgid "Option C (Kurdish)"
 msgstr ""
 
-#: app/forms.py:223
+#: app/forms.py:225
 msgid "Option D (Kurdish)"
 msgstr ""
 
-#: app/forms.py:225 app/templates/teacher/builder.html:337
+#: app/forms.py:227 app/templates/teacher/builder.html:293
 msgid "Correct Answer"
 msgstr ""
 
-#: app/forms.py:227
+#: app/forms.py:229
 msgid "Save Question"
 msgstr ""
 
-#: app/forms.py:247
+#: app/forms.py:249
 msgid ""
 "Please fill out at least one complete language version (English or "
 "Kurdish) including all 4 options."
 msgstr ""
 
-#: app/forms.py:260 app/templates/admin/commands.html:84
+#: app/forms.py:262 app/templates/admin/commands.html:84
 msgid "Upload File (CSV or Excel)"
 msgstr ""
 
-#: app/forms.py:262
+#: app/forms.py:264
 msgid "Tables only!"
 msgstr ""
 
-#: app/forms.py:264
+#: app/forms.py:266
 msgid "Preview Data"
 msgstr ""
 
-#: app/forms.py:270
+#: app/forms.py:272
 msgid "Resource Title (e.g. Watch Video)"
 msgstr ""
 
-#: app/forms.py:271
+#: app/forms.py:273
 msgid "Resource Title (Kurdish)"
 msgstr ""
 
-#: app/forms.py:272
+#: app/forms.py:274
 msgid "URL (Link)"
 msgstr ""
 
-#: app/forms.py:273
+#: app/forms.py:275
 msgid "Add Resource"
 msgstr ""
 
-#: app/forms.py:283
+#: app/forms.py:285
 msgid "Command Title (e.g. Reset DB)"
 msgstr ""
 
-#: app/forms.py:284
+#: app/forms.py:286
 msgid "Command Title (Kurdish)"
 msgstr ""
 
-#: app/forms.py:285
+#: app/forms.py:287
 msgid "Command Code"
 msgstr ""
 
-#: app/forms.py:286
+#: app/forms.py:288
 msgid "Description / When to use"
 msgstr ""
 
-#: app/forms.py:288
+#: app/forms.py:290
 msgid "Save Command"
 msgstr ""
 
-#: app/forms.py:295
+#: app/forms.py:297
 msgid "Select Backup File (.zip)"
 msgstr ""
 
-#: app/forms.py:297
+#: app/forms.py:299
 msgid "ZIP Archives Only!"
 msgstr ""
 
-#: app/forms.py:299
+#: app/forms.py:301
 msgid "I understand this will DELETE ALL CURRENT DATA"
 msgstr ""
 
-#: app/forms.py:300
+#: app/forms.py:302
 msgid "PERFORM FULL RESTORE"
 msgstr ""
 
-#: app/forms.py:306
+#: app/forms.py:308
 msgid "I understand this will DELETE ALL DATA permanently"
 msgstr ""
 
-#: app/forms.py:307
+#: app/forms.py:309
 msgid "WIPE EVERYTHING & START FRESH"
 msgstr ""
 
-#: app/forms.py:314 app/templates/toolbase.html:50
+#: app/forms.py:316 app/templates/toolbase.html:50
 #: app/templates/toolbase.html:195
 msgid "Tool Name"
 msgstr ""
 
-#: app/forms.py:315 app/templates/toolbase.html:54
+#: app/forms.py:317 app/templates/toolbase.html:54
 #: app/templates/toolbase.html:200
 msgid "Tool Name (Kurdish)"
 msgstr ""
 
-#: app/forms.py:316
+#: app/forms.py:318
 msgid "Tool URL (https://...)"
 msgstr ""
 
-#: app/forms.py:319
+#: app/forms.py:321
 msgid "Add Tool"
 msgstr ""
 
-#: app/forms.py:327 app/templates/base.html:285 app/templates/page.html:358
+#: app/forms.py:329
 msgid "Your Name"
 msgstr ""
 
-#: app/forms.py:328 app/templates/base.html:292 app/templates/exam.html:86
-#: app/templates/page.html:364
+#: app/forms.py:330
 msgid "Your Email"
 msgstr ""
 
-#: app/forms.py:329 app/templates/base.html:318 app/templates/page.html:389
+#: app/forms.py:331
 msgid "Your Birth Date"
 msgstr ""
 
-#: app/forms.py:330
+#: app/forms.py:332
 msgid "About You / Personality (Optional)"
 msgstr ""
 
-#: app/forms.py:331 app/templates/page.html:163 app/templates/page.html:180
+#: app/forms.py:333 app/templates/page.html:166 app/templates/page.html:186
 msgid "Your Comment"
 msgstr ""
 
-#: app/forms.py:332 app/templates/page.html:429
+#: app/forms.py:334
 msgid "Post Comment"
 msgstr ""
 
-#: app/forms.py:339
+#: app/forms.py:341
 msgid "Your Reply"
 msgstr ""
 
-#: app/forms.py:340 app/templates/admin/comments.html:154
-#: app/templates/page.html:307
+#: app/forms.py:342 app/templates/admin/comments.html:156
+#: app/templates/page.html:329
 msgid "Post Reply"
 msgstr ""
 
-#: app/forms.py:347 app/templates/teacher_apply.html:30
+#: app/forms.py:349 app/forms.py:377 app/templates/portal/access.html:152
+#: app/templates/teacher/edit_student.html:26
+#: app/templates/teacher/students.html:66 app/templates/teacher_apply.html:30
 msgid "Full Name (English)"
 msgstr ""
 
-#: app/forms.py:355 app/forms.py:379 app/templates/admin/stats.html:67
-#: app/templates/exam.html:78 app/templates/teacher/edit_student.html:34
-#: app/templates/teacher/students.html:51 app/templates/teacher_apply.html:64
+#: app/forms.py:357 app/forms.py:381 app/templates/admin/guests.html:49
+#: app/templates/admin/stats.html:67 app/templates/admin_dashboard.html:509
+#: app/templates/portal/access.html:187 app/templates/portal/dashboard.html:435
+#: app/templates/teacher/edit_student.html:44
+#: app/templates/teacher/students.html:83 app/templates/teacher_apply.html:64
 msgid "Gender"
 msgstr ""
 
-#: app/forms.py:356 app/forms.py:378 app/templates/exam.html:74
-#: app/templates/teacher/edit_student.html:30
-#: app/templates/teacher/students.html:47 app/templates/teacher_apply.html:68
+#: app/forms.py:358 app/forms.py:380 app/templates/admin/guests.html:45
+#: app/templates/admin_dashboard.html:513 app/templates/portal/access.html:181
+#: app/templates/portal/dashboard.html:430
+#: app/templates/teacher/edit_student.html:40
+#: app/templates/teacher/students.html:79 app/templates/teacher_apply.html:68
 msgid "Birth Date"
 msgstr ""
 
-#: app/forms.py:358 app/templates/teacher_apply.html:90
+#: app/forms.py:360 app/templates/teacher_apply.html:90
 msgid "Why do you want to sign up as a teacher?"
 msgstr ""
 
-#: app/forms.py:359 app/templates/teacher_apply.html:96
+#: app/forms.py:361 app/templates/teacher_apply.html:96
 msgid "Submit Application"
 msgstr ""
 
-#: app/forms.py:367 app/templates/teacher/dashboard.html:242
+#: app/forms.py:369 app/templates/teacher/dashboard.html:261
 msgid "Message to Administrators"
 msgstr ""
 
-#: app/forms.py:368 app/templates/teacher/dashboard.html:247
+#: app/forms.py:370 app/templates/teacher/dashboard.html:266
 msgid "Send to Admins"
 msgstr ""
 
-#: app/forms.py:375 app/templates/teacher/edit_student.html:17
-#: app/templates/teacher/students.html:34
-msgid "Student Name (English)"
-msgstr ""
-
-#: app/forms.py:376 app/templates/teacher/edit_student.html:21
-#: app/templates/teacher/students.html:38
-msgid "Student Name (Kurdish)"
-msgstr ""
-
-#: app/forms.py:380 app/templates/teacher/edit_student.html:39
-#: app/templates/teacher/students.html:56
+#: app/forms.py:382 app/templates/teacher/edit_student.html:50
+#: app/templates/teacher/students.html:89
 msgid "Department (English)"
 msgstr ""
 
-#: app/forms.py:381 app/templates/teacher/edit_student.html:43
-#: app/templates/teacher/students.html:60
+#: app/forms.py:383 app/templates/teacher/edit_student.html:54
+#: app/templates/teacher/students.html:93
 msgid "Department (Kurdish)"
 msgstr ""
 
-#: app/forms.py:382
-msgid "Save Student"
+#: app/forms.py:384 app/templates/teacher/edit_student.html:60
+#: app/templates/teacher/students.html:98
+msgid "Bio (English, Optional)"
 msgstr ""
 
-#: app/forms.py:387 app/templates/teacher/private_builder.html:46
+#: app/forms.py:385 app/templates/teacher/edit_student.html:64
+#: app/templates/teacher/students.html:102
+msgid "Bio (Kurdish, Optional)"
+msgstr ""
+
+#: app/forms.py:386
+msgid "Save Account"
+msgstr ""
+
+#: app/forms.py:391 app/templates/teacher/private_builder.html:47
 msgid "Hidden Exam Title (English)"
 msgstr ""
 
-#: app/forms.py:388 app/templates/teacher/private_builder.html:50
+#: app/forms.py:392 app/templates/teacher/private_builder.html:51
 msgid "Hidden Exam Title (Kurdish)"
 msgstr ""
 
-#: app/forms.py:389
+#: app/forms.py:393
 msgid "Create Exam & Generate Link"
 msgstr ""
 
-#: app/forms.py:395 app/forms.py:434
+#: app/forms.py:399 app/forms.py:438
 msgid "Email Delivery Provider"
 msgstr ""
 
-#: app/forms.py:397
+#: app/forms.py:401
 msgid "Brevo HTTP API (Recommended — Free & Works on PythonAnywhere Free)"
 msgstr ""
 
-#: app/forms.py:398
+#: app/forms.py:402
 msgid "SendGrid HTTP API (Works on PythonAnywhere Free)"
 msgstr ""
 
-#: app/forms.py:399
+#: app/forms.py:403
 msgid "SMTP Server (Gmail App Password / Custom SMTP)"
 msgstr ""
 
-#: app/forms.py:400
+#: app/forms.py:404
 msgid "Console / Simulation Only (Development / Testing)"
 msgstr ""
 
-#: app/forms.py:404
+#: app/forms.py:408
 msgid "Sender Email Address (\"From\")"
 msgstr ""
 
-#: app/forms.py:405 app/forms.py:444
+#: app/forms.py:409 app/forms.py:448
 msgid "Sender Display Name"
 msgstr ""
 
-#: app/forms.py:406
+#: app/forms.py:410
 msgid "API Key (Brevo / SendGrid — leave blank to keep existing)"
 msgstr ""
 
-#: app/forms.py:407 app/forms.py:446
+#: app/forms.py:411 app/forms.py:450
 msgid "SMTP Host"
 msgstr ""
 
-#: app/forms.py:408 app/forms.py:447 app/templates/admin/emails.html:338
+#: app/forms.py:412 app/forms.py:451 app/templates/admin/emails.html:345
 msgid "SMTP Port"
 msgstr ""
 
-#: app/forms.py:409 app/forms.py:448 app/templates/admin/emails.html:342
+#: app/forms.py:413 app/forms.py:452 app/templates/admin/emails.html:349
 msgid "SMTP Username"
 msgstr ""
 
-#: app/forms.py:410
+#: app/forms.py:414
 msgid "SMTP Password / App Password (leave blank to keep existing)"
 msgstr ""
 
-#: app/forms.py:411
+#: app/forms.py:415
 msgid "Use STARTTLS (Port 587)"
 msgstr ""
 
-#: app/forms.py:412
+#: app/forms.py:416
 msgid "Use SSL/TLS (Port 465)"
 msgstr ""
 
-#: app/forms.py:413
+#: app/forms.py:417
 msgid "Verify Real Email Domain (DNS MX Check)"
 msgstr ""
 
-#: app/forms.py:414
+#: app/forms.py:418
 msgid "Require 6-Digit Email Confirmation Code (OTP)"
 msgstr ""
 
-#: app/forms.py:415
+#: app/forms.py:419
 msgid "Quota Protection Pause Threshold"
 msgstr ""
 
-#: app/forms.py:416 app/templates/admin/emails.html:182
+#: app/forms.py:420 app/templates/admin/emails.html:189
 msgid "Save Email Settings"
 msgstr ""
 
-#: app/forms.py:421 app/templates/admin/emails.html:449
+#: app/forms.py:425 app/templates/admin/emails.html:456
+#: app/templates/admin/emails.html:652 app/templates/admin/emails.html:911
 msgid "Subject (English)"
 msgstr ""
 
-#: app/forms.py:422 app/templates/admin/emails.html:454
+#: app/forms.py:426 app/templates/admin/emails.html:461
+#: app/templates/admin/emails.html:917
 msgid "Subject (Kurdish)"
 msgstr ""
 
-#: app/forms.py:423 app/templates/admin/emails.html:459
+#: app/forms.py:427 app/templates/admin/emails.html:466
+#: app/templates/admin/emails.html:913
 msgid "Body (English)"
 msgstr ""
 
-#: app/forms.py:424 app/templates/admin/emails.html:463
+#: app/forms.py:428 app/templates/admin/emails.html:470
+#: app/templates/admin/emails.html:919
 msgid "Body (Kurdish)"
 msgstr ""
 
-#: app/forms.py:425 app/templates/admin/emails.html:474
+#: app/forms.py:429 app/templates/admin/emails.html:481
 msgid "Enable This Automated Email"
 msgstr ""
 
-#: app/forms.py:426 app/templates/admin/emails.html:478
+#: app/forms.py:430 app/templates/admin/emails.html:485
 msgid "Save Template"
 msgstr ""
 
-#: app/forms.py:431 app/templates/admin/emails.html:302
+#: app/forms.py:435 app/templates/admin/emails.html:309
 msgid "Account Label"
 msgstr ""
 
-#: app/forms.py:432
+#: app/forms.py:436
 msgid "Priority Order (1 = Primary)"
 msgstr ""
 
-#: app/forms.py:436
+#: app/forms.py:440
 msgid "Brevo HTTP API (300/day Free)"
 msgstr ""
 
-#: app/forms.py:437
+#: app/forms.py:441
 msgid "SendGrid HTTP API"
 msgstr ""
 
-#: app/forms.py:438
+#: app/forms.py:442
 msgid "SMTP Server"
 msgstr ""
 
-#: app/forms.py:439
+#: app/forms.py:443
 msgid "Console / Simulation"
 msgstr ""
 
-#: app/forms.py:443
+#: app/forms.py:447
 msgid "Sender Email Address"
 msgstr ""
 
-#: app/forms.py:445
+#: app/forms.py:449
 msgid "API Key"
 msgstr ""
 
-#: app/forms.py:449 app/templates/admin/emails.html:346
+#: app/forms.py:453 app/templates/admin/emails.html:353
 msgid "SMTP Password"
 msgstr ""
 
-#: app/forms.py:450
+#: app/forms.py:454
 msgid "Use STARTTLS"
 msgstr ""
 
-#: app/forms.py:451
+#: app/forms.py:455
 msgid "Use SSL/TLS"
 msgstr ""
 
-#: app/forms.py:452
+#: app/forms.py:456
 msgid "Daily Email Limit"
 msgstr ""
 
-#: app/forms.py:453 app/templates/admin/emails.html:283
+#: app/forms.py:457 app/templates/admin/emails.html:290
+#: app/templates/admin/emails.html:710 app/templates/admin/emails.html:738
+#: app/templates/admin/emails.html:927
 msgid "Active"
 msgstr ""
 
-#: app/forms.py:454
+#: app/forms.py:458
 msgid "Save Sender Account"
 msgstr ""
 
-#: app/forms.py:460
+#: app/forms.py:464
 msgid "Send Reset Link"
 msgstr ""
 
-#: app/forms.py:465 app/templates/reset_password.html:19
+#: app/forms.py:469 app/templates/admin_dashboard.html:521
+#: app/templates/reset_password.html:19
 msgid "New Password"
 msgstr ""
 
-#: app/forms.py:470
+#: app/forms.py:474
 msgid "Update Password"
 msgstr ""
 
-#: app/forms.py:475
+#: app/forms.py:479
 msgid "Enable Scheduled Automatic Backups"
 msgstr ""
 
-#: app/forms.py:477 app/templates/admin/restore_center.html:29
+#: app/forms.py:481 app/templates/admin/restore_center.html:29
 msgid "Base Backup Interval"
 msgstr ""
 
-#: app/forms.py:480
+#: app/forms.py:484
 msgid "Every 6 Hours"
 msgstr ""
 
-#: app/forms.py:481
+#: app/forms.py:485
 msgid "Every 12 Hours"
 msgstr ""
 
-#: app/forms.py:482
+#: app/forms.py:486
 msgid "Every 24 Hours"
 msgstr ""
 
-#: app/forms.py:483
+#: app/forms.py:487
 msgid "Every 48 Hours"
 msgstr ""
 
-#: app/forms.py:488 app/templates/admin/restore_center.html:33
+#: app/forms.py:492 app/templates/admin/restore_center.html:33
 msgid "Backup Email Recipients"
 msgstr ""
 
-#: app/forms.py:490
+#: app/forms.py:494
 msgid "First Admin Only (Default)"
 msgstr ""
 
-#: app/forms.py:491
+#: app/forms.py:495
 msgid "All Admin Accounts"
 msgstr ""
 
-#: app/forms.py:492
+#: app/forms.py:496
 msgid "Custom Email Address(es)"
 msgstr ""
 
-#: app/forms.py:496 app/templates/admin/restore_center.html:38
+#: app/forms.py:500 app/templates/admin/emails.html:602
+#: app/templates/admin/restore_center.html:38
 msgid "Custom Recipient Emails (comma-separated)"
 msgstr ""
 
-#: app/forms.py:497 app/templates/admin/restore_center.html:43
+#: app/forms.py:501 app/templates/admin/restore_center.html:43
 msgid "Save Backup Schedule"
 msgstr ""
 
-#: app/routes/admin.py:75
+#: app/routes/admin.py:82
 msgid "Maintenance script documented successfully."
 msgstr ""
 
-#: app/routes/admin.py:78 app/routes/admin.py:98
+#: app/routes/admin.py:85 app/routes/admin.py:117
 #, python-format
 msgid "Error: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:95
+#: app/routes/admin.py:114
 msgid "Documentation entry removed."
 msgstr ""
 
-#: app/routes/admin.py:138
+#: app/routes/admin.py:157
 #, python-format
 msgid "Import Error: Missing required columns: %(fields)s"
 msgstr ""
 
-#: app/routes/admin.py:164
+#: app/routes/admin.py:183
 #, python-format
 msgid "An error occurred while reading the file: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:167
+#: app/routes/admin.py:186
 msgid "File upload failed. Please ensure you selected a valid CSV or Excel file."
 msgstr ""
 
-#: app/routes/admin.py:236
+#: app/routes/admin.py:255
 msgid "All comments marked as read."
 msgstr ""
 
-#: app/routes/admin.py:294
+#: app/routes/admin.py:313
 #, python-format
 msgid "Deleted %(count)s notification(s)."
 msgstr ""
 
-#: app/routes/admin.py:297
+#: app/routes/admin.py:316
 #, python-format
 msgid "Error clearing notifications: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:323
+#: app/routes/admin.py:342
 msgid "This application was already approved."
 msgstr ""
 
-#: app/routes/admin.py:327
+#: app/routes/admin.py:346
 #, python-format
 msgid "Error: A user with email \"%(email)s\" already exists."
 msgstr ""
 
-#: app/routes/admin.py:330
+#: app/routes/admin.py:349
 #, python-format
 msgid "Error: A user named \"%(username)s\" already exists."
 msgstr ""
 
-#: app/routes/admin.py:363
+#: app/routes/admin.py:382
 #, python-format
 msgid "Teacher account approved and created for %(name)s."
 msgstr ""
 
-#: app/routes/admin.py:366
+#: app/routes/admin.py:385
 #, python-format
 msgid "Error approving request: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:394
+#: app/routes/admin.py:413
 msgid "Application rejected."
 msgstr ""
 
-#: app/routes/admin.py:397
+#: app/routes/admin.py:416
 #, python-format
 msgid "Error rejecting request: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:411
+#: app/routes/admin.py:430
 msgid "Application record deleted."
 msgstr ""
 
-#: app/routes/admin.py:414
+#: app/routes/admin.py:433
 #, python-format
 msgid "Error deleting record: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:490
+#: app/routes/admin.py:525
 msgid "Email sender and delivery settings saved successfully."
 msgstr ""
 
-#: app/routes/admin.py:493
+#: app/routes/admin.py:528
 #, python-format
 msgid "Error saving email settings: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:537
+#: app/routes/admin.py:572
 #, python-format
 msgid "Added sender \"%(label)s\" to failover pool."
 msgstr ""
 
-#: app/routes/admin.py:540
+#: app/routes/admin.py:575
 #, python-format
 msgid "Error adding sender account: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:589
+#: app/routes/admin.py:624
 #, python-format
 msgid "Updated sender \"%(label)s\"."
 msgstr ""
 
-#: app/routes/admin.py:592
+#: app/routes/admin.py:627
 #, python-format
 msgid "Error updating sender account: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:622
+#: app/routes/admin.py:657
 #, python-format
 msgid "Sender \"%(label)s\" test dispatched to %(email)s."
 msgstr ""
 
-#: app/routes/admin.py:624
+#: app/routes/admin.py:659
 #, python-format
 msgid "Sender \"%(label)s\" failed: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:637
+#: app/routes/admin.py:672
 msgid "You must keep at least one email sender account."
 msgstr ""
 
-#: app/routes/admin.py:645
+#: app/routes/admin.py:680
 #, python-format
 msgid "Removed sender \"%(label)s\" from pool."
 msgstr ""
 
-#: app/routes/admin.py:648
+#: app/routes/admin.py:683
 #, python-format
 msgid "Error removing sender: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:670
+#: app/routes/admin.py:705
 msgid "English subject and body are required for an email template."
 msgstr ""
 
-#: app/routes/admin.py:680
+#: app/routes/admin.py:715
 msgid "Email template updated successfully."
 msgstr ""
 
-#: app/routes/admin.py:683
+#: app/routes/admin.py:718
 #, python-format
 msgid "Error updating template: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:708
+#: app/routes/admin.py:743
 #, python-format
 msgid "Test email dispatched to %(email)s (provider: %(provider)s)."
 msgstr ""
 
-#: app/routes/admin.py:710
+#: app/routes/admin.py:745
 #, python-format
 msgid "Test email failed: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:725
+#: app/routes/admin.py:760
 #, python-format
 msgid "Cleared %(count)s email log entry(s)."
 msgstr ""
 
-#: app/routes/admin.py:728
+#: app/routes/admin.py:763
 #, python-format
 msgid "Error clearing logs: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:796
+#: app/routes/admin.py:834 app/routes/admin.py:887
+msgid "Rule name, valid trigger, English subject, and English body are required."
+msgstr ""
+
+#: app/routes/admin.py:862
+#, python-format
+msgid "Automation rule \"%(name)s\" created."
+msgstr ""
+
+#: app/routes/admin.py:865
+#, python-format
+msgid "Error creating rule: %(error)s"
+msgstr ""
+
+#: app/routes/admin.py:912
+#, python-format
+msgid "Updated rule \"%(name)s\"."
+msgstr ""
+
+#: app/routes/admin.py:915
+#, python-format
+msgid "Error updating rule: %(error)s"
+msgstr ""
+
+#: app/routes/admin.py:933
+msgid "Could not update the rule. Please try again."
+msgstr ""
+
+#: app/routes/admin.py:936
+#, python-format
+msgid "Rule \"%(name)s\" enabled."
+msgstr ""
+
+#: app/routes/admin.py:937
+#, python-format
+msgid "Rule \"%(name)s\" paused."
+msgstr ""
+
+#: app/routes/admin.py:957
+msgid "Could not delete the rule. Please try again."
+msgstr ""
+
+#: app/routes/admin.py:959
+#, python-format
+msgid "Deleted rule \"%(name)s\"."
+msgstr ""
+
+#: app/routes/admin.py:1046
 #, python-format
 msgid "Error report %(code)s updated to %(status)s."
 msgstr ""
 
-#: app/routes/admin.py:799
+#: app/routes/admin.py:1049
 #, python-format
 msgid "Error updating error report: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:815
+#: app/routes/admin.py:1065
 msgid "Error report deleted."
 msgstr ""
 
-#: app/routes/admin.py:818
+#: app/routes/admin.py:1068
 #, python-format
 msgid "Error deleting report: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:857
+#: app/routes/admin.py:1107
 #, python-format
 msgid "Cleared %(count)s security log entry(s)."
 msgstr ""
 
-#: app/routes/admin.py:860
+#: app/routes/admin.py:1110
 #, python-format
 msgid "Error clearing security logs: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:955
+#: app/routes/analytics.py:1069
 msgid "No file provided."
 msgstr ""
 
-#: app/routes/analytics.py:965
+#: app/routes/analytics.py:1079 app/routes/analytics.py:1106
 msgid "Invalid Backup Format. Missing core CSV files."
 msgstr ""
 
-#: app/routes/analytics.py:974
-#, python-format
-msgid "Pre-Restore Wipe Failed: %(error)s"
-msgstr ""
-
-#: app/routes/analytics.py:1529
+#: app/routes/analytics.py:1737
 msgid "SYSTEM RESTORE COMPLETED. Database re-hydrated successfully."
 msgstr ""
 
-#: app/routes/analytics.py:1534
+#: app/routes/analytics.py:1742
 #, python-format
 msgid "CRITICAL RESTORE FAILURE: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:1570
+#: app/routes/analytics.py:1778
 msgid "Scheduled auto-backup settings saved."
 msgstr ""
 
-#: app/routes/analytics.py:1587
+#: app/routes/analytics.py:1795
 #, python-format
 msgid "Backup generated, rotated on disk, and dispatched: %(status)s"
 msgstr ""
 
-#: app/routes/analytics.py:1602
+#: app/routes/analytics.py:1810
 msgid "No auto-backup archive is currently saved on disk yet."
 msgstr ""
 
-#: app/routes/analytics.py:1649
+#: app/routes/analytics.py:1870
 msgid "System wiped clean. Please create a new administrator account."
 msgstr ""
 
-#: app/routes/analytics.py:1654
+#: app/routes/analytics.py:1875
 #, python-format
 msgid "CRITICAL WIPE FAILURE: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:1657
+#: app/routes/analytics.py:1878
 msgid "Invalid form submission."
 msgstr ""
 
-#: app/routes/analytics.py:1706
+#: app/routes/analytics.py:1929
 msgid "Content updated successfully."
 msgstr ""
 
-#: app/routes/analytics.py:1710
+#: app/routes/analytics.py:1933
 #, python-format
 msgid "Error saving content: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:1750
+#: app/routes/analytics.py:1983
+msgid "Footer layout and appearance settings saved."
+msgstr ""
+
+#: app/routes/analytics.py:2025
+msgid "Please provide a contact value or URL."
+msgstr ""
+
+#: app/routes/analytics.py:2040
+#, python-format
+msgid "Footer contact item \"%(label)s\" added."
+msgstr ""
+
+#: app/routes/analytics.py:2054
+#, python-format
+msgid "Footer contact \"%(label)s\" updated."
+msgstr ""
+
+#: app/routes/analytics.py:2106
+msgid "Footer contact removed."
+msgstr ""
+
+#: app/routes/analytics.py:2133
 msgid "FAQ added successfully."
 msgstr ""
 
-#: app/routes/analytics.py:1753
+#: app/routes/analytics.py:2136
 #, python-format
 msgid "Error adding FAQ: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:1793
+#: app/routes/analytics.py:2176
 msgid "FAQ updated successfully."
 msgstr ""
 
-#: app/routes/analytics.py:1796
+#: app/routes/analytics.py:2179
 #, python-format
 msgid "Error updating FAQ: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:1812
+#: app/routes/analytics.py:2195
 msgid "FAQ deleted."
 msgstr ""
 
-#: app/routes/analytics.py:1815
+#: app/routes/analytics.py:2198
 #, python-format
 msgid "Error deleting FAQ: %(error)s"
 msgstr ""
 
-#: app/routes/auth.py:43
+#: app/routes/auth.py:44
 msgid "Logged in successfully."
 msgstr ""
 
-#: app/routes/auth.py:47
+#: app/routes/auth.py:48
 msgid "Authentication failed. Check credentials."
 msgstr ""
 
-#: app/routes/auth.py:101
+#: app/routes/auth.py:102
 msgid ""
 "If an account exists for that email address, a password reset link has "
 "been sent."
 msgstr ""
 
-#: app/routes/auth.py:120
+#: app/routes/auth.py:121
 msgid ""
 "This password reset link is invalid or has expired. Please request a new "
 "one."
 msgstr ""
 
-#: app/routes/auth.py:143
+#: app/routes/auth.py:144
 msgid "Your password has been updated! Please sign in with your new password."
 msgstr ""
 
-#: app/routes/auth.py:158
+#: app/routes/auth.py:159
 msgid "Session ended."
 msgstr ""
 
-#: app/routes/auth.py:185 app/routes/public.py:1176
+#: app/routes/auth.py:186 app/routes/public.py:1161
 msgid "An account or pending application with this email already exists."
 msgstr ""
 
-#: app/routes/auth.py:189
+#: app/routes/auth.py:190
 msgid "An account or pending application with this English name already exists."
 msgstr ""
 
-#: app/routes/auth.py:227
+#: app/routes/auth.py:238
 msgid ""
 "Your teacher application has been submitted! An administrator will review"
 " it soon."
 msgstr ""
 
-#: app/routes/auth.py:231
-#, python-format
-msgid "Error submitting application: %(error)s"
+#: app/routes/auth.py:243
+msgid "Error submitting application. Please try again later."
 msgstr ""
 
-#: app/routes/content.py:90 app/routes/content.py:1162
+#: app/routes/content.py:113 app/routes/content.py:1412
 #, python-format
 msgid "Import Error: Missing columns: %(fields)s"
 msgstr ""
 
-#: app/routes/content.py:102 app/routes/content.py:1174
+#: app/routes/content.py:125 app/routes/content.py:1424
 #, python-format
 msgid "Processing Error: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:105 app/routes/content.py:1177
+#: app/routes/content.py:128 app/routes/content.py:1427
 msgid "Invalid request or file format."
 msgstr ""
 
-#: app/routes/content.py:175
+#: app/routes/content.py:203
 #, python-format
 msgid "Batch Processed: %(count)s questions assigned to bank."
 msgstr ""
 
-#: app/routes/content.py:212
+#: app/routes/content.py:243
 #, python-format
 msgid "Imported %(count)s hidden exam question(s)."
 msgstr ""
 
-#: app/routes/content.py:232
+#: app/routes/content.py:263
 #, python-format
 msgid "Batch Processed: %(count)s system commands documented."
 msgstr ""
 
-#: app/routes/content.py:237
+#: app/routes/content.py:268
 #, python-format
 msgid "Critical Commit Failure: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:261 app/routes/content.py:335
+#: app/routes/content.py:292 app/routes/content.py:366
 msgid "Error: The URL Slug must be unique across all subjects."
 msgstr ""
 
-#: app/routes/content.py:304
+#: app/routes/content.py:335
 #, python-format
 msgid "Subject \"%(name)s\" created successfully."
 msgstr ""
 
-#: app/routes/content.py:307
+#: app/routes/content.py:338
 #, python-format
 msgid "Error creating subject: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:336 app/routes/content.py:366
+#: app/routes/content.py:367 app/routes/content.py:397
 msgid "Edit Subject Details"
 msgstr ""
 
-#: app/routes/content.py:363
+#: app/routes/content.py:394
 msgid "Subject information updated."
 msgstr ""
 
-#: app/routes/content.py:421
+#: app/routes/content.py:456
 #, python-format
 msgid "Subject \"%(name)s\" and all internal content has been deleted."
 msgstr ""
 
-#: app/routes/content.py:425
+#: app/routes/content.py:460
 #, python-format
 msgid "Deletion failed: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:475
+#: app/routes/content.py:510
 msgid "Lecture content published."
 msgstr ""
 
-#: app/routes/content.py:478
+#: app/routes/content.py:513
 msgid "Create New Lecture"
 msgstr ""
 
-#: app/routes/content.py:518
+#: app/routes/content.py:553
 msgid "Changes saved."
 msgstr ""
 
-#: app/routes/content.py:524
+#: app/routes/content.py:559
 msgid "Edit Lecture Content"
 msgstr ""
 
-#: app/routes/content.py:551
+#: app/routes/content.py:586
 msgid "Lecture deleted."
 msgstr ""
 
-#: app/routes/content.py:554
+#: app/routes/content.py:589
 #, python-format
 msgid "Error deleting lecture: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:577
+#: app/routes/content.py:612
 msgid "Comment deleted."
 msgstr ""
 
-#: app/routes/content.py:580
+#: app/routes/content.py:615
 #, python-format
 msgid "Error deleting comment: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:616
+#: app/routes/content.py:695
 msgid "Reply posted."
 msgstr ""
 
-#: app/routes/content.py:619
+#: app/routes/content.py:715
 #, python-format
 msgid "Error posting reply: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:621
+#: app/routes/content.py:717 app/routes/portal.py:1319
 msgid "Reply text cannot be empty."
 msgstr ""
 
-#: app/routes/content.py:648
+#: app/routes/content.py:744
 msgid "Learning resource attached."
 msgstr ""
 
-#: app/routes/content.py:650
+#: app/routes/content.py:746
 msgid "Attachment Error: Title and Link are required."
 msgstr ""
 
-#: app/routes/content.py:667
+#: app/routes/content.py:763
 msgid "Resource removed."
 msgstr ""
 
-#: app/routes/content.py:717
+#: app/routes/content.py:813
 msgid "Question Bank Spreadsheet"
 msgstr ""
 
-#: app/routes/content.py:893
+#: app/routes/content.py:995
 msgid "Question updated."
 msgstr ""
 
-#: app/routes/content.py:896
+#: app/routes/content.py:998
 msgid "Modify Question"
 msgstr ""
 
-#: app/routes/content.py:912
+#: app/routes/content.py:1014
 msgid "Question removed from bank."
 msgstr ""
 
-#: app/routes/content.py:915
+#: app/routes/content.py:1017
 #, python-format
 msgid "Error during question deletion: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:996
+#: app/routes/content.py:1055
 #, python-format
-msgid "Hidden exam \"%(title)s\" created with a new link."
+msgid "Hidden Exam Assigned: %(title)s"
 msgstr ""
 
-#: app/routes/content.py:999
+#: app/routes/content.py:1057
+#, python-format
+msgid ""
+"Your teacher %(teacher)s assigned you the hidden exam \"%(title)s\" "
+"(%(subject)s).\n"
+"Exam Link: %(url)s\n"
+"Your 8-Char Access Code: %(code)s"
+msgstr ""
+
+#: app/routes/content.py:1188
+#, python-format
+msgid ""
+"Hidden exam \"%(title)s\" created for %(count)s student(s) (%(notified)s "
+"notified with link & code)."
+msgstr ""
+
+#: app/routes/content.py:1194
 #, python-format
 msgid "Error creating hidden exam: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:1019
+#: app/routes/content.py:1246
+#, python-format
+msgid ""
+"Updated assigned students for \"%(title)s\" (%(added)s new student(s) "
+"emailed)."
+msgstr ""
+
+#: app/routes/content.py:1252
+#, python-format
+msgid "Error updating assigned students: %(error)s"
+msgstr ""
+
+#: app/routes/content.py:1268
 #, python-format
 msgid "Generated a new link for \"%(title)s\"."
 msgstr ""
 
-#: app/routes/content.py:1022
+#: app/routes/content.py:1271
 #, python-format
 msgid "Error regenerating link: %(error)s"
 msgstr ""
 
-#: app/routes/content.py:1041
+#: app/routes/content.py:1291
 msgid "Hidden exam link deleted."
 msgstr ""
 
-#: app/routes/content.py:1044
+#: app/routes/content.py:1294
 #, python-format
 msgid "Error deleting hidden exam: %(error)s"
 msgstr ""
 
-#: app/routes/helpers.py:193 app/routes/helpers.py:198
+#: app/routes/helpers.py:419 app/routes/helpers.py:424
 msgid "From Teacher"
 msgstr ""
 
-#: app/routes/public.py:66
+#: app/routes/portal.py:116 app/templates/admin/errors.html:62
+msgid "User"
+msgstr ""
+
+#: app/routes/portal.py:166
+msgid "Please enter your email address."
+msgstr ""
+
+#: app/routes/portal.py:201
+msgid ""
+"Incorrect 8-character code. Double-check your code or click \"Forgot "
+"Code\" to have it emailed to you."
+msgstr ""
+
+#: app/routes/portal.py:226
+#, python-format
+msgid "Welcome back, %(name)s!"
+msgstr ""
+
+#: app/routes/portal.py:258
+msgid "Please enter your email address so we can send your 8-character code."
+msgstr ""
+
+#: app/routes/portal.py:303
+#, python-format
+msgid "Your 8-character access code has been sent to %(email)s."
+msgstr ""
+
+#: app/routes/portal.py:305
+msgid ""
+"Could not dispatch email right now. Please try again later or contact an "
+"administrator."
+msgstr ""
+
+#: app/routes/portal.py:332 app/routes/portal.py:732 app/routes/portal.py:1090
+msgid "Both English and Kurdish names are required."
+msgstr ""
+
+#: app/routes/portal.py:342
+msgid ""
+"An account with this email already exists. Enter your 8-character code "
+"below or click Forgot Code."
+msgstr ""
+
+#: app/routes/portal.py:348
+msgid "Please enter your birth date and gender."
+msgstr ""
+
+#: app/routes/portal.py:354 app/routes/portal.py:708 app/routes/portal.py:1113
+msgid "Invalid birth date format."
+msgstr ""
+
+#: app/routes/portal.py:393
+#, python-format
+msgid "Could not create account: %(error)s"
+msgstr ""
+
+#: app/routes/portal.py:426
+#, python-format
+msgid ""
+"Account created! We sent your 8-character access code to %(email)s. Check"
+" your inbox and sign in below."
+msgstr ""
+
+#: app/routes/portal.py:504
+msgid "Invalid 8-character access code. Access denied."
+msgstr ""
+
+#: app/routes/portal.py:521
+msgid "You have signed out of your personal portal."
+msgstr ""
+
+#: app/routes/portal.py:569
+msgid "Exam"
+msgstr ""
+
+#: app/routes/portal.py:654
+msgid "Please sign in to access your personal dashboard."
+msgstr ""
+
+#: app/routes/portal.py:700 app/routes/portal.py:823
+msgid "Please sign in first."
+msgstr ""
+
+#: app/routes/portal.py:751
+msgid "Your personal settings have been updated."
+msgstr ""
+
+#: app/routes/portal.py:754 app/routes/teacher.py:223
+#, python-format
+msgid "Error updating profile: %(error)s"
+msgstr ""
+
+#: app/routes/portal.py:796 app/routes/teacher.py:953
+msgid "All notifications marked as read."
+msgstr ""
+
+#: app/routes/portal.py:835
+msgid "Please enter both a subject and message."
+msgstr ""
+
+#: app/routes/portal.py:847
+msgid ""
+"The selected teacher is not currently accepting direct messages from "
+"students or guests."
+msgstr ""
+
+#: app/routes/portal.py:909
+msgid ""
+"Your message was delivered to both the selected Teacher(s) and the "
+"Administrators."
+msgstr ""
+
+#: app/routes/portal.py:911
+msgid "Your message was delivered to the Administrators."
+msgstr ""
+
+#: app/routes/portal.py:914 app/routes/teacher.py:318 app/routes/teacher.py:909
+#, python-format
+msgid "Error sending message: %(error)s"
+msgstr ""
+
+#: app/routes/portal.py:978
+msgid "Both a subject title and message body are required."
+msgstr ""
+
+#: app/routes/portal.py:982 app/routes/teacher.py:553
+msgid "Administrator"
+msgstr ""
+
+#: app/routes/portal.py:982 app/routes/teacher.py:553
+#: app/templates/admin/stats.html:41
+msgid "Teacher"
+msgstr ""
+
+#: app/routes/portal.py:1003
+#, python-format
+msgid "Message sent to %(name)s."
+msgstr ""
+
+#: app/routes/portal.py:1101
+#, python-format
+msgid "An account with email %(email)s already exists (Code: %(code)s)."
+msgstr ""
+
+#: app/routes/portal.py:1142
+#, python-format
+msgid "Error creating guest: %(error)s"
+msgstr ""
+
+#: app/routes/portal.py:1158
+#, python-format
+msgid "Guest account created! 8-Char Access Code: %(code)s"
+msgstr ""
+
+#: app/routes/portal.py:1190
+msgid "Administration"
+msgstr ""
+
+#: app/routes/portal.py:1196 app/routes/teacher.py:1009
+msgid "Your Account Has Been Upgraded to Student"
+msgstr ""
+
+#: app/routes/portal.py:1197
+#, python-format
+msgid ""
+"You now have Student access while keeping your 8-character code %(code)s."
+" Assigned teacher(s): %(teachers)s."
+msgstr ""
+
+#: app/routes/portal.py:1221
+#, python-format
+msgid "%(name)s promoted to Student (code preserved: %(code)s)."
+msgstr ""
+
+#: app/routes/portal.py:1242 app/routes/teacher.py:1484
+msgid "New 8-Character Access Code Issued"
+msgstr ""
+
+#: app/routes/portal.py:1243
+#, python-format
+msgid "An administrator issued your new 8-character code: %(code)s"
+msgstr ""
+
+#: app/routes/portal.py:1254 app/routes/teacher.py:1496
+#, python-format
+msgid "New 8-character code generated: %(code)s"
+msgstr ""
+
+#: app/routes/portal.py:1275
+msgid "Guest account deleted."
+msgstr ""
+
+#: app/routes/portal.py:1278
+#, python-format
+msgid "Could not delete guest: %(error)s"
+msgstr ""
+
+#: app/routes/portal.py:1344
+msgid "Admin Reply to Your Feedback"
+msgstr ""
+
+#: app/routes/portal.py:1357
+msgid "Feedback reply sent successfully."
+msgstr ""
+
+#: app/routes/public.py:67
 msgid "System is already initialized. Access to setup is restricted."
 msgstr ""
 
-#: app/routes/public.py:82
+#: app/routes/public.py:83
 msgid "Error: This email is already registered in our systems."
 msgstr ""
 
-#: app/routes/public.py:100
+#: app/routes/public.py:101
 msgid "Admin Account Created! Please login to begin managing the school."
 msgstr ""
 
-#: app/routes/public.py:104
+#: app/routes/public.py:105
 #, python-format
 msgid "Critical Database Error: %(error)s"
 msgstr ""
 
-#: app/routes/public.py:256 app/templates/base.html:13
+#: app/routes/public.py:257 app/templates/base.html:13
 msgid "Welcome"
 msgstr ""
 
-#: app/routes/public.py:257 app/templates/base.html:154
-#: app/templates/exam.html:211 app/templates/page.html:442
+#: app/routes/public.py:258 app/templates/base.html:154
+#: app/templates/exam.html:142 app/templates/page.html:354
 msgid "Toggle Language"
 msgstr ""
 
-#: app/routes/public.py:258 app/templates/base.html:146
-#: app/templates/index.html:3 app/templates/subject.html:23
-#: app/templates/teacher_profile.html:92
+#: app/routes/public.py:259 app/templates/base.html:146
+#: app/templates/base.html:536 app/templates/index.html:3
+#: app/templates/subject.html:23 app/templates/teacher_profile.html:92
 msgid "Home"
 msgstr ""
 
-#: app/routes/public.py:259 app/templates/about.html:4
+#: app/routes/public.py:260 app/templates/about.html:4
 #: app/templates/about.html:13 app/templates/about.html:31
 #: app/templates/admin/edit_about.html:38 app/templates/base.html:133
 #: app/templates/base.html:148
 msgid "About Us"
 msgstr ""
 
-#: app/routes/public.py:285
+#: app/routes/public.py:286
 msgid "Invalid language selected."
 msgstr ""
 
-#: app/routes/public.py:311
+#: app/routes/public.py:312
 msgid "Language changed successfully."
 msgstr ""
 
-#: app/routes/public.py:448 app/routes/public.py:489
+#: app/routes/public.py:456
+msgid "Please sign in with your email and 8-character code to post a comment."
+msgstr ""
+
+#: app/routes/public.py:461
 msgid "Comment text cannot be empty."
 msgstr ""
 
-#: app/routes/public.py:465 app/routes/public.py:607
+#: app/routes/public.py:464
+msgid "Comment must be 2000 characters or fewer."
+msgstr ""
+
+#: app/routes/public.py:498 app/routes/public.py:572
 msgid "Your comment has been posted!"
 msgstr ""
 
-#: app/routes/public.py:468 app/routes/public.py:610
+#: app/routes/public.py:501 app/routes/public.py:575
 #, python-format
 msgid "Error posting comment: %(error)s"
 msgstr ""
 
-#: app/routes/public.py:493 app/routes/public.py:863 app/routes/public.py:1030
-msgid "Invalid Guest Code. Please check your 8-character code."
-msgstr ""
-
-#: app/routes/public.py:522 app/routes/public.py:905 app/routes/public.py:1077
-msgid ""
-"This email has been used before. Please use your 8-character Guest Code "
-"instead, or click \"Resend My Code\"."
-msgstr ""
-
-#: app/routes/public.py:605
-#, python-format
-msgid ""
-"Your comment has been posted! Your 8-character Guest Code (%(code)s) has "
-"been sent to %(email)s."
-msgstr ""
-
-#: app/routes/public.py:649
+#: app/routes/public.py:614
 msgid "Please enter your Student Code."
 msgstr ""
 
-#: app/routes/public.py:654
+#: app/routes/public.py:620
+msgid "Access denied: this Student Code is not assigned to this hidden exam."
+msgstr ""
+
+#: app/routes/public.py:623
 msgid "Invalid or unauthorized Student Code for this teacher/subject."
 msgstr ""
 
-#: app/routes/public.py:658
+#: app/routes/public.py:627
 #, python-format
 msgid "Exam unlocked for %(name)s."
 msgstr ""
 
-#: app/routes/public.py:693
+#: app/routes/public.py:662
 #, python-format
 msgid "Quiz: %(title)s"
 msgstr ""
 
-#: app/routes/public.py:697
+#: app/routes/public.py:668
 #, python-format
 msgid "%(name)s Final Examination"
 msgstr ""
 
-#: app/routes/public.py:772 app/routes/public.py:854
-msgid "Invalid or missing Student Code."
+#: app/routes/public.py:679
+msgid "Please sign in with your email and 8-character code before starting."
 msgstr ""
 
-#: app/routes/public.py:775 app/routes/public.py:857
-msgid "This student code is not authorized for this teacher/subject exam."
+#: app/routes/public.py:689
+msgid ""
+"This exam/quiz is restricted to Students assigned to this subject's "
+"teacher."
 msgstr ""
 
-#: app/routes/public.py:795 app/routes/public.py:953
+#: app/routes/public.py:718
+msgid ""
+"Please sign in with your email and 8-character Student Code to access "
+"this hidden exam."
+msgstr ""
+
+#: app/routes/public.py:735
+msgid ""
+"Access denied: this hidden exam is only open to the specific students "
+"selected by the teacher."
+msgstr ""
+
+#: app/routes/public.py:785 app/routes/public.py:793
+msgid "Access denied: you are not assigned to this hidden exam."
+msgstr ""
+
+#: app/routes/public.py:834 app/routes/public.py:985
 #, python-format
 msgid "Error saving exam result: %(error)s"
 msgstr ""
 
-#: app/routes/public.py:799 app/routes/public.py:957
+#: app/routes/public.py:838 app/routes/public.py:989
 #, python-format
 msgid "Examination Submitted. Score: %(correct)s/%(total)s (%(grade)s%%)"
 msgstr ""
 
-#: app/routes/public.py:888
-msgid "Please provide your email, birth date, and gender before submitting."
+#: app/routes/public.py:879
+msgid "Please sign in with your email and 8-character code before submitting."
 msgstr ""
 
-#: app/routes/public.py:894
-msgid "Invalid birth date format."
+#: app/routes/public.py:898
+msgid "Invalid or missing 8-character Student Code."
 msgstr ""
 
-#: app/routes/public.py:965 app/routes/public.py:1221
-#: app/templates/admin/stats.html:206 app/templates/admin/stats.html:208
-#: app/templates/teacher/stats.html:164
-msgid "Guest"
+#: app/routes/public.py:919
+msgid "Invalid 8-character Access Code."
 msgstr ""
 
-#: app/routes/public.py:968
-#, python-format
-msgid "Your 8-character Guest Code (%(code)s) has been sent to %(email)s."
+#: app/routes/public.py:923 app/routes/public.py:928
+msgid ""
+"This assessment is restricted to Students assigned to this subject's "
+"teacher."
 msgstr ""
 
-#: app/routes/public.py:999
+#: app/routes/public.py:1018
+msgid "Please sign in with your email and 8-character code to send feedback."
+msgstr ""
+
+#: app/routes/public.py:1027
 msgid "Feedback message cannot be empty."
 msgstr ""
 
-#: app/routes/public.py:1002
+#: app/routes/public.py:1030
 msgid "Feedback message must be 2000 characters or fewer."
 msgstr ""
 
-#: app/routes/public.py:1047
-msgid "Your name is required."
-msgstr ""
-
-#: app/routes/public.py:1058
-msgid "Your birth date is required."
-msgstr ""
-
-#: app/routes/public.py:1063
-msgid "Please enter a valid birth date (YYYY-MM-DD)."
-msgstr ""
-
-#: app/routes/public.py:1139
-#, python-format
-msgid ""
-"Thank you for your feedback! Your 8-character Guest Code (%(code)s) has "
-"been sent to %(email)s."
-msgstr ""
-
-#: app/routes/public.py:1141
+#: app/routes/public.py:1099
 msgid "Thank you! Your feedback has been sent to the administrators."
 msgstr ""
 
-#: app/routes/public.py:1144
+#: app/routes/public.py:1102
 #, python-format
 msgid "Error sending feedback: %(error)s"
 msgstr ""
 
-#: app/routes/public.py:1160
+#: app/routes/public.py:1148
+msgid ""
+"Guest and Student accounts now use their 8-character access code directly"
+" without 6-digit OTPs."
+msgstr ""
+
+#: app/routes/public.py:1151
 msgid "Invalid verification purpose."
 msgstr ""
 
-#: app/routes/public.py:1170
-msgid ""
-"This email has been used before. Please use your 8-character Guest Code "
-"instead, or resend it to your email."
-msgstr ""
-
-#: app/routes/public.py:1180
+#: app/routes/public.py:1165
 msgid "Authentication required."
 msgstr ""
 
-#: app/routes/public.py:1185
+#: app/routes/public.py:1170
 msgid "Another staff account is already using this email."
 msgstr ""
 
-#: app/routes/public.py:1192
+#: app/routes/public.py:1177
 #, python-format
 msgid "Could not send verification email: %(error)s"
 msgstr ""
 
-#: app/routes/public.py:1197
+#: app/routes/public.py:1182
 #, python-format
 msgid "A 6-digit verification code has been sent to %(email)s."
 msgstr ""
 
-#: app/routes/public.py:1214
-msgid "No Guest Code was found for this email address."
+#: app/routes/public.py:1205
+msgid "No Access Code was found for this email address."
 msgstr ""
 
-#: app/routes/public.py:1231
+#: app/routes/public.py:1211 app/templates/admin/feedback.html:39
+#: app/templates/admin/guests.html:96 app/templates/admin/stats.html:201
+#: app/templates/admin/stats.html:209 app/templates/admin/stats.html:211
+#: app/templates/exam.html:50 app/templates/portal/dashboard.html:14
+#: app/templates/teacher/edit_student.html:16
+#: app/templates/teacher/stats.html:160 app/templates/teacher/stats.html:167
+#: app/templates/teacher/students.html:199
+#: app/templates/teacher/students.html:329
+msgid "Guest"
+msgstr ""
+
+#: app/routes/public.py:1222
 #, python-format
-msgid "Could not resend Guest Code: %(error)s"
+msgid "Could not resend Access Code: %(error)s"
 msgstr ""
 
-#: app/routes/public.py:1236
+#: app/routes/public.py:1227
 #, python-format
-msgid "Your 8-character Guest Code has been resent to %(email)s."
+msgid "Your 8-character Access Code has been sent to %(email)s."
 msgstr ""
 
-#: app/routes/public.py:1247
+#: app/routes/public.py:1238
 msgid "Please describe what you were doing when the error happened."
 msgstr ""
 
-#: app/routes/public.py:1272
+#: app/routes/public.py:1263
 msgid "Visitor"
 msgstr ""
 
-#: app/routes/public.py:1281
+#: app/routes/public.py:1272
 #, python-format
 msgid "Thank you! Your report (%(code)s) has been sent to our administrators."
 msgstr ""
 
-#: app/routes/public.py:1284
+#: app/routes/public.py:1275
 #, python-format
 msgid "Could not save error feedback: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:109 app/routes/teacher.py:272
+#: app/routes/teacher.py:110 app/routes/teacher.py:283
 #: app/templates/admin/stats.html:43
 msgid "All Teachers"
 msgstr ""
 
-#: app/routes/teacher.py:159 app/routes/teacher.py:487
+#: app/routes/teacher.py:168 app/routes/teacher.py:522
 #, python-format
 msgid "Error: The name \"%(username)s\" is already taken."
 msgstr ""
 
-#: app/routes/teacher.py:170 app/routes/teacher.py:481
+#: app/routes/teacher.py:179 app/routes/teacher.py:516
 #, python-format
 msgid "Error: The email address \"%(email)s\" is already in use."
 msgstr ""
 
-#: app/routes/teacher.py:209
+#: app/routes/teacher.py:220
 msgid "Your profile has been updated successfully."
 msgstr ""
 
-#: app/routes/teacher.py:212
-#, python-format
-msgid "Error updating profile: %(error)s"
-msgstr ""
-
-#: app/routes/teacher.py:248
+#: app/routes/teacher.py:259
 msgid "Your email address has been verified!"
 msgstr ""
 
-#: app/routes/teacher.py:251
+#: app/routes/teacher.py:262
 #, python-format
 msgid "Error verifying email: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:282
+#: app/routes/teacher.py:293
 msgid "No teachers available to message."
 msgstr ""
 
-#: app/routes/teacher.py:287 app/routes/teacher.py:789
+#: app/routes/teacher.py:298 app/routes/teacher.py:832
 msgid "Error: Selected teacher not found."
 msgstr ""
 
-#: app/routes/teacher.py:302
+#: app/routes/teacher.py:313
 #, python-format
 msgid "Announcement sent to %(count)s teacher(s)."
 msgstr ""
 
-#: app/routes/teacher.py:304
+#: app/routes/teacher.py:315
 #, python-format
 msgid "Message sent to %(username)s."
 msgstr ""
 
-#: app/routes/teacher.py:307 app/routes/teacher.py:866
-#, python-format
-msgid "Error sending message: %(error)s"
-msgstr ""
-
-#: app/routes/teacher.py:341 app/routes/teacher.py:358
+#: app/routes/teacher.py:352 app/routes/teacher.py:369
 msgid "Notification dismissed."
 msgstr ""
 
-#: app/routes/teacher.py:344 app/routes/teacher.py:361
+#: app/routes/teacher.py:355 app/routes/teacher.py:372
 #, python-format
 msgid "Error dismissing notification: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:386 app/routes/teacher.py:420
+#: app/routes/teacher.py:397 app/routes/teacher.py:455
 msgid "shown"
 msgstr ""
 
-#: app/routes/teacher.py:386 app/routes/teacher.py:420
-#: app/routes/teacher.py:447
+#: app/routes/teacher.py:397 app/routes/teacher.py:455
+#: app/routes/teacher.py:482
 msgid "hidden"
 msgstr ""
 
-#: app/routes/teacher.py:387
+#: app/routes/teacher.py:398
 #, python-format
 msgid "Your name will be %(status)s on all your subject pages."
 msgstr ""
 
-#: app/routes/teacher.py:390 app/routes/teacher.py:424
+#: app/routes/teacher.py:401 app/routes/teacher.py:425
+#: app/routes/teacher.py:459
 #, python-format
 msgid "Error updating setting: %(error)s"
 msgstr ""
 
 #: app/routes/teacher.py:421
+msgid "enabled"
+msgstr ""
+
+#: app/routes/teacher.py:421
+msgid "disabled"
+msgstr ""
+
+#: app/routes/teacher.py:422
+#, python-format
+msgid "Student & Guest messages are now %(status)s."
+msgstr ""
+
+#: app/routes/teacher.py:456
 #, python-format
 msgid "Your name is now %(status)s on \"%(subject)s\"."
 msgstr ""
 
-#: app/routes/teacher.py:447
+#: app/routes/teacher.py:482
 msgid "visible"
 msgstr ""
 
-#: app/routes/teacher.py:448
+#: app/routes/teacher.py:483
 #, python-format
 msgid "Subject \"%(name)s\" is now %(status)s on the public homepage."
 msgstr ""
 
-#: app/routes/teacher.py:451
+#: app/routes/teacher.py:486
 #, python-format
 msgid "Error updating visibility: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:518
-msgid "Administrator"
-msgstr ""
-
-#: app/routes/teacher.py:518 app/templates/admin/stats.html:41
-msgid "Teacher"
-msgstr ""
-
-#: app/routes/teacher.py:529
+#: app/routes/teacher.py:564
 #, python-format
 msgid "Success: %(role)s account created for %(username)s."
 msgstr ""
 
-#: app/routes/teacher.py:532
+#: app/routes/teacher.py:567
 #, python-format
 msgid "Database Error during staff creation: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:556
+#: app/routes/teacher.py:591
 msgid "Error: The new username is already taken."
 msgstr ""
 
-#: app/routes/teacher.py:567
+#: app/routes/teacher.py:602
 msgid "Error: The new email is already in use."
 msgstr ""
 
-#: app/routes/teacher.py:605
+#: app/routes/teacher.py:641
 msgid "Password has been reset."
 msgstr ""
 
-#: app/routes/teacher.py:608
+#: app/routes/teacher.py:644
 msgid "Staff profile updated."
 msgstr ""
 
-#: app/routes/teacher.py:631
+#: app/routes/teacher.py:667
 msgid "Security Violation: You cannot delete your own account."
 msgstr ""
 
-#: app/routes/teacher.py:686
+#: app/routes/teacher.py:729
 #, python-format
 msgid "Account for %(username)s and all associated course data have been purged."
 msgstr ""
 
-#: app/routes/teacher.py:690
+#: app/routes/teacher.py:733
 #, python-format
 msgid "Integrity Error during deletion: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:720
+#: app/routes/teacher.py:763
 msgid "Error: At least one teacher must be assigned to a subject."
 msgstr ""
 
-#: app/routes/teacher.py:728
+#: app/routes/teacher.py:771
 msgid "Error: No valid teachers selected."
 msgstr ""
 
-#: app/routes/teacher.py:759
+#: app/routes/teacher.py:802
 #, python-format
 msgid "Assigned teachers for \"%(subject)s\" updated successfully."
 msgstr ""
 
-#: app/routes/teacher.py:762
+#: app/routes/teacher.py:805
 #, python-format
 msgid "Error updating subject teachers: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:784
+#: app/routes/teacher.py:827
 msgid "Error: Please select a new teacher."
 msgstr ""
 
-#: app/routes/teacher.py:814
+#: app/routes/teacher.py:857
 #, python-format
 msgid "Subject \"%(subject)s\" transferred from %(old)s to %(new)s."
 msgstr ""
 
-#: app/routes/teacher.py:818
+#: app/routes/teacher.py:861
 #, python-format
 msgid "Error transferring subject: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:863
+#: app/routes/teacher.py:906
 msgid "Your message has been sent to the administrators."
 msgstr ""
 
-#: app/routes/teacher.py:910
-msgid "All notifications marked as read."
-msgstr ""
-
-#: app/routes/teacher.py:929
+#: app/routes/teacher.py:972
 msgid "Final exam is now hidden and restricted to Student Codes."
 msgstr ""
 
-#: app/routes/teacher.py:929
+#: app/routes/teacher.py:972
 msgid "Final exam is now public."
 msgstr ""
 
-#: app/routes/teacher.py:933 app/routes/teacher.py:950
+#: app/routes/teacher.py:976 app/routes/teacher.py:993
 #, python-format
 msgid "Error updating restriction: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:946
+#: app/routes/teacher.py:989
 msgid "Lecture quiz is now hidden and restricted to Student Codes."
 msgstr ""
 
-#: app/routes/teacher.py:946
+#: app/routes/teacher.py:989
 msgid "Lecture quiz is now public."
 msgstr ""
 
-#: app/routes/teacher.py:976 app/routes/teacher.py:1092
+#: app/routes/teacher.py:1011
 #, python-format
-msgid "A student with email \"%(email)s\" already exists."
+msgid ""
+"Teacher %(teacher)s upgraded your account to Student while keeping your "
+"8-character code %(code)s."
 msgstr ""
 
-#: app/routes/teacher.py:1033
+#: app/routes/teacher.py:1047
 #, python-format
-msgid "Student \"%(name)s\" created with code %(code)s."
+msgid "New Teacher Assigned: %(teachers)s"
 msgstr ""
 
-#: app/routes/teacher.py:1037
+#: app/routes/teacher.py:1049
 #, python-format
-msgid "Error creating student: %(error)s"
+msgid ""
+"You have been added to %(teachers)s's student roster using your existing "
+"code %(code)s."
 msgstr ""
 
-#: app/routes/teacher.py:1110
-msgid "Student information updated."
-msgstr ""
-
-#: app/routes/teacher.py:1114
+#: app/routes/teacher.py:1154
 #, python-format
-msgid "Error updating student: %(error)s"
+msgid ""
+"Promoted existing Guest \"%(name)s\" to Student (code preserved: "
+"%(code)s) and notified by email."
 msgstr ""
 
-#: app/routes/teacher.py:1131
+#: app/routes/teacher.py:1160
 #, python-format
-msgid "New student code generated: %(code)s"
+msgid ""
+"Existing Student \"%(name)s\" added to selected teacher roster (code: "
+"%(code)s)."
 msgstr ""
 
-#: app/routes/teacher.py:1134
+#: app/routes/teacher.py:1166
+#, python-format
+msgid ""
+"Account \"%(name)s\" (%(code)s) is already linked to the selected "
+"teacher(s)."
+msgstr ""
+
+#: app/routes/teacher.py:1173
+#, python-format
+msgid "Error linking existing account: %(error)s"
+msgstr ""
+
+#: app/routes/teacher.py:1177
+msgid "Both English and Kurdish departments are required for Students."
+msgstr ""
+
+#: app/routes/teacher.py:1237
+#, python-format
+msgid "Student \"%(name)s\" created with 8-char code %(code)s."
+msgstr ""
+
+#: app/routes/teacher.py:1264
+#, python-format
+msgid "Guest \"%(name)s\" created with 8-char code %(code)s."
+msgstr ""
+
+#: app/routes/teacher.py:1279
+#, python-format
+msgid "Error creating account: %(error)s"
+msgstr ""
+
+#: app/routes/teacher.py:1377
+msgid "Select a valid account to add."
+msgstr ""
+
+#: app/routes/teacher.py:1403
+#, python-format
+msgid ""
+"Promoted Guest \"%(name)s\" to Student (code preserved: %(code)s) and "
+"notified them."
+msgstr ""
+
+#: app/routes/teacher.py:1409
+#, python-format
+msgid ""
+"Added Student \"%(name)s\" to teacher roster and sent notification email "
+"(if enabled)."
+msgstr ""
+
+#: app/routes/teacher.py:1414
+#, python-format
+msgid "\"%s\" is already linked to the selected teacher(s)."
+msgstr ""
+
+#: app/routes/teacher.py:1417
+#, python-format
+msgid "Error attaching account: %(error)s"
+msgstr ""
+
+#: app/routes/teacher.py:1439
+#, python-format
+msgid "An account with email \"%(email)s\" already exists."
+msgstr ""
+
+#: app/routes/teacher.py:1457
+msgid "Account information updated."
+msgstr ""
+
+#: app/routes/teacher.py:1461
+#, python-format
+msgid "Error updating account: %(error)s"
+msgstr ""
+
+#: app/routes/teacher.py:1485
+#, python-format
+msgid "Your new 8-character code is: %(code)s"
+msgstr ""
+
+#: app/routes/teacher.py:1499
 #, python-format
 msgid "Error regenerating code: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:1152
-msgid "Student deleted permanently."
+#: app/routes/teacher.py:1525
+msgid "Account deleted permanently."
 msgstr ""
 
-#: app/routes/teacher.py:1159
+#: app/routes/teacher.py:1531
 msgid "Student removed from your roster."
 msgstr ""
 
-#: app/routes/teacher.py:1163
+#: app/routes/teacher.py:1535
 #, python-format
 msgid "Error deleting student: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:1185
+#: app/routes/teacher.py:1557
 msgid "Please select at least one teacher."
 msgstr ""
 
-#: app/routes/teacher.py:1198
+#: app/routes/teacher.py:1577
 #, python-format
 msgid "Teacher assignments updated for \"%(name)s\"."
 msgstr ""
 
-#: app/routes/teacher.py:1201
+#: app/routes/teacher.py:1580
 #, python-format
 msgid "Error updating student teachers: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:1216
+#: app/routes/teacher.py:1595
 msgid "Select at least one student and a target teacher."
 msgstr ""
 
-#: app/routes/teacher.py:1231
+#: app/routes/teacher.py:1619
 #, python-format
 msgid "Shared %(count)s student(s) with %(teacher)s."
 msgstr ""
 
-#: app/routes/teacher.py:1234
+#: app/routes/teacher.py:1622
 #, python-format
 msgid "Error sharing students: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:1251
+#: app/routes/teacher.py:1639
 #, python-format
 msgid "Guest account unlinked from student \"%(name)s\"."
 msgstr ""
 
-#: app/routes/teacher.py:1256
+#: app/routes/teacher.py:1644
 #, python-format
 msgid "No GuestAccount found matching \"%(ident)s\"."
 msgstr ""
 
-#: app/routes/teacher.py:1261
+#: app/routes/teacher.py:1649
 #, python-format
 msgid "Linked Guest history (%(email)s) to student \"%(name)s\"."
 msgstr ""
@@ -1938,11 +2344,11 @@ msgstr ""
 msgid "Error deleting all tools: %(error)s"
 msgstr ""
 
-#: app/templates/about.html:18 app/templates/admin_dashboard.html:310
+#: app/templates/about.html:18
 msgid "Edit About Us & Help"
 msgstr ""
 
-#: app/templates/about.html:39
+#: app/templates/about.html:39 app/templates/base.html:322
 msgid "Help"
 msgstr ""
 
@@ -1955,8 +2361,8 @@ msgid "The administration is currently updating this page."
 msgstr ""
 
 #: app/templates/about.html:62 app/templates/errors/500.html:48
-#: app/templates/errors/500.html:54 app/templates/login.html:75
-#: app/templates/unsubscribe.html:38
+#: app/templates/errors/500.html:54 app/templates/login.html:78
+#: app/templates/portal/access.html:230 app/templates/unsubscribe.html:38
 msgid "Return Home"
 msgstr ""
 
@@ -2004,438 +2410,563 @@ msgstr ""
 msgid "No frequently asked questions have been added yet."
 msgstr ""
 
-#: app/templates/admin_dashboard.html:3
-msgid "Headquarters"
+#: app/templates/admin_dashboard.html:3 app/templates/admin_dashboard.html:12
+msgid "Admin Headquarters"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:18 app/templates/base.html:175
-#: app/templates/teacher/dashboard.html:34
-#: app/templates/teacher/dashboard.html:260
-msgid "Logout"
+#: app/templates/admin_dashboard.html:14
+msgid ""
+"Organized control center for alerts, curriculum, accounts, footer, and "
+"system maintenance."
+msgstr ""
+
+#: app/templates/admin_dashboard.html:18
+msgid "My Teacher View"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:21
+msgid "Analytics"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:24
+msgid "Print Staff Roster"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:34
+msgid "Subjects"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:37
+msgid "Manage Curriculum"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:45
+msgid "Staff & Requests"
+msgstr ""
+
+#: app/templates/admin/feedback.html:21
+#: app/templates/admin/teacher_requests.html:38
+#: app/templates/admin_dashboard.html:49 app/templates/admin_dashboard.html:473
+msgid "Pending"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:53
+msgid "Manage Staff"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:61
+msgid "Students & Guests"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:64
+#: app/templates/teacher/students.html:147
+msgid "Students"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:66
+#: app/templates/teacher/students.html:149
+msgid "Guests"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:74
+msgid "Inbox & Alerts"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:78
+msgid "500s"
+msgstr ""
+
+#: app/templates/admin/guests.html:123 app/templates/admin_dashboard.html:82
+msgid "Feedback"
+msgstr ""
+
+#: app/templates/admin/guests.html:122 app/templates/admin_dashboard.html:84
+msgid "Comments"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:96
+msgid "Overview & Alerts"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:103
+msgid "Subjects & Curriculum"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:110
+msgid "People & Accounts"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:116
+msgid "Site & System"
 msgstr ""
 
 #: app/templates/admin/notifications.html:3
-#: app/templates/admin_dashboard.html:25
+#: app/templates/admin_dashboard.html:132
 msgid "Admin Notifications"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:30
-msgid "View All Notifications"
+#: app/templates/admin_dashboard.html:136
+msgid "Open Notifications Center"
 msgstr ""
 
 #: app/templates/admin/notifications.html:29
-#: app/templates/admin_dashboard.html:39
+#: app/templates/admin_dashboard.html:145
 #, python-format
 msgid "%(count)s New Comment(s)"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:40
+#: app/templates/admin_dashboard.html:146
 msgid "View"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:47
+#: app/templates/admin_dashboard.html:154
 #, python-format
 msgid "%(count)s Pending Request(s)"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:48
+#: app/templates/admin_dashboard.html:155
 msgid "Review"
 msgstr ""
 
-#: app/templates/admin/notifications.html:64
-#: app/templates/admin_dashboard.html:62
+#: app/templates/admin/notifications.html:70
+#: app/templates/admin_dashboard.html:173
 msgid "Error 500"
 msgstr ""
 
-#: app/templates/admin/notifications.html:66
-#: app/templates/admin_dashboard.html:64
+#: app/templates/admin/notifications.html:72
+#: app/templates/admin_dashboard.html:174
+msgid "Automation Rule"
+msgstr ""
+
+#: app/templates/admin/notifications.html:74
+#: app/templates/admin_dashboard.html:175
+msgid "Change Request"
+msgstr ""
+
+#: app/templates/admin/notifications.html:76
+#: app/templates/admin_dashboard.html:176
+msgid "Portal Message"
+msgstr ""
+
+#: app/templates/admin/notifications.html:78
+#: app/templates/admin_dashboard.html:177
 msgid "Teacher Message"
 msgstr ""
 
-#: app/templates/admin/notifications.html:68
-#: app/templates/admin_dashboard.html:66
+#: app/templates/admin/notifications.html:80
+#: app/templates/admin_dashboard.html:178
 msgid "Signup Request"
 msgstr ""
 
 #: app/templates/admin/notifications.html:39
-#: app/templates/admin/notifications.html:70
-#: app/templates/admin_dashboard.html:68 app/templates/admin_dashboard.html:225
+#: app/templates/admin/notifications.html:82
+#: app/templates/admin_dashboard.html:179
+#: app/templates/admin_dashboard.html:572
 msgid "User Feedback"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:70
+#: app/templates/admin_dashboard.html:180
 msgid "New Comment"
 msgstr ""
 
-#: app/templates/admin/comments.html:106
-#: app/templates/admin/notifications.html:87
-#: app/templates/admin_dashboard.html:79
-#: app/templates/teacher/dashboard.html:319
-#: app/templates/teacher/dashboard.html:348
+#: app/templates/admin/comments.html:108
+#: app/templates/admin/notifications.html:99
+#: app/templates/admin_dashboard.html:188
+#: app/templates/portal/dashboard.html:210
+#: app/templates/teacher/dashboard.html:338
+#: app/templates/teacher/dashboard.html:367
+#: app/templates/teacher/dashboard.html:396
+#: app/templates/teacher/dashboard.html:425
 msgid "Mark as Read"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:85
-#: app/templates/teacher/dashboard.html:325
-#: app/templates/teacher/dashboard.html:354
+#: app/templates/admin_dashboard.html:194
+#: app/templates/teacher/dashboard.html:344
+#: app/templates/teacher/dashboard.html:373
+#: app/templates/teacher/dashboard.html:402
+#: app/templates/teacher/dashboard.html:431
 msgid "Dismiss"
 msgstr ""
 
-#: app/templates/admin/notifications.html:76
-#: app/templates/admin_dashboard.html:92
-#: app/templates/teacher/dashboard.html:311
+#: app/templates/admin/notifications.html:88
+#: app/templates/admin_dashboard.html:201
+#: app/templates/teacher/dashboard.html:330
 #: app/templates/teacher/notifications.html:40
 msgid "From"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:100
+#: app/templates/admin_dashboard.html:209
 msgid "Review Request"
 msgstr ""
 
-#: app/templates/admin/comments.html:99
-#: app/templates/admin/notifications.html:105
-#: app/templates/admin_dashboard.html:105 app/templates/index.html:114
-#: app/templates/teacher/dashboard.html:365
-#: app/templates/teacher/notifications.html:86
+#: app/templates/admin/comments.html:101
+#: app/templates/admin/notifications.html:117
+#: app/templates/admin_dashboard.html:214 app/templates/index.html:123
+#: app/templates/teacher/dashboard.html:442
+#: app/templates/teacher/notifications.html:134
 msgid "View Lesson"
 msgstr ""
 
-#: app/templates/admin/notifications.html:116
-#: app/templates/admin_dashboard.html:113
-#: app/templates/teacher/notifications.html:96
+#: app/templates/admin/notifications.html:128
+#: app/templates/admin_dashboard.html:221
+#: app/templates/teacher/notifications.html:144
 msgid "No new notifications"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:120
-msgid "Open Notifications Center"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:129
+#: app/templates/admin_dashboard.html:233
 msgid "Message Teachers"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:140
+#: app/templates/admin_dashboard.html:244
 msgid "e.g., Schedule Update"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:144
+#: app/templates/admin_dashboard.html:248
 msgid "Write your message to the teacher(s)..."
 msgstr ""
 
-#: app/templates/admin_dashboard.html:160
-#: app/templates/teacher/dashboard.html:109
-msgid "Edit My Profile"
+#: app/templates/admin_dashboard.html:260
+msgid "Quick Hubs"
 msgstr ""
 
-#: app/templates/admin/edit_teacher.html:56
-#: app/templates/admin_dashboard.html:185
-#: app/templates/admin_dashboard.html:625
-#: app/templates/teacher/dashboard.html:152
-msgid "Optional short bio..."
+#: app/templates/admin/feedback.html:3 app/templates/admin_dashboard.html:264
+#: app/templates/admin_dashboard.html:733
+msgid "User Feedback & Replies"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:188
-#: app/templates/teacher/dashboard.html:157
-msgid "Public Profile Privacy"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:213
-msgid "Admin Email Alerts"
-msgstr ""
-
-#: app/templates/admin/edit_teacher.html:138
-#: app/templates/admin_dashboard.html:219
-#: app/templates/teacher/dashboard.html:188
-msgid "Delivery Mode"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:224
-msgid "Server Errors (500)"
-msgstr ""
-
-#: app/templates/admin/teacher_requests.html:8
-#: app/templates/admin_dashboard.html:226
-msgid "Teacher Signup Requests"
-msgstr ""
-
-#: app/templates/admin/notifications.html:40
-#: app/templates/admin_dashboard.html:227
-msgid "Teacher Messages"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:228
-#: app/templates/admin_dashboard.html:281
+#: app/templates/admin_dashboard.html:267
+#: app/templates/admin_dashboard.html:575
+#: app/templates/admin_dashboard.html:758
 msgid "Lecture Comments"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:229
-msgid "Account Change Requests"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:230
-msgid "Portal Messages"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:231
-msgid "Backup Alerts"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:232
-msgid "Lectures Added"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:233
-msgid "Lectures Edited"
-msgstr ""
-
-#: app/templates/admin/notifications.html:44
-#: app/templates/admin_dashboard.html:234
-msgid "Questions Added"
-msgstr ""
-
-#: app/templates/admin/notifications.html:45
-#: app/templates/admin_dashboard.html:235
-msgid "Questions Edited"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:237
-msgid "Email me when:"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:251
-#: app/templates/teacher/dashboard.html:195
-msgid "Leave empty to keep current"
-msgstr ""
-
-#: app/templates/admin/edit_teacher.html:123
-#: app/templates/admin_dashboard.html:260
-msgid "View Public Profile"
-msgstr ""
-
 #: app/templates/admin_dashboard.html:271
-msgid "System Management"
+msgid "Footer Contacts & Layout"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:275
-msgid "Detailed Statistics"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:278 app/templates/teacher/students.html:3
-msgid "Manage Students"
-msgstr ""
-
-#: app/templates/admin/teacher_requests.html:3
-#: app/templates/admin_dashboard.html:285
-msgid "Teacher Requests"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:289
-msgid "Notifications Hub"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:293
-msgid "Automated Emails & Settings"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:296
-msgid "Error Tracker (500)"
-msgstr ""
-
-#: app/templates/admin/security.html:3 app/templates/admin/security.html:9
-#: app/templates/admin_dashboard.html:300
-msgid "Security & Audit Log"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:304
-msgid "System Commands"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:307 app/templates/toolbase.html:3
-#: app/templates/toolbase.html:17
-msgid "Tool Base"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:317
-msgid "Download Full Backup (.zip)"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:324
-msgid "Restore System"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:333
+#: app/templates/admin_dashboard.html:288
 msgid "Create New Subject"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:346
+#: app/templates/admin_dashboard.html:301
 msgid "URL Slug"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:351
+#: app/templates/admin_dashboard.html:305
 msgid "Primary Teacher"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:355
+#: app/templates/admin_dashboard.html:309
 msgid "Additional Teachers (Optional)"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:376
+#: app/templates/admin_dashboard.html:321
+msgid "Brief summary..."
+msgstr ""
+
+#: app/templates/admin_dashboard.html:327
 msgid "Initialize Subject"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:391
-msgid "Global Subject Control"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:393
-msgid "My Teacher View"
-msgstr ""
-
-#: app/templates/admin_dashboard.html:424
-#: app/templates/teacher/dashboard.html:429
+#: app/templates/admin_dashboard.html:360
+#: app/templates/teacher/dashboard.html:503
 msgid "Public"
 msgstr ""
 
-#: app/templates/admin/stats.html:192 app/templates/admin_dashboard.html:426
-#: app/templates/page.html:33 app/templates/teacher/dashboard.html:431
-#: app/templates/teacher/dashboard.html:514
+#: app/templates/admin/edit_about.html:296 app/templates/admin/stats.html:192
+#: app/templates/admin_dashboard.html:362 app/templates/page.html:33
+#: app/templates/teacher/dashboard.html:505
+#: app/templates/teacher/dashboard.html:588
 #: app/templates/teacher/stats.html:151
 msgid "Hidden"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:432
-#: app/templates/teacher/dashboard.html:437
+#: app/templates/admin_dashboard.html:366
+#: app/templates/teacher/dashboard.html:511
 msgid "Hide"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:434
-#: app/templates/teacher/dashboard.html:439
+#: app/templates/admin_dashboard.html:367
+#: app/templates/teacher/dashboard.html:513
 msgid "Show"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:445
+#: app/templates/admin_dashboard.html:376
 msgid "Assign Teachers"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:464
+#: app/templates/admin_dashboard.html:393
 msgid "Save Teachers"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:475
+#: app/templates/admin_dashboard.html:403
 msgid "Transfer to..."
 msgstr ""
 
-#: app/templates/admin_dashboard.html:483
+#: app/templates/admin_dashboard.html:411
 msgid "Transfer this subject to another teacher?"
 msgstr ""
 
 #: app/templates/admin/errors.html:11 app/templates/admin/errors.html:27
 #: app/templates/admin/errors.html:44 app/templates/admin/errors.html:95
-#: app/templates/admin_dashboard.html:491
+#: app/templates/admin_dashboard.html:419
+#: app/templates/portal/dashboard.html:228
 msgid "Open"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:494
-msgid "Edit Subject"
-msgstr ""
-
-#: app/templates/admin/emails.html:221 app/templates/admin_dashboard.html:495
-#: app/templates/subject.html:103 app/templates/teacher/students.html:204
+#: app/templates/admin/emails.html:228 app/templates/admin_dashboard.html:422
+#: app/templates/subject.html:103 app/templates/teacher/students.html:258
 msgid "Edit"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:506
-msgid "Admin Headquarters"
+#: app/templates/admin_dashboard.html:431
+msgid "No subjects created yet."
 msgstr ""
 
-#: app/templates/admin_dashboard.html:510
-msgid "Print Staff Roster"
+#: app/templates/admin_dashboard.html:450 app/templates/teacher/students.html:3
+msgid "Manage Students"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:518
-msgid "Teaching Staff"
+#: app/templates/admin_dashboard.html:451
+msgid "Enrolled"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:525 app/templates/teacher/stats.html:104
-msgid "Name"
+#: app/templates/admin_dashboard.html:461
+msgid "Guest Accounts"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:527
-#: app/templates/teacher/dashboard.html:277
-msgid "Subjects Assigned"
+#: app/templates/admin_dashboard.html:462
+msgid "Registered"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:530
-msgid "Manual Password"
+#: app/templates/admin/teacher_requests.html:3
+#: app/templates/admin_dashboard.html:472
+msgid "Teacher Requests"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:533
-#: app/templates/teacher/private_builder.html:66
-#: app/templates/teacher/students.html:129
-msgid "Actions"
+#: app/templates/admin_dashboard.html:483
+#: app/templates/teacher/dashboard.html:124
+msgid "Edit My Profile"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:544
-msgid "ADMIN"
+#: app/templates/admin_dashboard.html:494
+msgid "Edit My Profile & Email Mirroring Preferences"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:554
-msgid "None"
+#: app/templates/admin_dashboard.html:531
+msgid "Public Profile & Messaging Privacy"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:568
-msgid "Edit Profile"
+#: app/templates/admin_dashboard.html:561
+msgid "Admin Email Alerts"
 msgstr ""
 
+#: app/templates/admin_dashboard.html:571
+msgid "Server Errors (500)"
+msgstr ""
+
+#: app/templates/admin/teacher_requests.html:8
 #: app/templates/admin_dashboard.html:573
-msgid "View Dashboard As..."
+msgid "Teacher Signup Requests"
 msgstr ""
 
-#: app/templates/admin/errors.html:121
-#: app/templates/admin/notifications.html:94
-#: app/templates/admin/teacher_requests.html:78
-#: app/templates/admin_dashboard.html:578 app/templates/subject.html:105
-#: app/templates/teacher/dashboard.html:409
-#: app/templates/teacher/private_builder.html:106
-#: app/templates/teacher/students.html:215
-msgid "Delete"
+#: app/templates/admin/notifications.html:43
+#: app/templates/admin_dashboard.html:574
+msgid "Teacher Messages"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:576
+msgid "Account Change Requests"
+msgstr ""
+
+#: app/templates/admin/notifications.html:41
+#: app/templates/admin_dashboard.html:577
+msgid "Portal Messages"
 msgstr ""
 
 #: app/templates/admin_dashboard.html:578
-msgid "This removes all their subjects and questions!"
+msgid "Backup Alerts"
 msgstr ""
 
 #: app/templates/admin_dashboard.html:579
+msgid "Lectures Added"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:580
+msgid "Lectures Edited"
+msgstr ""
+
+#: app/templates/admin/notifications.html:47
+#: app/templates/admin_dashboard.html:581
+msgid "Questions Added"
+msgstr ""
+
+#: app/templates/admin/notifications.html:48
+#: app/templates/admin_dashboard.html:582
+msgid "Questions Edited"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:608
+msgid "Teaching Staff"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:614 app/templates/teacher/stats.html:104
+msgid "Name"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:616
+#: app/templates/teacher/dashboard.html:296
+msgid "Subjects Assigned"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:617
+msgid "Manual Password"
+msgstr ""
+
+#: app/templates/admin/guests.html:100 app/templates/admin_dashboard.html:618
+#: app/templates/teacher/private_builder.html:106
+#: app/templates/teacher/students.html:184
+msgid "Actions"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:627
+msgid "ADMIN"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:630
+msgid "Messages Off"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:639
+msgid "None"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:648
+msgid "Edit Profile"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:651
+msgid "View Dashboard As..."
+msgstr ""
+
+#: app/templates/admin/errors.html:121 app/templates/admin/guests.html:152
+#: app/templates/admin/notifications.html:106
+#: app/templates/admin/teacher_requests.html:78
+#: app/templates/admin_dashboard.html:654
+#: app/templates/portal/dashboard.html:217 app/templates/subject.html:104
+#: app/templates/teacher/dashboard.html:484
+#: app/templates/teacher/private_builder.html:181
+#: app/templates/teacher/students.html:269
+msgid "Delete"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:654
+msgid "This removes all their subjects and questions!"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:654
 msgid "Delete Account"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:587
-msgid ""
-"No staff members found. Use the\n"
-"                                form below to add the first teacher."
+#: app/templates/admin_dashboard.html:660
+msgid "No staff members found."
 msgstr ""
 
-#: app/templates/admin_dashboard.html:599
+#: app/templates/admin_dashboard.html:671
 msgid "Quick Register Staff"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:607
+#: app/templates/admin_dashboard.html:679
 msgid "Kurdish Name"
 msgstr ""
 
-#: app/templates/admin_dashboard.html:631
+#: app/templates/admin/edit_teacher.html:56
+#: app/templates/admin_dashboard.html:697
+#: app/templates/teacher/dashboard.html:167
+msgid "Optional short bio..."
+msgstr ""
+
+#: app/templates/admin_dashboard.html:703
 msgid "Admin?"
 msgstr ""
 
-#: app/templates/base.html:13
+#: app/templates/admin_dashboard.html:724
+msgid "Content, Help & Footer"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:727
+msgid "Edit About Us, Help & FAQs"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:730
+msgid "Manage Footer Contacts & Layout"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:736 app/templates/toolbase.html:3
+#: app/templates/toolbase.html:17
+msgid "Tool Base"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:745
+msgid "Communications & Analytics"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:748
+msgid "Detailed Statistics & Export"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:751
+msgid "Automated Emails & Settings"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:754
+msgid "Notifications Hub"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:768
+msgid "Security & Diagnostics"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:771
+msgid "Error Tracker (500)"
+msgstr ""
+
+#: app/templates/admin/security.html:3 app/templates/admin/security.html:9
+#: app/templates/admin_dashboard.html:775
+msgid "Security & Audit Log"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:778
+msgid "System Commands"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:787
+msgid "Backup & Disaster Recovery"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:790
+msgid "Download Full Backup (.zip)"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:793
+msgid "Restore / Auto-Backup / Wipe System"
+msgstr ""
+
+#: app/templates/admin_dashboard.html:796 app/templates/base.html:175
+#: app/templates/teacher/dashboard.html:34
+#: app/templates/teacher/dashboard.html:279
+msgid "Logout"
+msgstr ""
+
+#: app/templates/base.html:13 app/templates/base.html:319
 msgid "StatInfoPRO"
 msgstr ""
 
-#: app/templates/base.html:147
+#: app/templates/base.html:147 app/templates/base.html:544
 msgid "Tools"
 msgstr ""
 
-#: app/templates/base.html:149
+#: app/templates/base.html:149 app/templates/base.html:540
 msgid "Stats"
 msgstr ""
 
@@ -2443,125 +2974,54 @@ msgstr ""
 msgid "Teacher Dash"
 msgstr ""
 
-#: app/templates/base.html:221 app/templates/base.html:235
-#: app/templates/base.html:244
-msgid "Send Feedback"
+#: app/templates/base.html:181
+msgid "My Account"
 msgstr ""
 
-#: app/templates/base.html:223
+#: app/templates/base.html:188 app/templates/portal/dashboard.html:73
+msgid "Sign Out"
+msgstr ""
+
+#: app/templates/base.html:239
 msgid ""
-"Share suggestions, report issues, or send feedback to the site "
-"administrators."
+"Official contact channels, social profiles, and direct administrator "
+"feedback."
 msgstr ""
 
-#: app/templates/base.html:233 app/templates/base.html:242
-msgid "Write your feedback (English or Kurdish)..."
+#: app/templates/base.html:321
+msgid "About"
 msgstr ""
 
-#: app/templates/base.html:266
-msgid "Complete Your Feedback Details"
+#: app/templates/base.html:323 app/templates/base.html:553
+msgid "Portal"
 msgstr ""
 
-#: app/templates/base.html:274 app/templates/page.html:347
-msgid "Enter My Details"
-msgstr ""
-
-#: app/templates/base.html:278 app/templates/page.html:351
-msgid "Use My 8-Char Code"
-msgstr ""
-
-#: app/templates/base.html:288 app/templates/page.html:360
-msgid "Enter your name"
-msgstr ""
-
-#: app/templates/base.html:300 app/templates/exam.html:93
-#: app/templates/page.html:371 app/templates/teacher/dashboard.html:66
-#: app/templates/teacher_apply.html:46
-msgid "Send 6-Digit Code"
-msgstr ""
-
-#: app/templates/base.html:309 app/templates/page.html:380
-#: app/templates/teacher_apply.html:55
-msgid "Email Verification Code (6 Digits)"
-msgstr ""
-
-#: app/templates/base.html:313 app/templates/page.html:384
-#: app/templates/teacher_apply.html:58
-msgid "Enter the 6-digit code sent to your email"
-msgstr ""
-
-#: app/templates/base.html:324 app/templates/page.html:395
-msgid "About You / Personality"
-msgstr ""
-
-#: app/templates/base.html:325 app/templates/exam.html:71
-#: app/templates/page.html:396
-msgid "Optional"
-msgstr ""
-
-#: app/templates/base.html:329 app/templates/page.html:398
-msgid "Optional: share your interests, hobbies, or personality..."
-msgstr ""
-
-#: app/templates/base.html:333 app/templates/page.html:402
-msgid ""
-"An 8-character Guest Code will be emailed to you automatically so you can"
-" reuse it across Comments, Feedback, and Public Exams."
-msgstr ""
-
-#: app/templates/base.html:339 app/templates/page.html:408
-msgid "Your 8-Char Guest Code"
-msgstr ""
-
-#: app/templates/base.html:343
-msgid "Enter your 8-character code"
-msgstr ""
-
-#: app/templates/base.html:345 app/templates/exam.html:121
-#: app/templates/page.html:414
-msgid "Forgot your 8-char code? Resend it to your email:"
-msgstr ""
-
-#: app/templates/base.html:350 app/templates/exam.html:126
-#: app/templates/page.html:419
-msgid "Resend Code"
-msgstr ""
-
-#: app/templates/admin/edit_about.html:131
-#: app/templates/admin/edit_about.html:266
-#: app/templates/admin/edit_teacher.html:145 app/templates/base.html:358
-#: app/templates/page.html:427 app/templates/teacher/builder.html:306
-#: app/templates/teacher/builder.html:375
-#: app/templates/teacher/edit_student.html:47 app/templates/toolbase.html:220
-msgid "Cancel"
-msgstr ""
-
-#: app/templates/base.html:360
-msgid "Submit Feedback"
-msgstr ""
-
-#: app/templates/base.html:491
+#: app/templates/base.html:408
 msgid "Sending 6-digit verification code..."
 msgstr ""
 
-#: app/templates/base.html:508
-msgid "Resend My Code"
-msgstr ""
-
-#: app/templates/base.html:515
+#: app/templates/base.html:421
 msgid "Failed to send verification code."
 msgstr ""
 
-#: app/templates/base.html:519
+#: app/templates/base.html:425
 msgid "Network error while sending code."
 msgstr ""
 
-#: app/templates/base.html:551
+#: app/templates/base.html:457
 msgid "Error resending code."
 msgstr ""
 
-#: app/templates/base.html:554
+#: app/templates/base.html:460
 msgid "Network error while resending code."
+msgstr ""
+
+#: app/templates/admin/feedback.html:41 app/templates/base.html:549
+msgid "Staff"
+msgstr ""
+
+#: app/templates/base.html:557 app/templates/portal/access.html:75
+msgid "Sign In"
 msgstr ""
 
 #: app/templates/exam.html:14
@@ -2572,112 +3032,144 @@ msgstr ""
 msgid "Participant Information"
 msgstr ""
 
-#: app/templates/exam.html:38
+#: app/templates/exam.html:37
 msgid "Verified Student"
 msgstr ""
 
-#: app/templates/admin/stats.html:63 app/templates/exam.html:49
-msgid "Visitor / Guest"
+#: app/templates/admin/feedback.html:37 app/templates/admin/stats.html:201
+#: app/templates/exam.html:50 app/templates/portal/dashboard.html:14
+#: app/templates/teacher/edit_student.html:16
+#: app/templates/teacher/stats.html:160 app/templates/teacher/students.html:199
+#: app/templates/teacher/students.html:328
+msgid "Student"
 msgstr ""
 
-#: app/templates/exam.html:54
-msgid "Guest Exam Code"
+#: app/templates/exam.html:62
+msgid "Staff Preview"
 msgstr ""
 
-#: app/templates/exam.html:59
-msgid "I have a Student Code"
-msgstr ""
-
-#: app/templates/exam.html:70
-msgid "Name (Optional)"
-msgstr ""
-
-#: app/templates/exam.html:101
-msgid "Email Verification Code"
-msgstr ""
-
-#: app/templates/exam.html:104 app/templates/teacher/dashboard.html:74
-msgid "6-digit code"
-msgstr ""
-
-#: app/templates/exam.html:110
-msgid ""
-"Your unified 8-character Guest Code will be emailed automatically after "
-"submitting (separate from Student Codes)."
-msgstr ""
-
-#: app/templates/exam.html:116
-msgid "8-Char Guest Code"
-msgstr ""
-
-#: app/templates/exam.html:119
-msgid "Enter your 8-character Guest Code"
-msgstr ""
-
-#: app/templates/exam.html:135 app/templates/exam_gate.html:22
+#: app/templates/exam.html:68 app/templates/exam_gate.html:29
 msgid "Student Code"
 msgstr ""
 
-#: app/templates/exam.html:139
-msgid "Enter your 8+ character Student Code"
+#: app/templates/exam.html:71
+msgid "Enter your 8-character Code"
 msgstr ""
 
-#: app/templates/exam.html:178
+#: app/templates/exam.html:109
 msgid "No Questions Found"
 msgstr ""
 
-#: app/templates/exam.html:179
+#: app/templates/exam.html:110
 msgid "There are no questions assigned to this exam/lecture yet."
 msgstr ""
 
-#: app/templates/exam.html:180
+#: app/templates/exam.html:111
 msgid "Go Back"
 msgstr ""
 
-#: app/templates/exam.html:187
+#: app/templates/exam.html:118
 msgid "Submit Exam"
 msgstr ""
 
-#: app/templates/exam.html:199
+#: app/templates/exam.html:130
 msgid "Submitting Exam..."
 msgstr ""
 
-#: app/templates/exam.html:200
+#: app/templates/exam.html:131
 msgid "Connecting to server..."
 msgstr ""
 
-#: app/templates/exam.html:202
+#: app/templates/exam.html:133
 msgid "DO NOT REFRESH THE PAGE"
 msgstr ""
 
-#: app/templates/exam.html:301
+#: app/templates/exam.html:232
 msgid "Are you sure you want to submit your answers?"
 msgstr ""
 
-#: app/templates/exam.html:319
+#: app/templates/exam.html:250
 msgid "Server verified. Uploading answers..."
 msgstr ""
 
-#: app/templates/exam.html:325
+#: app/templates/exam.html:256
 msgid "Waking up server (this may take 20s)..."
 msgstr ""
 
-#: app/templates/exam_gate.html:13
+#: app/templates/exam_gate.html:19
 msgid ""
 "This exam/quiz is restricted to authorized students. Enter your unique "
 "8-character Student Code assigned by your teacher to unlock it."
 msgstr ""
 
-#: app/templates/exam_gate.html:24
+#: app/templates/exam_gate.html:31
 msgid "e.g., K7M4P9X2"
 msgstr ""
 
-#: app/templates/exam_gate.html:28 app/templates/teacher/dashboard.html:458
+#: app/templates/exam_gate.html:35 app/templates/teacher/dashboard.html:532
 msgid "Unlock Exam"
 msgstr ""
 
-#: app/templates/exam_gate.html:31 app/templates/page.html:24
+#: app/templates/exam_gate.html:38 app/templates/page.html:24
 msgid "Back to Subject"
+msgstr ""
+
+#: app/templates/feedback.html:3 app/templates/portal/dashboard.html:345
+msgid "Send Feedback"
+msgstr ""
+
+#: app/templates/feedback.html:13
+msgid "Share Your Feedback"
+msgstr ""
+
+#: app/templates/feedback.html:16
+msgid ""
+"Send suggestions, report bugs, or leave notes directly for the site "
+"administrators."
+msgstr ""
+
+#: app/templates/feedback.html:20
+msgid "Back Home"
+msgstr ""
+
+#: app/templates/feedback.html:28
+msgid "Write Feedback"
+msgstr ""
+
+#: app/templates/feedback.html:47
+msgid "Your Feedback or Suggestion"
+msgstr ""
+
+#: app/templates/feedback.html:51
+msgid "Write your thoughts, suggestions, or any issue you noticed..."
+msgstr ""
+
+#: app/templates/feedback.html:52
+msgid "Maximum 2000 characters."
+msgstr ""
+
+#: app/templates/feedback.html:56
+msgid "Submit Feedback"
+msgstr ""
+
+#: app/templates/feedback.html:66
+msgid "Your Submitted Feedback & Admin Replies"
+msgstr ""
+
+#: app/templates/feedback.html:74 app/templates/portal/dashboard.html:355
+msgid "Page:"
+msgstr ""
+
+#: app/templates/feedback.html:81 app/templates/portal/dashboard.html:362
+msgid "Administrator Reply"
+msgstr ""
+
+#: app/templates/feedback.html:90 app/templates/portal/dashboard.html:368
+msgid "Awaiting Admin Reply"
+msgstr ""
+
+#: app/templates/feedback.html:98
+msgid "You have not submitted any feedback yet."
 msgstr ""
 
 #: app/templates/forgot_password.html:3 app/templates/forgot_password.html:12
@@ -2720,27 +3212,36 @@ msgstr ""
 msgid "Clear Search"
 msgstr ""
 
-#: app/templates/index.html:50 app/templates/login.html:3
+#: app/templates/index.html:52
+msgid "My Portal"
+msgstr ""
+
+#: app/templates/index.html:56
+msgid "Student & Guest Portal"
+msgstr ""
+
+#: app/templates/index.html:59 app/templates/login.html:3
+#: app/templates/portal/access.html:228
 msgid "Staff Login"
 msgstr ""
 
-#: app/templates/index.html:79
+#: app/templates/index.html:88
 msgid "Enter Classroom"
 msgstr ""
 
-#: app/templates/index.html:91
+#: app/templates/index.html:100
 msgid "No Subjects Yet"
 msgstr ""
 
-#: app/templates/index.html:92
+#: app/templates/index.html:101
 msgid "Teachers have not added any courses yet. Please check back later."
 msgstr ""
 
-#: app/templates/index.html:102
+#: app/templates/index.html:111
 msgid "Matching Lessons"
 msgstr ""
 
-#: app/templates/index.html:121
+#: app/templates/index.html:130
 msgid "No individual lessons found matching your query."
 msgstr ""
 
@@ -2757,6 +3258,10 @@ msgid "Forgot Password?"
 msgstr ""
 
 #: app/templates/login.html:73
+msgid "Guest & Student Account Portal"
+msgstr ""
+
+#: app/templates/login.html:76
 msgid "Apply for a Teacher Account"
 msgstr ""
 
@@ -2782,73 +3287,79 @@ msgstr ""
 msgid "Learning Resources"
 msgstr ""
 
-#: app/templates/page.html:115 app/templates/teacher/builder.html:402
+#: app/templates/page.html:118 app/templates/teacher/builder.html:354
 msgid "Open in New Tab"
 msgstr ""
 
-#: app/templates/page.html:146
+#: app/templates/page.html:149
 msgid "Lecture Discussion"
 msgstr ""
 
-#: app/templates/page.html:149
+#: app/templates/page.html:152
 msgid "Show / Add Comments"
 msgstr ""
 
-#: app/templates/page.html:164
+#: app/templates/page.html:167
 msgid "Staff Direct Post"
 msgstr ""
 
-#: app/templates/page.html:167
-msgid "Write your comment as a teacher (no personal details required)..."
+#: app/templates/page.html:170
+msgid "Write your comment as a teacher..."
 msgstr ""
 
-#: app/templates/page.html:171 app/templates/page.html:187
+#: app/templates/page.html:174 app/templates/page.html:196
 msgid "Send Comment"
 msgstr ""
 
-#: app/templates/page.html:183
+#: app/templates/page.html:192
 msgid "Write your question or thoughts about this lecture..."
 msgstr ""
 
-#: app/templates/admin/comments.html:88 app/templates/page.html:222
+#: app/templates/page.html:204
+msgid "Sign In to Join the Discussion"
+msgstr ""
+
+#: app/templates/page.html:206
+msgid ""
+"Log in with your email and 8-character code (or create a free Guest "
+"account) to post a comment on this lecture."
+msgstr ""
+
+#: app/templates/page.html:210
+msgid "Sign In / Sign Up to Comment"
+msgstr ""
+
+#: app/templates/admin/comments.html:90 app/templates/page.html:244
 msgid "Born"
 msgstr ""
 
-#: app/templates/admin/teacher_requests.html:33 app/templates/page.html:226
+#: app/templates/admin/teacher_requests.html:33 app/templates/page.html:248
 #: app/templates/teacher_profile.html:48
 msgid "Age"
 msgstr ""
 
-#: app/templates/page.html:238
+#: app/templates/page.html:260
 msgid "Reply"
 msgstr ""
 
-#: app/templates/admin/comments.html:111 app/templates/page.html:243
+#: app/templates/admin/comments.html:113 app/templates/page.html:265
 msgid "Delete this comment?"
 msgstr ""
 
-#: app/templates/page.html:245
+#: app/templates/page.html:267
 msgid "Delete Comment"
 msgstr ""
 
-#: app/templates/page.html:284
+#: app/templates/page.html:306
 msgid "Delete this reply?"
 msgstr ""
 
-#: app/templates/page.html:306
+#: app/templates/page.html:328
 msgid "Write a teacher reply..."
 msgstr ""
 
-#: app/templates/page.html:317
-msgid "No comments yet. Be the first to share your thoughts!"
-msgstr ""
-
 #: app/templates/page.html:339
-msgid "Before Posting Your Comment"
-msgstr ""
-
-#: app/templates/page.html:412
-msgid "Enter your 8-character guest code"
+msgid "No comments yet. Be the first to share your thoughts!"
 msgstr ""
 
 #: app/templates/reset_password.html:3
@@ -2925,15 +3436,15 @@ msgid "Detailed Breakdown"
 msgstr ""
 
 #: app/templates/admin/stats.html:88 app/templates/admin/stats.html:121
-#: app/templates/admin/stats.html:145 app/templates/admin/stats.html:235
-#: app/templates/stats.html:73 app/templates/stats.html:111
-#: app/templates/teacher/stats.html:57 app/templates/teacher/stats.html:108
-#: app/templates/teacher/stats.html:187
+#: app/templates/admin/stats.html:145 app/templates/admin/stats.html:238
+#: app/templates/portal/dashboard.html:102 app/templates/stats.html:73
+#: app/templates/stats.html:111 app/templates/teacher/stats.html:57
+#: app/templates/teacher/stats.html:108 app/templates/teacher/stats.html:190
 msgid "Average Score"
 msgstr ""
 
-#: app/templates/admin/stats.html:224 app/templates/stats.html:84
-#: app/templates/teacher/stats.html:176
+#: app/templates/admin/stats.html:227 app/templates/stats.html:84
+#: app/templates/teacher/stats.html:179
 msgid "No exam data available yet."
 msgstr ""
 
@@ -2977,82 +3488,85 @@ msgstr ""
 msgid "Direct Quiz Link"
 msgstr ""
 
-#: app/templates/subject.html:105
+#: app/templates/subject.html:104
 msgid "Delete this page?"
 msgstr ""
 
-#: app/templates/subject.html:115
+#: app/templates/subject.html:114
 msgid "No study materials available yet."
 msgstr ""
 
-#: app/templates/subject.html:128
+#: app/templates/subject.html:127
 msgid "Class Exam"
 msgstr ""
 
-#: app/templates/subject.html:132
+#: app/templates/subject.html:131
 msgid "Hidden (Student Code Required)"
 msgstr ""
 
-#: app/templates/subject.html:137
+#: app/templates/subject.html:136
 msgid ""
 "The exam is active. You will be graded immediately upon\n"
 "                    submission."
 msgstr ""
 
-#: app/templates/subject.html:141
+#: app/templates/subject.html:140
 msgid "Take Final Exam"
 msgstr ""
 
-#: app/templates/subject.html:148
+#: app/templates/subject.html:147
 msgid "Make Exam Public"
 msgstr ""
 
-#: app/templates/subject.html:148
+#: app/templates/subject.html:147
 msgid "Make Exam Student-Only (Hidden)"
 msgstr ""
 
-#: app/templates/subject.html:154
+#: app/templates/subject.html:153
 msgid "No exams available yet."
 msgstr ""
 
-#: app/templates/subject.html:155
+#: app/templates/subject.html:154
 msgid "Exam Closed"
 msgstr ""
 
-#: app/templates/subject.html:165
+#: app/templates/subject.html:164
 msgid "Question Bank"
 msgstr ""
 
-#: app/templates/subject.html:176
+#: app/templates/subject.html:172
+msgid "Ans:"
+msgstr ""
+
+#: app/templates/subject.html:175
 msgid "Lecture Specific"
 msgstr ""
 
-#: app/templates/subject.html:177
+#: app/templates/subject.html:176
 msgid "Lec"
 msgstr ""
 
-#: app/templates/subject.html:184
+#: app/templates/subject.html:182
 msgid "Delete?"
 msgstr ""
 
-#: app/templates/subject.html:189
+#: app/templates/subject.html:187
 msgid "No questions yet."
 msgstr ""
 
-#: app/templates/subject.html:194
+#: app/templates/subject.html:192
 msgid "and"
 msgstr ""
 
-#: app/templates/subject.html:194
+#: app/templates/subject.html:192
 msgid "more"
 msgstr ""
 
-#: app/templates/subject.html:201
+#: app/templates/subject.html:199
 msgid "Manage Questions (Bulk Editor)"
 msgstr ""
 
-#: app/templates/subject.html:205 app/templates/teacher/builder.html:25
-#: app/templates/teacher/dashboard.html:513
+#: app/templates/subject.html:203 app/templates/teacher/dashboard.html:587
 #: app/templates/teacher/private_builder.html:3
 msgid "Hidden Exams & Links"
 msgstr ""
@@ -3077,6 +3591,18 @@ msgstr ""
 
 #: app/templates/teacher_apply.html:35
 msgid "نموونە: د. ئارام حەسەن"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:66 app/templates/teacher_apply.html:46
+msgid "Send 6-Digit Code"
+msgstr ""
+
+#: app/templates/teacher_apply.html:55
+msgid "Email Verification Code (6 Digits)"
+msgstr ""
+
+#: app/templates/teacher_apply.html:58
+msgid "Enter the 6-digit code sent to your email"
 msgstr ""
 
 #: app/templates/teacher_apply.html:86
@@ -3117,6 +3643,7 @@ msgstr ""
 msgid "Subjects Taught"
 msgstr ""
 
+#: app/templates/admin/emails.html:636 app/templates/admin/emails.html:689
 #: app/templates/teacher_profile.html:89
 msgid "Back"
 msgstr ""
@@ -3125,7 +3652,7 @@ msgstr ""
 msgid "External Links & Tools"
 msgstr ""
 
-#: app/templates/toolbase.html:23
+#: app/templates/teacher/builder.html:29 app/templates/toolbase.html:23
 msgid "Dashboard"
 msgstr ""
 
@@ -3141,6 +3668,7 @@ msgstr ""
 msgid "URL / Link"
 msgstr ""
 
+#: app/templates/admin/emails.html:534 app/templates/admin/emails.html:841
 #: app/templates/toolbase.html:62 app/templates/toolbase.html:210
 msgid "Description (Optional)"
 msgstr ""
@@ -3197,9 +3725,18 @@ msgstr ""
 msgid "Delete Tool"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:133
-#: app/templates/admin/edit_about.html:269 app/templates/admin/emails.html:285
-#: app/templates/toolbase.html:223
+#: app/templates/admin/edit_about.html:138
+#: app/templates/admin/edit_about.html:537
+#: app/templates/admin/edit_teacher.html:149
+#: app/templates/teacher/builder.html:264
+#: app/templates/teacher/builder.html:329
+#: app/templates/teacher/edit_student.html:69 app/templates/toolbase.html:220
+msgid "Cancel"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:140
+#: app/templates/admin/edit_about.html:540 app/templates/admin/emails.html:292
+#: app/templates/portal/dashboard.html:473 app/templates/toolbase.html:223
 msgid "Save Changes"
 msgstr ""
 
@@ -3270,7 +3807,6 @@ msgstr ""
 #: app/templates/admin/errors.html:17 app/templates/admin/notifications.html:22
 #: app/templates/admin/security.html:24 app/templates/admin/stats.html:18
 #: app/templates/admin/teacher_requests.html:12
-#: app/templates/teacher/builder.html:29
 #: app/templates/teacher/notifications.html:27
 #: app/templates/teacher/private_builder.html:29
 #: app/templates/teacher/stats.html:18 app/templates/teacher/students.html:19
@@ -3300,27 +3836,27 @@ msgstr ""
 msgid "Preview Import"
 msgstr ""
 
-#: app/templates/admin/commands.html:109
+#: app/templates/admin/commands.html:107
 msgid "Delete this documentation?"
 msgstr ""
 
-#: app/templates/admin/commands.html:123
-#: app/templates/teacher/private_builder.html:86
+#: app/templates/admin/commands.html:119
+#: app/templates/teacher/private_builder.html:161
 msgid "Copy"
 msgstr ""
 
-#: app/templates/admin/commands.html:134
+#: app/templates/admin/commands.html:130
 msgid "No Commands Saved"
 msgstr ""
 
-#: app/templates/admin/commands.html:135
+#: app/templates/admin/commands.html:131
 msgid ""
 "Add common terminal commands here to keep a safe backup of your server "
 "knowledge."
 msgstr ""
 
-#: app/templates/admin/commands.html:149
-#: app/templates/teacher/private_builder.html:227
+#: app/templates/admin/commands.html:145
+#: app/templates/teacher/private_builder.html:414
 msgid "Copied!"
 msgstr ""
 
@@ -3333,10 +3869,15 @@ msgid "All Lecture Comments"
 msgstr ""
 
 #: app/templates/admin/comments.html:12 app/templates/admin/comments.html:75
-#: app/templates/teacher/dashboard.html:313
-#: app/templates/teacher/dashboard.html:342
+#: app/templates/portal/dashboard.html:201
+#: app/templates/teacher/dashboard.html:332
+#: app/templates/teacher/dashboard.html:361
+#: app/templates/teacher/dashboard.html:390
+#: app/templates/teacher/dashboard.html:419
 #: app/templates/teacher/notifications.html:41
 #: app/templates/teacher/notifications.html:65
+#: app/templates/teacher/notifications.html:89
+#: app/templates/teacher/notifications.html:113
 msgid "New"
 msgstr ""
 
@@ -3346,7 +3887,7 @@ msgid ""
 "lectures."
 msgstr ""
 
-#: app/templates/admin/comments.html:22
+#: app/templates/admin/comments.html:22 app/templates/portal/dashboard.html:173
 #: app/templates/teacher/notifications.html:22
 msgid "Mark All Read"
 msgstr ""
@@ -3355,15 +3896,17 @@ msgstr ""
 msgid "All Subjects"
 msgstr ""
 
-#: app/templates/admin/comments.html:45 app/templates/admin/emails.html:511
+#: app/templates/admin/comments.html:45 app/templates/admin/emails.html:1446
 #: app/templates/admin/errors.html:93
 #: app/templates/admin/restore_center.html:55
 msgid "Status"
 msgstr ""
 
-#: app/templates/admin/comments.html:47
+#: app/templates/admin/comments.html:47 app/templates/admin/emails.html:707
+#: app/templates/admin/feedback.html:18
 #: app/templates/admin/notifications.html:37 app/templates/admin/stats.html:52
 #: app/templates/admin/stats.html:61 app/templates/admin/stats.html:69
+#: app/templates/teacher/students.html:151
 msgid "All"
 msgstr ""
 
@@ -3383,11 +3926,11 @@ msgstr ""
 msgid "Filter"
 msgstr ""
 
-#: app/templates/admin/comments.html:153
+#: app/templates/admin/comments.html:155
 msgid "Write a reply as Admin..."
 msgstr ""
 
-#: app/templates/admin/comments.html:164
+#: app/templates/admin/comments.html:166
 msgid "No comments match the current filter."
 msgstr ""
 
@@ -3423,69 +3966,260 @@ msgstr ""
 msgid "FAQs"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:77
+#: app/templates/admin/edit_about.html:69
+msgid "Footer & Contacts"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:84
 msgid "Shown in the \"About Us\" tab to everyone."
 msgstr ""
 
-#: app/templates/admin/edit_about.html:79
+#: app/templates/admin/edit_about.html:86
 msgid ""
 "Shown in the Help tab (\"How to Use This Website\") to visitors who are "
 "not logged in (and to Admins)."
 msgstr ""
 
-#: app/templates/admin/edit_about.html:81
+#: app/templates/admin/edit_about.html:88
 msgid ""
 "Shown in the Help tab (\"How to Use This Website\") to logged-in Teachers"
 " (and to Admins)."
 msgstr ""
 
-#: app/templates/admin/edit_about.html:83
+#: app/templates/admin/edit_about.html:90
 msgid ""
 "Shown in the Help tab (\"How to Use This Website\") only to logged-in "
 "Admins (together with the Teacher and Guest guides)."
 msgstr ""
 
-#: app/templates/admin/edit_about.html:89 app/templates/teacher/builder.html:53
+#: app/templates/admin/edit_about.html:96 app/templates/teacher/builder.html:49
 msgid "Validation Error:"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:125
+#: app/templates/admin/edit_about.html:132
 msgid "Leave empty if Kurdish translation is not available."
 msgstr ""
 
-#: app/templates/admin/edit_about.html:144
-msgid "Add New FAQ"
+#: app/templates/admin/edit_about.html:152
+msgid "Footer Layout & Appearance"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:154
-msgid "Question Box"
+#: app/templates/admin/edit_about.html:159
+msgid "Footer Heading (English)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:163
+msgid "Footer Heading (Kurdish)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:167
+msgid "Layout Mode"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:169
+msgid "Rounded Pills"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:170
+msgid "Compact Buttons"
 msgstr ""
 
 #: app/templates/admin/edit_about.html:171
-msgid "Answer Box"
+msgid "Grid Cards"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:192
-msgid "Add FAQ"
+#: app/templates/admin/edit_about.html:175
+msgid "Button Appearance"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:203
-msgid "Existing FAQs"
+#: app/templates/admin/edit_about.html:177
+msgid "Outline"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:226
-msgid "Edit FAQ"
+#: app/templates/admin/edit_about.html:178
+msgid "Filled"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:230
-msgid "Delete this FAQ?"
+#: app/templates/admin/edit_about.html:179
+msgid "Minimal Links"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:183
+msgid "Feedback Button (EN)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:187
+msgid "Feedback Button (KU)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:195
+msgid "Show Feedback Button in Footer (links to /feedback)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:199
+msgid "Save Footer Settings"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:209
+msgid "Add Contact or Social Link"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:216
+msgid "Platform / Type"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:224
+msgid "Value (Email / Phone / Handle)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:228
+msgid "Custom URL (Optional)"
 msgstr ""
 
 #: app/templates/admin/edit_about.html:232
+#: app/templates/admin/edit_about.html:359
+msgid "Icon Class"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:236
+msgid "Label (English)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:240
+msgid "Label (Kurdish)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:244
+msgid "Display"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:246
+#: app/templates/admin/edit_about.html:365
+msgid "Icon + Label"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:247
+#: app/templates/admin/edit_about.html:366
+msgid "Icon + Value"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:248
+#: app/templates/admin/edit_about.html:367
+msgid "Icon Only"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:252
+#: app/templates/admin/edit_about.html:371
+msgid "Color"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:260
+msgid "Custom Hex"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:264
+#: app/templates/admin/edit_about.html:379
+msgid "Custom Color"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:270
+msgid "Visible in Footer"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:273
+msgid "Add Contact Link"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:283
+msgid "Footer Contacts Order & Styling"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:294
+msgid "Shown"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:303
+msgid "Move Up"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:309
+msgid "Move Down"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:315
+msgid "Toggle Visibility"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:323
+msgid "Delete this contact link?"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:335 app/templates/teacher/stats.html:139
+msgid "Type"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:343
+msgid "Value"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:347
+msgid "URL"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:351
+msgid "Label (EN)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:355
+msgid "Label (KU)"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:363
+msgid "Display Mode"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:385
+msgid "Visible"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:387
+#: app/templates/teacher/students.html:242
+msgid "Save"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:415
+msgid "Add New FAQ"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:425
+msgid "Question Box"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:442
+msgid "Answer Box"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:463
+msgid "Add FAQ"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:474
+msgid "Existing FAQs"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:497
+msgid "Edit FAQ"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:501
+msgid "Delete this FAQ?"
+msgstr ""
+
+#: app/templates/admin/edit_about.html:503
 msgid "Delete FAQ"
 msgstr ""
 
-#: app/templates/admin/edit_about.html:278
+#: app/templates/admin/edit_about.html:549
 msgid ""
 "No FAQs added yet. Use the form above to add your first question and "
 "answer."
@@ -3545,8 +4279,17 @@ msgstr ""
 msgid "Public Profile Privacy Controls"
 msgstr ""
 
+#: app/templates/admin/edit_teacher.html:123
+msgid "View Public Profile"
+msgstr ""
+
 #: app/templates/admin/edit_teacher.html:131
-msgid "Email Notification Preferences"
+msgid "Messaging & Email Notification Preferences"
+msgstr ""
+
+#: app/templates/admin/edit_teacher.html:142
+#: app/templates/teacher/dashboard.html:207
+msgid "Delivery Mode"
 msgstr ""
 
 #: app/templates/admin/emails.html:4 app/templates/admin/emails.html:10
@@ -3568,210 +4311,484 @@ msgid "Automated Email Templates"
 msgstr ""
 
 #: app/templates/admin/emails.html:39
+msgid "Automation Rules (IF-THEN)"
+msgstr ""
+
+#: app/templates/admin/emails.html:46
 msgid "Delivery Logs"
 msgstr ""
 
-#: app/templates/admin/emails.html:52
+#: app/templates/admin/emails.html:59
 msgid "Combined Daily Email Pool Quota"
 msgstr ""
 
-#: app/templates/admin/emails.html:61
+#: app/templates/admin/emails.html:68
 msgid "Non-essential notification emails paused to protect quota!"
 msgstr ""
 
-#: app/templates/admin/emails.html:63
+#: app/templates/admin/emails.html:70
 msgid "Healthy quota — essential + notification emails active"
 msgstr ""
 
-#: app/templates/admin/emails.html:72
+#: app/templates/admin/emails.html:79
 #, python-format
 msgid "Remaining today across %(cnt)s active sender(s): %(rem)s"
 msgstr ""
 
-#: app/templates/admin/emails.html:75
+#: app/templates/admin/emails.html:82
 #, python-format
 msgid "Auto-backup interval auto-extended to %(hrs)sh to save quota"
 msgstr ""
 
-#: app/templates/admin/emails.html:86
+#: app/templates/admin/emails.html:93
 msgid "Primary Sender Email & Delivery Provider"
 msgstr ""
 
-#: app/templates/admin/emails.html:113 app/templates/admin/emails.html:140
+#: app/templates/admin/emails.html:120 app/templates/admin/emails.html:147
 msgid "Saved"
 msgstr ""
 
-#: app/templates/admin/emails.html:116
+#: app/templates/admin/emails.html:123
 msgid "Paste API Key (optional to change)..."
 msgstr ""
 
-#: app/templates/admin/emails.html:161
+#: app/templates/admin/emails.html:168
 msgid "Anti-Spam & Verification Rules"
 msgstr ""
 
-#: app/templates/admin/emails.html:173
+#: app/templates/admin/emails.html:180
 msgid "Pause Notifications At Quota"
 msgstr ""
 
-#: app/templates/admin/emails.html:191
+#: app/templates/admin/emails.html:198
 msgid "Multi-Sender Failover Pool"
 msgstr ""
 
-#: app/templates/admin/emails.html:192
+#: app/templates/admin/emails.html:199
 msgid ""
 "Automatically switches to Priority 2+ when Priority 1 hits its limit or "
 "fails"
 msgstr ""
 
-#: app/templates/admin/emails.html:206
+#: app/templates/admin/emails.html:213
 msgid "Disabled"
 msgstr ""
 
-#: app/templates/admin/emails.html:208
+#: app/templates/admin/emails.html:215
 msgid "Cooldown"
 msgstr ""
 
-#: app/templates/admin/emails.html:212
+#: app/templates/admin/emails.html:219
 msgid "today"
 msgstr ""
 
-#: app/templates/admin/emails.html:226
+#: app/templates/admin/emails.html:233
 msgid "Test This Sender"
 msgstr ""
 
-#: app/templates/admin/emails.html:231
+#: app/templates/admin/emails.html:238
 msgid "Remove this sender account?"
 msgstr ""
 
-#: app/templates/admin/emails.html:245
+#: app/templates/admin/emails.html:252
 msgid "Label"
 msgstr ""
 
-#: app/templates/admin/emails.html:249 app/templates/admin/emails.html:306
+#: app/templates/admin/emails.html:256 app/templates/admin/emails.html:313
 msgid "Priority"
 msgstr ""
 
-#: app/templates/admin/emails.html:253 app/templates/admin/emails.html:310
-#: app/templates/admin/emails.html:510
+#: app/templates/admin/emails.html:260 app/templates/admin/emails.html:317
+#: app/templates/admin/emails.html:1445
 msgid "Provider"
 msgstr ""
 
-#: app/templates/admin/emails.html:262 app/templates/admin/emails.html:314
+#: app/templates/admin/emails.html:269 app/templates/admin/emails.html:321
 msgid "Daily Limit"
 msgstr ""
 
-#: app/templates/admin/emails.html:268 app/templates/admin/emails.html:320
+#: app/templates/admin/emails.html:275 app/templates/admin/emails.html:327
 msgid "Sender Email"
 msgstr ""
 
-#: app/templates/admin/emails.html:272 app/templates/admin/emails.html:324
+#: app/templates/admin/emails.html:279 app/templates/admin/emails.html:331
 msgid "Display Name"
 msgstr ""
 
-#: app/templates/admin/emails.html:276
+#: app/templates/admin/emails.html:283
 msgid "API Key (blank keeps current)"
 msgstr ""
 
-#: app/templates/admin/emails.html:295
+#: app/templates/admin/emails.html:302
 msgid "Add Backup / Secondary Sender Account"
 msgstr ""
 
-#: app/templates/admin/emails.html:303
+#: app/templates/admin/emails.html:310
 msgid "e.g., Admin 2 Brevo"
 msgstr ""
 
-#: app/templates/admin/emails.html:328
+#: app/templates/admin/emails.html:335
 msgid "API Key (Brevo / SendGrid)"
 msgstr ""
 
-#: app/templates/admin/emails.html:334
+#: app/templates/admin/emails.html:341
 msgid "SMTP Host (if SMTP)"
 msgstr ""
 
-#: app/templates/admin/emails.html:356
+#: app/templates/admin/emails.html:363
 msgid "Add Sender to Pool"
 msgstr ""
 
-#: app/templates/admin/emails.html:369 app/templates/admin/emails.html:381
+#: app/templates/admin/emails.html:376 app/templates/admin/emails.html:388
 msgid "Send Test Email"
 msgstr ""
 
-#: app/templates/admin/emails.html:375
+#: app/templates/admin/emails.html:382
 msgid "Recipient Email"
 msgstr ""
 
-#: app/templates/admin/emails.html:392
+#: app/templates/admin/emails.html:399
 msgid "Free & Reliable Setup Guide (PythonAnywhere)"
 msgstr ""
 
-#: app/templates/admin/emails.html:396
+#: app/templates/admin/emails.html:403
 msgid "Free, Works on Free PythonAnywhere"
 msgstr ""
 
-#: app/templates/admin/emails.html:398
+#: app/templates/admin/emails.html:405
 msgid ""
 "Free tier allows 300 real emails/day via HTTPS api.brevo.com (not blocked"
 " on Free PythonAnywhere). Verify your sender email in Brevo -> Senders, "
 "paste your API key above, and select Brevo HTTP API."
 msgstr ""
 
-#: app/templates/admin/emails.html:400
+#: app/templates/admin/emails.html:407
 msgid "Free, Paid PythonAnywhere / Local"
 msgstr ""
 
-#: app/templates/admin/emails.html:402
+#: app/templates/admin/emails.html:409
 msgid ""
 "Enable 2-Step Verification on Google, generate a 16-char App Password, "
 "set Host smtp.gmail.com, Port 587 (STARTTLS), Username & Sender Email to "
 "your Gmail."
 msgstr ""
 
-#: app/templates/admin/emails.html:491
+#: app/templates/admin/emails.html:500
+msgid "Create IF-THEN Automation Rule"
+msgstr ""
+
+#: app/templates/admin/emails.html:501
+msgid "Step 1 of 3"
+msgstr ""
+
+#: app/templates/admin/emails.html:506
+msgid "Live Rule Summary"
+msgstr ""
+
+#: app/templates/admin/emails.html:511
+msgid "Rule Builder Steps"
+msgstr ""
+
+#: app/templates/admin/emails.html:513
+msgid "When & If"
+msgstr ""
+
+#: app/templates/admin/emails.html:516
+msgid "Then & Who"
+msgstr ""
+
+#: app/templates/admin/emails.html:519
+msgid "Message & Preview"
+msgstr ""
+
+#: app/templates/admin/emails.html:529 app/templates/admin/emails.html:837
+msgid "Rule Name"
+msgstr ""
+
+#: app/templates/admin/emails.html:531
+msgid "e.g., Congratulate Top Scorers"
+msgstr ""
+
+#: app/templates/admin/emails.html:536
+msgid "Optional note for other admins..."
+msgstr ""
+
+#: app/templates/admin/emails.html:541 app/templates/admin/emails.html:781
+#: app/templates/admin/emails.html:1228
+msgid "IF"
+msgstr ""
+
+#: app/templates/admin/emails.html:541
+msgid "Trigger & Conditions"
+msgstr ""
+
+#: app/templates/admin/emails.html:545
+msgid "When Event Occurs"
+msgstr ""
+
+#: app/templates/admin/emails.html:553 app/templates/admin/emails.html:856
+msgid "Match Mode"
+msgstr ""
+
+#: app/templates/admin/emails.html:555 app/templates/admin/emails.html:858
+msgid "ALL conditions (AND)"
+msgstr ""
+
+#: app/templates/admin/emails.html:556 app/templates/admin/emails.html:859
+msgid "ANY condition (OR)"
+msgstr ""
+
+#: app/templates/admin/emails.html:564 app/templates/admin/emails.html:872
+msgid "Add Condition"
+msgstr ""
+
+#: app/templates/admin/emails.html:566
+msgid "Leave empty to run every time this event happens."
+msgstr ""
+
+#: app/templates/admin/emails.html:572
+msgid "Next: Then & Who"
+msgstr ""
+
+#: app/templates/admin/emails.html:581 app/templates/admin/emails.html:814
+msgid "THEN"
+msgstr ""
+
+#: app/templates/admin/emails.html:581
+msgid "Action & Recipients"
+msgstr ""
+
+#: app/templates/admin/emails.html:584
+msgid "Delivery Channels"
+msgstr ""
+
+#: app/templates/admin/emails.html:592 app/templates/admin/emails.html:886
+msgid "Who Receives It"
+msgstr ""
+
+#: app/templates/admin/emails.html:609
+msgid "Advanced Options (Cooldown & Priority)"
+msgstr ""
+
+#: app/templates/admin/emails.html:614 app/templates/admin/emails.html:895
+msgid "Cooldown (Minutes)"
+msgstr ""
+
+#: app/templates/admin/emails.html:621
+msgid "Critical (Override Mute & Quota)"
+msgstr ""
+
+#: app/templates/admin/emails.html:628
+msgid "Enable rule immediately"
+msgstr ""
+
+#: app/templates/admin/emails.html:639
+msgid "Next: Message & Preview"
+msgstr ""
+
+#: app/templates/admin/emails.html:647 app/templates/admin/emails.html:905
+msgid "Click to Insert Placeholder:"
+msgstr ""
+
+#: app/templates/admin/emails.html:657
+msgid "Message Body (English)"
+msgstr ""
+
+#: app/templates/admin/emails.html:662
+msgid "Subject (Kurdish — Optional)"
+msgstr ""
+
+#: app/templates/admin/emails.html:667
+msgid "Message Body (Kurdish — Optional)"
+msgstr ""
+
+#: app/templates/admin/emails.html:675
+msgid "Sample Preview"
+msgstr ""
+
+#: app/templates/admin/emails.html:692
+msgid "Create Automation Rule"
+msgstr ""
+
+#: app/templates/admin/emails.html:705
+msgid "Filter Rules"
+msgstr ""
+
+#: app/templates/admin/emails.html:713 app/templates/admin/emails.html:740
+msgid "Paused"
+msgstr ""
+
+#: app/templates/admin/emails.html:718
+msgid "Search rules..."
+msgstr ""
+
+#: app/templates/admin/emails.html:743
+msgid "Preset"
+msgstr ""
+
+#: app/templates/admin/emails.html:746
+msgid "Critical"
+msgstr ""
+
+#: app/templates/admin/emails.html:755
+msgid "Times Triggered"
+msgstr ""
+
+#: app/templates/admin/emails.html:756
+msgid "Fired:"
+msgstr ""
+
+#: app/templates/admin/emails.html:759
+msgid "Dry-Run Test"
+msgstr ""
+
+#: app/templates/admin/emails.html:764
+msgid "Pause"
+msgstr ""
+
+#: app/templates/admin/emails.html:764
+msgid "Enable"
+msgstr ""
+
+#: app/templates/admin/emails.html:771
+msgid "Delete this automation rule?"
+msgstr ""
+
+#: app/templates/admin/emails.html:784 app/templates/admin/emails.html:1195
+msgid "AND"
+msgstr ""
+
+#: app/templates/admin/emails.html:784 app/templates/admin/emails.html:1195
+msgid "OR"
+msgstr ""
+
+#: app/templates/admin/emails.html:810
+msgid "always when triggered"
+msgstr ""
+
+#: app/templates/admin/emails.html:822
+msgid "Cooldown:"
+msgstr ""
+
+#: app/templates/admin/emails.html:847
+msgid "Trigger Event"
+msgstr ""
+
+#: app/templates/admin/emails.html:866
+msgid "Conditions"
+msgstr ""
+
+#: app/templates/admin/emails.html:878
+msgid "Channels"
+msgstr ""
+
+#: app/templates/admin/emails.html:900
+msgid "Custom Recipient Emails"
+msgstr ""
+
+#: app/templates/admin/emails.html:931
+msgid "Critical Override"
+msgstr ""
+
+#: app/templates/admin/emails.html:934
+msgid "Save Rule"
+msgstr ""
+
+#: app/templates/admin/emails.html:978
+#, python-format
+msgid "Step %(num)s of 3"
+msgstr ""
+
+#: app/templates/admin/emails.html:1022
+msgid "Value..."
+msgstr ""
+
+#: app/templates/admin/emails.html:1226
+msgid "always"
+msgstr ""
+
+#: app/templates/admin/emails.html:1229
+msgid "THEN send"
+msgstr ""
+
+#: app/templates/admin/emails.html:1230
+msgid "to"
+msgstr ""
+
+#: app/templates/admin/emails.html:1272
+msgid "(No subject yet)"
+msgstr ""
+
+#: app/templates/admin/emails.html:1273
+msgid "(No message body yet)"
+msgstr ""
+
+#: app/templates/admin/emails.html:1315
+msgid "Dry-Run Match: WOULD FIRE"
+msgstr ""
+
+#: app/templates/admin/emails.html:1316
+msgid "Dry-Run Result: WOULD NOT FIRE"
+msgstr ""
+
+#: app/templates/admin/emails.html:1319
+msgid "Recipients"
+msgstr ""
+
+#: app/templates/admin/emails.html:1352
+msgid "Simulation failed."
+msgstr ""
+
+#: app/templates/admin/emails.html:1426
 msgid "Recent Outbound Emails"
 msgstr ""
 
-#: app/templates/admin/emails.html:494
+#: app/templates/admin/emails.html:1429
 msgid "Clear all email logs?"
 msgstr ""
 
-#: app/templates/admin/emails.html:497 app/templates/admin/security.html:19
+#: app/templates/admin/emails.html:1432 app/templates/admin/security.html:19
 msgid "Clear Logs"
 msgstr ""
 
-#: app/templates/admin/emails.html:506 app/templates/admin/stats.html:175
-#: app/templates/teacher/stats.html:137
+#: app/templates/admin/emails.html:1441 app/templates/admin/stats.html:175
+#: app/templates/portal/dashboard.html:260 app/templates/teacher/stats.html:137
 msgid "Date"
 msgstr ""
 
-#: app/templates/admin/emails.html:507
+#: app/templates/admin/emails.html:1442
 msgid "Recipient"
 msgstr ""
 
-#: app/templates/admin/emails.html:508
+#: app/templates/admin/emails.html:1443
 msgid "Sender"
 msgstr ""
 
-#: app/templates/admin/emails.html:509
+#: app/templates/admin/emails.html:1444
 msgid "Template"
 msgstr ""
 
-#: app/templates/admin/emails.html:512
+#: app/templates/admin/emails.html:1447
 msgid "Subject / Details"
 msgstr ""
 
-#: app/templates/admin/emails.html:525
+#: app/templates/admin/emails.html:1460
 msgid "Sent"
 msgstr ""
 
-#: app/templates/admin/emails.html:527
+#: app/templates/admin/emails.html:1462
 msgid "Simulated"
 msgstr ""
 
-#: app/templates/admin/emails.html:529 app/templates/teacher/stats.html:192
+#: app/templates/admin/emails.html:1464
+msgid "Paused (Quota Guard)"
+msgstr ""
+
+#: app/templates/admin/emails.html:1466 app/templates/teacher/stats.html:195
 msgid "Failed"
 msgstr ""
 
-#: app/templates/admin/emails.html:540
+#: app/templates/admin/emails.html:1477
 msgid "No emails logged yet."
 msgstr ""
 
@@ -3811,11 +4828,7 @@ msgstr ""
 msgid "Route"
 msgstr ""
 
-#: app/templates/admin/errors.html:62
-msgid "User"
-msgstr ""
-
-#: app/templates/admin/errors.html:63 app/templates/admin/stats.html:209
+#: app/templates/admin/errors.html:63 app/templates/admin/stats.html:212
 msgid "Anonymous"
 msgstr ""
 
@@ -3849,6 +4862,168 @@ msgstr ""
 
 #: app/templates/admin/errors.html:134
 msgid "No server error reports matching this filter."
+msgstr ""
+
+#: app/templates/admin/feedback.html:8
+msgid "User Feedback Hub"
+msgstr ""
+
+#: app/templates/admin/feedback.html:9
+msgid ""
+"Review all submitted user feedback and send official Administrator "
+"replies."
+msgstr ""
+
+#: app/templates/admin/feedback.html:12 app/templates/admin/guests.html:17
+#: app/templates/teacher/dashboard.html:17
+msgid "Back to Admin HQ"
+msgstr ""
+
+#: app/templates/admin/feedback.html:24
+msgid "Replied"
+msgstr ""
+
+#: app/templates/admin/feedback.html:53
+msgid "Admin Reply"
+msgstr ""
+
+#: app/templates/admin/feedback.html:64
+msgid "Write or update Administrator reply..."
+msgstr ""
+
+#: app/templates/admin/feedback.html:66
+msgid "Send Reply"
+msgstr ""
+
+#: app/templates/admin/feedback.html:76
+msgid "No feedback submissions match this filter."
+msgstr ""
+
+#: app/templates/admin/guests.html:3 app/templates/admin/guests.html:9
+msgid "Guest Accounts Directory"
+msgstr ""
+
+#: app/templates/admin/guests.html:10
+msgid ""
+"Create bilingual Guest accounts, inspect dashboards, or promote Guests to"
+" Students while keeping their 8-char code."
+msgstr ""
+
+#: app/templates/admin/guests.html:14
+msgid "Create Guest"
+msgstr ""
+
+#: app/templates/admin/guests.html:26
+msgid "Create New Guest Account"
+msgstr ""
+
+#: app/templates/admin/guests.html:33 app/templates/portal/dashboard.html:420
+msgid "Name (English)"
+msgstr ""
+
+#: app/templates/admin/guests.html:37 app/templates/portal/dashboard.html:424
+msgid "Name (Kurdish)"
+msgstr ""
+
+#: app/templates/admin/guests.html:51 app/templates/portal/dashboard.html:48
+#: app/templates/portal/dashboard.html:437
+msgid "Unspecified"
+msgstr ""
+
+#: app/templates/admin/guests.html:57
+msgid "Language"
+msgstr ""
+
+#: app/templates/admin/guests.html:65
+msgid "Save Guest & Email Code"
+msgstr ""
+
+#: app/templates/admin/guests.html:69
+msgid "Bio (English)"
+msgstr ""
+
+#: app/templates/admin/guests.html:73
+msgid "Bio (Kurdish)"
+msgstr ""
+
+#: app/templates/admin/guests.html:84
+msgid "Search by bilingual name, email, or 8-char code..."
+msgstr ""
+
+#: app/templates/admin/guests.html:97 app/templates/teacher/students.html:181
+msgid "8-Char Code"
+msgstr ""
+
+#: app/templates/admin/guests.html:98
+msgid "Activity"
+msgstr ""
+
+#: app/templates/admin/guests.html:99
+msgid "Language / Alerts"
+msgstr ""
+
+#: app/templates/admin/guests.html:121
+msgid "Exams"
+msgstr ""
+
+#: app/templates/admin/guests.html:128
+msgid "Emails ON"
+msgstr ""
+
+#: app/templates/admin/guests.html:130
+msgid "Muted"
+msgstr ""
+
+#: app/templates/admin/guests.html:136
+msgid "Inspect"
+msgstr ""
+
+#: app/templates/admin/guests.html:138
+msgid "Promote to Student"
+msgstr ""
+
+#: app/templates/admin/guests.html:139
+msgid "Promote"
+msgstr ""
+
+#: app/templates/admin/guests.html:146
+msgid "Regenerate 8-Char Code"
+msgstr ""
+
+#: app/templates/admin/guests.html:146
+msgid "Issue a new 8-character code and email it to this guest?"
+msgstr ""
+
+#: app/templates/admin/guests.html:152
+msgid "Delete this guest account permanently?"
+msgstr ""
+
+#: app/templates/admin/guests.html:161
+msgid "Promote to Student (keeps code & history)"
+msgstr ""
+
+#: app/templates/admin/guests.html:167
+msgid "Department (EN, optional)"
+msgstr ""
+
+#: app/templates/admin/guests.html:168
+msgid "Department (KU, optional)"
+msgstr ""
+
+#: app/templates/admin/guests.html:169
+msgid "Confirm Promotion"
+msgstr ""
+
+#: app/templates/admin/guests.html:179
+msgid "Write message..."
+msgstr ""
+
+#: app/templates/admin/guests.html:180 app/templates/teacher/students.html:279
+msgid "Send"
+msgstr ""
+
+#: app/templates/admin/guests.html:187
+msgid "No guest accounts found."
 msgstr ""
 
 #: app/templates/admin/import_preview.html:13
@@ -3956,28 +5131,36 @@ msgstr ""
 msgid "Error Reports"
 msgstr ""
 
-#: app/templates/admin/notifications.html:41
-msgid "Signup Requests"
+#: app/templates/admin/notifications.html:40
+msgid "Change Requests"
 msgstr ""
 
 #: app/templates/admin/notifications.html:42
+msgid "Automation Rules"
+msgstr ""
+
+#: app/templates/admin/notifications.html:44
+msgid "Signup Requests"
+msgstr ""
+
+#: app/templates/admin/notifications.html:45
 msgid "Pages Added"
 msgstr ""
 
-#: app/templates/admin/notifications.html:43
+#: app/templates/admin/notifications.html:46
 msgid "Pages Edited"
 msgstr ""
 
-#: app/templates/admin/notifications.html:79
-#: app/templates/teacher/dashboard.html:290
+#: app/templates/admin/notifications.html:91
+#: app/templates/teacher/dashboard.html:309
 msgid "Unread"
 msgstr ""
 
-#: app/templates/admin/notifications.html:103
+#: app/templates/admin/notifications.html:115
 msgid "Review Application"
 msgstr ""
 
-#: app/templates/admin/notifications.html:107
+#: app/templates/admin/notifications.html:119
 #: app/templates/teacher/private_builder.html:26
 msgid "Open Subject"
 msgstr ""
@@ -4195,7 +5378,7 @@ msgid ""
 msgstr ""
 
 #: app/templates/admin/stats.html:15
-#: app/templates/teacher/private_builder.html:138
+#: app/templates/teacher/private_builder.html:228
 msgid "Export CSV"
 msgstr ""
 
@@ -4212,7 +5395,7 @@ msgid "Exam Type"
 msgstr ""
 
 #: app/templates/admin/stats.html:53 app/templates/admin/stats.html:194
-#: app/templates/teacher/stats.html:153
+#: app/templates/portal/dashboard.html:273 app/templates/teacher/stats.html:153
 msgid "Final Exam"
 msgstr ""
 
@@ -4228,13 +5411,17 @@ msgstr ""
 msgid "Participant"
 msgstr ""
 
-#: app/templates/admin/stats.html:62
+#: app/templates/admin/stats.html:62 app/templates/portal/dashboard.html:38
 msgid "Registered Student"
+msgstr ""
+
+#: app/templates/admin/stats.html:63
+msgid "Visitor / Guest"
 msgstr ""
 
 #: app/templates/admin/stats.html:75 app/templates/admin/stats.html:121
 #: app/templates/admin/stats.html:141 app/templates/admin/stats.html:179
-#: app/templates/teacher/stats.html:106 app/templates/teacher/students.html:125
+#: app/templates/teacher/stats.html:106 app/templates/teacher/students.html:180
 msgid "Department"
 msgstr ""
 
@@ -4284,7 +5471,6 @@ msgid "All Students Performance"
 msgstr ""
 
 #: app/templates/admin/stats.html:139 app/templates/teacher/stats.html:105
-#: app/templates/teacher/students.html:126
 msgid "Code"
 msgstr ""
 
@@ -4324,25 +5510,22 @@ msgstr ""
 msgid "Correct / Total"
 msgstr ""
 
-#: app/templates/admin/stats.html:182 app/templates/teacher/stats.html:142
+#: app/templates/admin/stats.html:182 app/templates/portal/dashboard.html:259
+#: app/templates/portal/dashboard.html:546 app/templates/teacher/stats.html:142
 msgid "Score"
 msgstr ""
 
-#: app/templates/admin/stats.html:193 app/templates/teacher/dashboard.html:508
+#: app/templates/admin/stats.html:193 app/templates/teacher/dashboard.html:582
 #: app/templates/teacher/stats.html:152
 msgid "Quiz"
 msgstr ""
 
-#: app/templates/admin/stats.html:247
+#: app/templates/admin/stats.html:250
 msgid "Participants"
 msgstr ""
 
 #: app/templates/admin/teacher_requests.html:9
 msgid "Review applicants who requested teacher access."
-msgstr ""
-
-#: app/templates/admin/teacher_requests.html:38
-msgid "Pending"
 msgstr ""
 
 #: app/templates/admin/teacher_requests.html:40
@@ -4411,186 +5594,612 @@ msgstr ""
 msgid "Send Error Feedback"
 msgstr ""
 
+#: app/templates/portal/access.html:3
+msgid "Portal Sign In & Sign Up"
+msgstr ""
+
+#: app/templates/portal/access.html:12
+msgid "Guest & Student Portal"
+msgstr ""
+
+#: app/templates/portal/access.html:14
+msgid "Sign in with your email address and 8-character access code."
+msgstr ""
+
+#: app/templates/portal/access.html:22
+msgid "Sign in required:"
+msgstr ""
+
+#: app/templates/portal/access.html:24
+msgid ""
+"Please sign in with your email and 8-character code (or create a free "
+"Guest account) to take this final exam."
+msgstr ""
+
+#: app/templates/portal/access.html:26
+msgid ""
+"Please sign in with your email and 8-character code to take this lesson "
+"quiz."
+msgstr ""
+
+#: app/templates/portal/access.html:28
+msgid ""
+"Please sign in with your email and 8-character code to open this hidden "
+"exam."
+msgstr ""
+
+#: app/templates/portal/access.html:30
+msgid "Please sign in with your email and 8-character code to post comments."
+msgstr ""
+
+#: app/templates/portal/access.html:32
+msgid ""
+"Please sign in with your email and 8-character code to send feedback and "
+"track replies."
+msgstr ""
+
+#: app/templates/portal/access.html:34
+msgid "Please sign in with your email and 8-character code to continue."
+msgstr ""
+
+#: app/templates/portal/access.html:43
+msgid "We emailed your 8-character access code to"
+msgstr ""
+
+#: app/templates/portal/access.html:44
+msgid "Enter that code below to sign in and verify your account."
+msgstr ""
+
+#: app/templates/portal/access.html:51
+msgid "Email Not Found in Our System"
+msgstr ""
+
+#: app/templates/portal/access.html:54
+msgid "No account exists for"
+msgstr ""
+
+#: app/templates/portal/access.html:55
+msgid "Is"
+msgstr ""
+
+#: app/templates/portal/access.html:55
+msgid "your real email address?"
+msgstr ""
+
+#: app/templates/portal/access.html:60
+msgid "Yes, this is my real email — Sign Up"
+msgstr ""
+
+#: app/templates/portal/access.html:64
+msgid "No, re-enter email"
+msgstr ""
+
+#: app/templates/portal/access.html:81
+msgid "Sign Up"
+msgstr ""
+
+#: app/templates/portal/access.html:106
+#: app/templates/portal/device_gate.html:31
+msgid "8-Character Access Code"
+msgstr ""
+
+#: app/templates/portal/access.html:113
+msgid ""
+"Enter your personal 8-character Student or Guest code. Leave blank and "
+"press Continue if you are checking a new email."
+msgstr ""
+
+#: app/templates/portal/access.html:119
+msgid "Sign In / Continue"
+msgstr ""
+
+#: app/templates/portal/access.html:132
+msgid "Forgot Code? Email It To Me"
+msgstr ""
+
+#: app/templates/portal/access.html:137
+msgid "New Account (Sign Up)"
+msgstr ""
+
+#: app/templates/portal/access.html:155
+msgid "e.g. Sara Ahmed"
+msgstr ""
+
+#: app/templates/portal/access.html:162
+msgid "نموونە: سارا ئەحمەد"
+msgstr ""
+
+#: app/templates/portal/access.html:174
+msgid ""
+"We will email your unique 8-character code here right away — no 6-digit "
+"OTP needed."
+msgstr ""
+
+#: app/templates/portal/access.html:190
+msgid "Select..."
+msgstr ""
+
+#: app/templates/portal/access.html:200 app/templates/portal/dashboard.html:445
+msgid "Bio / About You (English)"
+msgstr ""
+
+#: app/templates/portal/access.html:201 app/templates/portal/access.html:209
+msgid "Optional"
+msgstr ""
+
+#: app/templates/portal/access.html:204
+msgid "Interests, field of study, or bio..."
+msgstr ""
+
+#: app/templates/portal/access.html:208 app/templates/portal/dashboard.html:449
+msgid "Bio / About You (Kurdish)"
+msgstr ""
+
+#: app/templates/portal/access.html:212
+msgid "زانیاری لەسەر خۆت یان بایۆ..."
+msgstr ""
+
+#: app/templates/portal/access.html:218
+msgid "Create Account & Email Code"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:3
+msgid "My Personal Dashboard"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:12
+msgid "Admin Inspector Mode:"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:13
+msgid "Viewing personal portal for"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:19
+msgid "Back to Guests"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:23
+msgid "Back to Students"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:40
+msgid "Guest Account"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:44
+msgid "No Email"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:57
+msgid "Assigned Teachers:"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:67
+msgid "8-Char Access Code"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:81
+msgid "1-Hour Personal Access Link (requires 8-char code on other devices):"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:94
+msgid "Exams & Quizzes"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:110
+msgid "Best Score"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:118
+msgid "Pass Rate"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:133
+msgid "Assigned Hidden Exams"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:143
+msgid "min"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:148
+msgid "Open Exam"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:151
+msgid "Closed"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:164
+#: app/templates/teacher/notifications.html:9
+msgid "My Notifications"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:186
+msgid "Comment Reply"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:188
+msgid "Admin Feedback Reply"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:190
+msgid "Hidden Exam Link"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:192
+msgid "Student Upgrade"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:194
+msgid "New Teacher"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:196
+msgid "Automated Alert"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:198
+msgid "Staff Message"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:237
+msgid "No notifications yet."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:246
+msgid "My Exam & Quiz Results"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:258
+msgid "Assessment"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:271
+msgid "Quiz:"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:289
+msgid "You have not taken any exams or quizzes yet."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:297
+msgid "My Lecture Comments"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:311
+msgid "Lesson Comment"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:334
+msgid "No comments posted yet."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:342
+msgid "My Feedback & Admin Replies"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:375
+msgid "You have not sent any feedback yet."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:379
+msgid "Open Feedback Page"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:394
+msgid "My Account Settings"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:398
+msgid "Message this account directly or inspect activity."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:408
+msgid "Direct Message"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:412
+msgid "Send Message to User"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:454
+msgid "Preferred Language"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:465
+msgid "Email Notification Alerts"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:468
+msgid ""
+"Controls reply, message, and teacher update emails while keeping code "
+"recovery emails active."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:484
+msgid "Ask Teacher or Request Change"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:488
+msgid ""
+"Messages or department/email change requests are delivered to the "
+"selected Teacher (when accepting messages) and the Site Administrators."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:494
+msgid "Request Type"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:496
+msgid "General Message / Question"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:497
+msgid "Account / Department / Email Change Request"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:502
+msgid "Choose Teacher"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:504
+msgid "All Available Teachers & Admins"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:507
+msgid "Your Teacher"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:516
+msgid "Brief subject..."
+msgstr ""
+
+#: app/templates/portal/dashboard.html:520
+msgid "Message Details"
+msgstr ""
+
+#: app/templates/portal/dashboard.html:522
+msgid "Write your question or requested change..."
+msgstr ""
+
+#: app/templates/portal/device_gate.html:3
+msgid "Portal Verification Required"
+msgstr ""
+
+#: app/templates/portal/device_gate.html:12
+msgid "Personal Link Expired"
+msgstr ""
+
+#: app/templates/portal/device_gate.html:14
+msgid ""
+"For your security, personal portal links expire after 1 hour. Sign in "
+"again with your email and 8-character code."
+msgstr ""
+
+#: app/templates/portal/device_gate.html:18
+msgid "Go to Portal Sign In"
+msgstr ""
+
+#: app/templates/portal/device_gate.html:23
+msgid "New Device Confirmation"
+msgstr ""
+
+#: app/templates/portal/device_gate.html:25
+msgid ""
+"This personal dashboard link was opened on a different browser or device."
+" Enter your 8-character Guest or Student Code to confirm your identity."
+msgstr ""
+
+#: app/templates/portal/device_gate.html:39
+msgid "Verify & Open Dashboard"
+msgstr ""
+
+#: app/templates/portal/device_gate.html:42
+msgid "Back to Portal Sign In"
+msgstr ""
+
 #: app/templates/teacher/builder.html:3 app/templates/teacher/builder.html:15
 msgid "Content Builder"
 msgstr ""
 
-#: app/templates/teacher/builder.html:17
+#: app/templates/teacher/builder.html:18
 #: app/templates/teacher/private_builder.html:17
 msgid "Subject Context:"
 msgstr ""
 
-#: app/templates/teacher/builder.html:64
-msgid "Lecture Title"
+#: app/templates/teacher/builder.html:25
+msgid "Hidden Exams"
 msgstr ""
 
-#: app/templates/teacher/builder.html:72
-msgid "Lecture Title (Kurdish)"
+#: app/templates/teacher/builder.html:63
+msgid "English Lecture"
 msgstr ""
 
-#: app/templates/teacher/builder.html:79
-msgid ""
-"Lecture Content\n"
-"                            (English)"
+#: app/templates/teacher/builder.html:69
+msgid "Kurdish Lecture (کوردی)"
+msgstr ""
+
+#: app/templates/teacher/builder.html:77
+msgid "Lecture Title (English)"
+msgstr ""
+
+#: app/templates/teacher/builder.html:81
+msgid "Lecture Content (English)"
 msgstr ""
 
 #: app/templates/teacher/builder.html:88
-msgid ""
-"Bilingual\n"
-"                                    Support"
+msgid "Lecture Title (Kurdish)"
 msgstr ""
 
-#: app/templates/teacher/builder.html:90
-msgid ""
-"Optionally add a Kurdish translation for this\n"
-"                                    lecture."
+#: app/templates/teacher/builder.html:92
+msgid "Lecture Content (Kurdish)"
 msgstr ""
 
-#: app/templates/teacher/builder.html:95
-msgid "Add / Edit Kurdish Section"
+#: app/templates/teacher/builder.html:100
+msgid "Discard"
 msgstr ""
 
-#: app/templates/teacher/builder.html:105
-msgid "Discard Changes"
-msgstr ""
-
-#: app/templates/teacher/builder.html:114
+#: app/templates/teacher/builder.html:108
 msgid "Resource Manager"
 msgstr ""
 
-#: app/templates/teacher/builder.html:130
+#: app/templates/teacher/builder.html:120
 msgid "Video"
 msgstr ""
 
-#: app/templates/teacher/builder.html:137
-msgid "YouTube"
-msgstr ""
-
-#: app/templates/teacher/builder.html:139
-msgid "Vimeo"
-msgstr ""
-
-#: app/templates/teacher/builder.html:142
-#: app/templates/teacher/students.html:196
-msgid "Link"
-msgstr ""
-
-#: app/templates/teacher/builder.html:146
-msgid "Test"
-msgstr ""
-
-#: app/templates/teacher/builder.html:153
-#: app/templates/teacher/private_builder.html:93
+#: app/templates/teacher/builder.html:130
+#: app/templates/teacher/private_builder.html:168
 msgid "Preview"
 msgstr ""
 
-#: app/templates/teacher/builder.html:165
+#: app/templates/teacher/builder.html:133
+msgid "Remove this resource?"
+msgstr ""
+
+#: app/templates/teacher/builder.html:139
 msgid "No resources attached yet. Add one below."
 msgstr ""
 
-#: app/templates/teacher/builder.html:171
+#: app/templates/teacher/builder.html:143
 msgid "Add New Link"
 msgstr ""
 
-#: app/templates/teacher/builder.html:196
-msgid ""
-"To add resource links (PDFs, Videos), please Save this\n"
-"                    lecture first. You can then add them in the Edit "
-"screen."
+#: app/templates/teacher/builder.html:164
+msgid "Save this lecture first to attach external resource links (PDFs, Videos)."
 msgstr ""
 
-#: app/templates/teacher/builder.html:217
+#: app/templates/teacher/builder.html:178
 msgid "Detailed Question Bank"
 msgstr ""
 
-#: app/templates/teacher/builder.html:218
-msgid "Manage questions, assign lectures, and set languages."
+#: app/templates/teacher/builder.html:179
+#: app/templates/teacher/private_builder.html:216
+msgid "Switch freely between mobile-friendly Card View and Spreadsheet View."
 msgstr ""
 
-#: app/templates/teacher/builder.html:225
-#: app/templates/teacher/private_builder.html:141
+#: app/templates/teacher/builder.html:184
+#: app/templates/teacher/private_builder.html:221
+msgid "Card View"
+msgstr ""
+
+#: app/templates/teacher/builder.html:187
+#: app/templates/teacher/private_builder.html:224
+msgid "Table"
+msgstr ""
+
+#: app/templates/teacher/builder.html:191
+#: app/templates/teacher/private_builder.html:231
 msgid "Import Excel"
 msgstr ""
 
-#: app/templates/teacher/builder.html:229
-#: app/templates/teacher/private_builder.html:144
-#: app/templates/teacher/private_builder.html:373
+#: app/templates/teacher/builder.html:194
+#: app/templates/teacher/builder.html:663
+#: app/templates/teacher/private_builder.html:234
+#: app/templates/teacher/private_builder.html:560
 msgid "Save All Changes"
 msgstr ""
 
-#: app/templates/teacher/builder.html:240
-#: app/templates/teacher/private_builder.html:154
+#: app/templates/teacher/builder.html:208
+#: app/templates/teacher/private_builder.html:246
 msgid "Question (EN / KU)"
 msgstr ""
 
-#: app/templates/teacher/builder.html:241
-#: app/templates/teacher/builder.html:333
+#: app/templates/teacher/builder.html:209
+#: app/templates/teacher/builder.html:289
 msgid "Assigned Lecture"
 msgstr ""
 
-#: app/templates/teacher/builder.html:259
-#: app/templates/teacher/private_builder.html:170
-msgid "Add New Question Row"
+#: app/templates/teacher/builder.html:210
+msgid "Opt A (EN / KU)"
 msgstr ""
 
-#: app/templates/teacher/builder.html:282
+#: app/templates/teacher/builder.html:211
+msgid "Opt B (EN / KU)"
+msgstr ""
+
+#: app/templates/teacher/builder.html:212
+msgid "Opt C (EN / KU)"
+msgstr ""
+
+#: app/templates/teacher/builder.html:213
+msgid "Opt D (EN / KU)"
+msgstr ""
+
+#: app/templates/teacher/builder.html:214
+msgid "Ans"
+msgstr ""
+
+#: app/templates/teacher/builder.html:224
+#: app/templates/teacher/private_builder.html:262
+msgid "Add New Question"
+msgstr ""
+
+#: app/templates/teacher/builder.html:244
 msgid "URL Slug (Unique)"
 msgstr ""
 
-#: app/templates/teacher/builder.html:286
+#: app/templates/teacher/builder.html:248
 msgid "Subject Description"
 msgstr ""
 
-#: app/templates/teacher/builder.html:290
+#: app/templates/teacher/builder.html:252
 msgid "Subject Description (Kurdish)"
 msgstr ""
 
-#: app/templates/teacher/builder.html:296
+#: app/templates/teacher/builder.html:257
 msgid "Admin Control: Reassign Teacher"
 msgstr ""
 
-#: app/templates/teacher/builder.html:299
-msgid ""
-"Only administrators can change the subject\n"
-"                                owner."
+#: app/templates/teacher/builder.html:259
+msgid "Only administrators can change the subject owner."
 msgstr ""
 
-#: app/templates/teacher/builder.html:346
+#: app/templates/teacher/builder.html:301
 msgid "English Version"
 msgstr ""
 
-#: app/templates/teacher/builder.html:361
+#: app/templates/teacher/builder.html:315
 msgid "Kurdish Version"
 msgstr ""
 
-#: app/templates/teacher/builder.html:391
-#: app/templates/teacher/builder.html:551
+#: app/templates/teacher/builder.html:345
+#: app/templates/teacher/builder.html:623
 msgid "Video Preview"
 msgstr ""
 
-#: app/templates/teacher/builder.html:400
-#: app/templates/teacher/builder.html:428
-#: app/templates/teacher/private_builder.html:197
+#: app/templates/teacher/builder.html:352
+#: app/templates/teacher/builder.html:379
+#: app/templates/teacher/private_builder.html:289
 msgid "Close"
 msgstr ""
 
-#: app/templates/teacher/builder.html:415
+#: app/templates/teacher/builder.html:366
 msgid "Bulk Question Import"
 msgstr ""
 
-#: app/templates/teacher/builder.html:422
-#: app/templates/teacher/private_builder.html:191
+#: app/templates/teacher/builder.html:373
+#: app/templates/teacher/private_builder.html:283
 msgid "Required Columns:"
 msgstr ""
 
-#: app/templates/teacher/builder.html:423
-#: app/templates/teacher/private_builder.html:192
+#: app/templates/teacher/builder.html:374
+#: app/templates/teacher/private_builder.html:284
 msgid "Question, Opt A, Opt B, Opt C, Opt D, Answer"
 msgstr ""
 
-#: app/templates/teacher/builder.html:429
-#: app/templates/teacher/private_builder.html:198
+#: app/templates/teacher/builder.html:380
+#: app/templates/teacher/private_builder.html:290
 msgid "Preview Questions"
+msgstr ""
+
+#: app/templates/teacher/builder.html:515
+msgid "No questions yet. Tap Add New Question below."
+msgstr ""
+
+#: app/templates/teacher/builder.html:653
+msgid "All changes saved to the Question Bank!"
 msgstr ""
 
 #: app/templates/teacher/dashboard.html:3
@@ -4605,10 +6214,6 @@ msgstr ""
 msgid "Viewing the full teacher dashboard for"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:17
-msgid "Back to Admin HQ"
-msgstr ""
-
 #: app/templates/teacher/dashboard.html:42
 msgid "Profile Settings"
 msgstr ""
@@ -4619,6 +6224,10 @@ msgstr ""
 
 #: app/templates/teacher/dashboard.html:63
 msgid "Confirm your email address"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:74
+msgid "6-digit code"
 msgstr ""
 
 #: app/templates/teacher/dashboard.html:75
@@ -4637,145 +6246,175 @@ msgstr ""
 msgid "Toggle whether visitors see your name on subject pages."
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:139
+#: app/templates/teacher/dashboard.html:112
+msgid "Student Messages: Open"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:114
+msgid "Student Messages: Off"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:117
+msgid "Turn off to hide yourself from the student/guest message dropdown."
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:154
 msgid "6-digit code (required if changing email)"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:182
-msgid "Email Preferences"
+#: app/templates/teacher/dashboard.html:172
+msgid "Public Profile Privacy"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:216
+#: app/templates/teacher/dashboard.html:197
+msgid "Messaging & Email"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:214
+msgid "Leave empty to keep current"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:235
 msgid "My Statistics"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:219 app/templates/teacher/stats.html:69
+#: app/templates/teacher/dashboard.html:238 app/templates/teacher/stats.html:69
 msgid "My Students"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:223
-#: app/templates/teacher/dashboard.html:294
+#: app/templates/teacher/dashboard.html:242
+#: app/templates/teacher/dashboard.html:313
 msgid "All Notifications"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:232
+#: app/templates/teacher/dashboard.html:251
 msgid "Message Administration"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:239
+#: app/templates/teacher/dashboard.html:258
 msgid "e.g., Request Student Sharing"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:243
+#: app/templates/teacher/dashboard.html:262
 msgid "Write your message to the admins..."
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:276
+#: app/templates/teacher/dashboard.html:295
 msgid "My Classroom"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:285
+#: app/templates/teacher/dashboard.html:304
 msgid "Unread Notifications"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:308
+#: app/templates/teacher/dashboard.html:327
 #: app/templates/teacher/notifications.html:39
 msgid "Admin Message"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:340
+#: app/templates/teacher/dashboard.html:359
 #: app/templates/teacher/notifications.html:64
+msgid "Portal Message / Change Request"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:388
+#: app/templates/teacher/notifications.html:88
+msgid "Automation Alert"
+msgstr ""
+
+#: app/templates/teacher/dashboard.html:417
+#: app/templates/teacher/notifications.html:112
 msgid "Lecture Comment"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:374
+#: app/templates/teacher/dashboard.html:451
 msgid "No unread notifications"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:400
+#: app/templates/teacher/dashboard.html:477
 msgid "Settings"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:403
+#: app/templates/teacher/dashboard.html:480
 msgid "Edit Name"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:409
+#: app/templates/teacher/dashboard.html:484
 msgid "This cannot be undone."
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:410
+#: app/templates/teacher/dashboard.html:484
 msgid "Delete Subject"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:452
+#: app/templates/teacher/dashboard.html:526
 msgid "Exam: Student-Only"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:454
+#: app/templates/teacher/dashboard.html:528
 msgid "Exam: Public"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:458
+#: app/templates/teacher/dashboard.html:532
 msgid "Student-Only"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:473
+#: app/templates/teacher/dashboard.html:547
 msgid "My Name: Shown"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:475
+#: app/templates/teacher/dashboard.html:549
 msgid "My Name: Hidden"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:481
+#: app/templates/teacher/dashboard.html:555
 msgid "Hide Name"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:483
+#: app/templates/teacher/dashboard.html:557
 msgid "Show Name"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:493
+#: app/templates/teacher/dashboard.html:567
 msgid "Manage Content"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:501
+#: app/templates/teacher/dashboard.html:575
 msgid "Add Study Page"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:502
+#: app/templates/teacher/dashboard.html:576
 msgid "Page"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:507
+#: app/templates/teacher/dashboard.html:581
 msgid "Add Quiz Question"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:530
+#: app/templates/teacher/dashboard.html:604
 msgid "No Subjects Assigned"
 msgstr ""
 
-#: app/templates/teacher/dashboard.html:531
+#: app/templates/teacher/dashboard.html:605
 msgid ""
 "Please contact the Headmaster to have a subject assigned to your\n"
 "                account."
 msgstr ""
 
 #: app/templates/teacher/edit_student.html:3
-msgid "Edit Student"
+msgid "Edit Account"
 msgstr ""
 
-#: app/templates/teacher/edit_student.html:10
+#: app/templates/teacher/edit_student.html:12
 msgid "Edit Student Profile"
+msgstr ""
+
+#: app/templates/teacher/edit_student.html:12
+msgid "Edit Guest Profile"
 msgstr ""
 
 #: app/templates/teacher/notifications.html:3
 msgid "Notifications"
-msgstr ""
-
-#: app/templates/teacher/notifications.html:9
-msgid "My Notifications"
 msgstr ""
 
 #: app/templates/teacher/notifications.html:14
@@ -4798,71 +6437,108 @@ msgstr ""
 msgid "Auto-Generated Hidden Exam & Quiz Links"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:47
+#: app/templates/teacher/private_builder.html:48
 msgid "e.g., Group A Midterm Quiz"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:51
+#: app/templates/teacher/private_builder.html:52
 msgid "نموونە: کویزی گرووپی A"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:63
+#: app/templates/teacher/private_builder.html:64
+msgid "Select Authorized Students (Emailed Exam Link + Their 8-Char Code)"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:70
+msgid "Select All My Students"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:91
+msgid ""
+"No enrolled Students assigned to you yet. Add Students from the Student "
+"Roster to select them here."
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:102
 msgid "Exam Title"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:64
+#: app/templates/teacher/private_builder.html:103
 msgid "Questions"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:65
+#: app/templates/teacher/private_builder.html:104
+msgid "Authorized Students"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:105
 msgid "Auto-Generated Link"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:97
+#: app/templates/teacher/private_builder.html:127
+msgid "Student(s)"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:131
+msgid "Manage"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:140
+msgid "Select All"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:153
+msgid "Save & Email New Students"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:172
 msgid "Generate a fresh link? The old URL will stop working."
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:99
+#: app/templates/teacher/private_builder.html:174
 msgid "Generate New Link"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:104
+#: app/templates/teacher/private_builder.html:179
 msgid "Delete this hidden exam link?"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:119
+#: app/templates/teacher/private_builder.html:194
 msgid ""
-"Create your first hidden exam/quiz link above, then assign questions to "
-"one or more links in the sheet below."
+"Create your first hidden exam/quiz link above, select authorized "
+"students, and assign questions below."
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:133
+#: app/templates/teacher/private_builder.html:215
 msgid "Hidden Question Bank Sheet"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:134
-msgid ""
-"Add bilingual questions and assign each question to one or multiple "
-"hidden exam links."
-msgstr ""
-
-#: app/templates/teacher/private_builder.html:155
+#: app/templates/teacher/private_builder.html:247
 msgid "Assigned Exam Link(s)"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:184
+#: app/templates/teacher/private_builder.html:276
 msgid "Bulk Import Hidden Questions"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:241
+#: app/templates/teacher/private_builder.html:331
+#: app/templates/teacher/private_builder.html:428
 msgid "Create an exam link above first"
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:295
+#: app/templates/teacher/private_builder.html:347
+msgid "No hidden questions yet. Add one below or import CSV/Excel."
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:368
+msgid "Links:"
+msgstr ""
+
+#: app/templates/teacher/private_builder.html:482
 msgid "No hidden questions yet. Add a row or import CSV/Excel."
 msgstr ""
 
-#: app/templates/teacher/private_builder.html:361
+#: app/templates/teacher/private_builder.html:548
 msgid "All hidden exam questions & links saved!"
 msgstr ""
 
@@ -4894,7 +6570,7 @@ msgstr ""
 msgid "Apply View"
 msgstr ""
 
-#: app/templates/teacher/stats.html:63 app/templates/teacher/stats.html:192
+#: app/templates/teacher/stats.html:63 app/templates/teacher/stats.html:195
 msgid "Passed"
 msgstr ""
 
@@ -4910,11 +6586,7 @@ msgstr ""
 msgid "Recent Exam & Quiz Attempts"
 msgstr ""
 
-#: app/templates/teacher/stats.html:139
-msgid "Type"
-msgstr ""
-
-#: app/templates/teacher/stats.html:166
+#: app/templates/teacher/stats.html:169
 msgid "Anonymous Visitor"
 msgstr ""
 
@@ -4924,109 +6596,147 @@ msgstr ""
 
 #: app/templates/teacher/students.html:12
 msgid ""
-"Admin View: Create students, view all students, and share student codes "
-"across teachers."
+"Admin View: Create Students or Guests, search/promote existing accounts, "
+"and share across teachers."
 msgstr ""
 
 #: app/templates/teacher/students.html:14
 msgid ""
-"Create students with unique 8+ character codes for your hidden exams and "
-"quizzes."
+"Register new Students, or search and attach existing Students/Guests by "
+"name or email."
 msgstr ""
 
-#: app/templates/teacher/students.html:28
+#: app/templates/teacher/students.html:29
+msgid "Add Existing Student / Promote Guest"
+msgstr ""
+
+#: app/templates/teacher/students.html:33
+msgid ""
+"Search by email, name, or 8-char code. Adding a Guest automatically "
+"promotes them to Student and emails them."
+msgstr ""
+
+#: app/templates/teacher/students.html:37
+msgid "Search email, name, or code..."
+msgstr ""
+
+#: app/templates/teacher/students.html:51
+msgid "Create Student or Guest"
+msgstr ""
+
+#: app/templates/teacher/students.html:51
 msgid "Register New Student"
 msgstr ""
 
-#: app/templates/teacher/students.html:35
-msgid "e.g., Zana Ali"
+#: app/templates/teacher/students.html:58
+msgid "Account Type"
 msgstr ""
 
-#: app/templates/teacher/students.html:39
-msgid "نموونە: زانا عەلی"
-msgstr ""
-
-#: app/templates/teacher/students.html:57
-msgid "e.g., Statistics & Informatics"
+#: app/templates/teacher/students.html:60
+msgid "Student (requires Teacher assignment & Department)"
 msgstr ""
 
 #: app/templates/teacher/students.html:61
+msgid "Guest (no Department required)"
+msgstr ""
+
+#: app/templates/teacher/students.html:67
+msgid "e.g., Zana Ali"
+msgstr ""
+
+#: app/templates/teacher/students.html:71
+msgid "نموونە: زانا عەلی"
+msgstr ""
+
+#: app/templates/teacher/students.html:90
+msgid "e.g., Statistics & Informatics"
+msgstr ""
+
+#: app/templates/teacher/students.html:94
 msgid "نموونە: ئامار و زانیاری"
 msgstr ""
 
-#: app/templates/teacher/students.html:66
+#: app/templates/teacher/students.html:108
 msgid "Assign to Teacher(s)"
 msgstr ""
 
-#: app/templates/teacher/students.html:81
-msgid "Create Student & Generate Code"
+#: app/templates/teacher/students.html:123
+msgid "Save & Send 8-Char Code"
 msgstr ""
 
-#: app/templates/teacher/students.html:93
-msgid "Search by name, code, or department..."
+#: app/templates/teacher/students.html:137
+msgid "Search by name, email, code, or department..."
 msgstr ""
 
-#: app/templates/teacher/students.html:106
-msgid "Share Selected Students With:"
+#: app/templates/teacher/students.html:161
+msgid "Share Selected With Teacher:"
 msgstr ""
 
-#: app/templates/teacher/students.html:108
+#: app/templates/teacher/students.html:163
 msgid "Select Teacher..."
 msgstr ""
 
-#: app/templates/teacher/students.html:113
+#: app/templates/teacher/students.html:168
 msgid "Share Selected"
 msgstr ""
 
-#: app/templates/teacher/students.html:124
-msgid "Student"
+#: app/templates/teacher/students.html:179
+msgid "Account"
 msgstr ""
 
-#: app/templates/teacher/students.html:127
+#: app/templates/teacher/students.html:182
 msgid "Age / Gender"
 msgstr ""
 
-#: app/templates/teacher/students.html:128
+#: app/templates/teacher/students.html:183
 msgid "Teachers"
 msgstr ""
 
-#: app/templates/teacher/students.html:148
-msgid "Guest Linked"
-msgstr ""
-
-#: app/templates/teacher/students.html:159
-msgid "Portal OTP"
-msgstr ""
-
-#: app/templates/teacher/students.html:175
+#: app/templates/teacher/students.html:230
 msgid "Assign"
 msgstr ""
 
-#: app/templates/teacher/students.html:187
-msgid "Save"
+#: app/templates/teacher/students.html:250
+msgid "Inspect Portal"
 msgstr ""
 
-#: app/templates/teacher/students.html:191
-msgid "Link Guest History (Email / Code)"
+#: app/templates/teacher/students.html:262
+msgid "Generate a new 8-character code and email it?"
 msgstr ""
 
-#: app/templates/teacher/students.html:195
-msgid "Email or 8-char code (empty unlinks)"
-msgstr ""
-
-#: app/templates/teacher/students.html:208
-msgid "Generate a new code? The old code will stop working."
-msgstr ""
-
-#: app/templates/teacher/students.html:210
+#: app/templates/teacher/students.html:264
 msgid "New Code"
 msgstr ""
 
-#: app/templates/teacher/students.html:213
-msgid "Remove this student?"
+#: app/templates/teacher/students.html:267
+msgid "Remove this account?"
 msgstr ""
 
-#: app/templates/teacher/students.html:223
-msgid "No students registered yet."
+#: app/templates/teacher/students.html:278
+msgid "Message..."
+msgstr ""
+
+#: app/templates/teacher/students.html:287
+msgid "No accounts found."
+msgstr ""
+
+#: app/templates/teacher/students.html:320
+msgid "No matching Students or Guests found."
+msgstr ""
+
+#: app/templates/teacher/students.html:331
+msgid "Promote to Student & Add"
+msgstr ""
+
+#: app/templates/teacher/students.html:332
+msgid "Add to My Roster"
+msgstr ""
+
+#: app/templates/teacher/students.html:351
+msgid "Already in your roster"
+msgstr ""
+
+#: app/templates/teacher/students.html:359
+msgid "Search error."
 msgstr ""
 

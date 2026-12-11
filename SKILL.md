@@ -10,11 +10,19 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.10 (2026-12-11)
+- **Current Version:** 0.9.11 (2026-12-11)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.11)
+- **Phase 1 — Foundation & Admin Operations (Alembic, Audit Log, Restore Diff Preview, System Health)**:
+  - **#8 Alembic / Flask-Migrate Schema Management (`app/__init__.py`, `migrations/`, `requirements.txt`)**: Added `Flask-Migrate==4.0.7` with `render_as_batch=True`, removed legacy inline `ALTER TABLE` startup loop, and committed clean initial baseline migration (`migrations/versions/`) covering all **38 SQLAlchemy Models**.
+  - **#10 Immutable Admin Audit Log (`app/models.py`, `app/routes/helpers.py`, `app/routes/admin.py`, `app/templates/admin/security.html`)**: Added `AdminAuditLog` (`admin_audit_log`), hooked `log_admin_audit()` into sensitive staff/admin actions (teacher approvals/edits/deletes, subject transfers/deletes, student code resets/deletes/bulk-share, email/rule/backup changes), upgraded `/admin/security` to 2 tabs (`Auth & Security Logs` | `Admin Audit Log` with Actor/Action/Date/Search filters, 50/page pagination, and UTF-8-SIG CSV export), and expanded full backup/wipe/restore to **35 CSVs** (`35_admin_audit_logs.csv`).
+  - **#9 Dry-Run Restore Diff Preview (`app/routes/analytics.py`, `app/templates/admin/restore_center.html`)**: Upgraded restore into a 2-step flow (`POST /admin/system/restore/preview` -> `POST /admin/system/restore/confirm`) inspecting ZIPs in memory, displaying table-by-table Current vs Backup vs Delta counts + validation blockers, staging validated ZIPs in `instance/pending_restores/`, and auto-saving `instance/auto_backups/pre_restore_*.zip` safety snapshots before wiping.
+  - **#11 In-App Health & Diagnostics Panel (`app/templates/admin/health.html`, `app/routes/admin.py`, `app/templates/admin_dashboard.html`)**: Added Admin-only `/admin/health` showing DB dialect & ping latency, email pool quota & cooldowns, auto-backup age/status, open 500s, `instance/` disk usage, runtime/Alembic `head` status, one-click recovery buttons (`/admin/health/clear-cooldowns`), and compact warning banner on Admin HQ.
+  - Compiled Kurdish (`ku`) translations (0 missing, 0 fuzzy) and added `tests/test_v0911_phase1.py` (**84/84 tests passing**).
 
 ## RECENT CHANGES (v0.9.10)
 - **Guided 3-Step Visual No-JSON IF-THEN Automation Builder (`app/automation_engine.py`, `app/routes/admin.py`, `app/templates/admin/emails.html`)**:

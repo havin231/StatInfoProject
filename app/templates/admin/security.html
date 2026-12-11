@@ -8,17 +8,21 @@
         <h1 class="h3 fw-bold mb-1">
             <i class="fas fa-shield-alt me-2 text-primary"></i>{{ _('Security & Audit Log') }}
         </h1>
-        <p class="text-muted small mb-0">{{ _('Track logins, failed login attempts, password resets, backups, and system restores.') }}</p>
+        <p class="text-muted small mb-0">{{ _('Track logins, failed attempts, backups, and immutable administrative actions.') }}</p>
     </div>
     <div class="d-flex gap-2">
-        {% if logs %}
+        {% if active_tab == 'security' and logs %}
         <form method="POST" action="{{ url_for('admin.clear_security_logs') }}"
-            onsubmit="return confirm('{{ _('Clear all security log entries?') }}');">
+            onsubmit="return confirm({{ _('Clear all security log entries?') | tojson | forceescape }});">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-outline-danger btn-sm">
                 <i class="fas fa-trash-alt me-1"></i>{{ _('Clear Logs') }}
             </button>
         </form>
+        {% elif active_tab == 'audit' %}
+        <a href="{{ url_for('admin.export_admin_audit', **audit_filters) }}" class="btn btn-outline-success btn-sm">
+            <i class="fas fa-file-csv me-1"></i>{{ _('Export Audit CSV') }}
+        </a>
         {% endif %}
         <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
             <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Dashboard') }}
@@ -26,8 +30,130 @@
     </div>
 </div>
 
-<!-- Filter Bar -->
+<!-- 2-TAB NAVIGATION -->
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if active_tab == 'security' else '' }}"
+            href="{{ url_for('admin.admin_security', tab='security') }}">
+            <i class="fas fa-key me-1"></i>{{ _('Auth & Security Logs') }}
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if active_tab == 'audit' else '' }}"
+            href="{{ url_for('admin.admin_security', tab='audit') }}">
+            <i class="fas fa-clipboard-list me-1"></i>{{ _('Admin Audit Log (Immutable)') }}
+            {% if audit_pagination and audit_pagination.total %}
+            <span class="badge bg-secondary ms-1">{{ audit_pagination.total }}</span>
+            {% endif %}
+        </a>
+    </li>
+</ul>
+
+{% if active_tab == 'audit' %}
+<!-- IMMUTABLE ADMIN AUDIT LOG TAB -->
+<form method="GET" action="{{ url_for('admin.admin_security') }}" class="card shadow-sm border-0 mb-3">
+    <input type="hidden" name="tab" value="audit">
+    <div class="card-body p-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">{{ _('Actor') }}</label>
+                <select name="actor" class="form-select form-select-sm">
+                    <option value="">{{ _('All Actors') }}</option>
+                    {% for act_name in audit_actors %}
+                    <option value="{{ act_name }}" {% if audit_filters.actor == act_name %}selected{% endif %}>{{ act_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">{{ _('Action Type') }}</label>
+                <select name="action" class="form-select form-select-sm">
+                    <option value="">{{ _('All Actions') }}</option>
+                    {% for act_type in audit_actions %}
+                    <option value="{{ act_type }}" {% if audit_filters.action == act_type %}selected{% endif %}>{{ act_type }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-bold mb-1">{{ _('From Date') }}</label>
+                <input type="date" name="date_from" class="form-control form-control-sm" value="{{ audit_filters.date_from }}">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-bold mb-1">{{ _('To Date') }}</label>
+                <input type="date" name="date_to" class="form-control form-control-sm" value="{{ audit_filters.date_to }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-1">{{ _('Search') }}</label>
+                <input type="search" name="q" class="form-control form-control-sm" placeholder="{{ _('Summary, ID...') }}" value="{{ audit_filters.q }}">
+            </div>
+            <div class="col-12 d-flex gap-2 justify-content-end mt-2">
+                {% if audit_filters.actor or audit_filters.action or audit_filters.date_from or audit_filters.date_to or audit_filters.q %}
+                <a href="{{ url_for('admin.admin_security', tab='audit') }}" class="btn btn-outline-secondary btn-sm">{{ _('Clear Filters') }}</a>
+                {% endif %}
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter me-1"></i>{{ _('Filter Audit Log') }}</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="bg-body-secondary">
+                <tr>
+                    <th class="ps-3">{{ _('Time (UTC)') }}</th>
+                    <th>{{ _('Actor') }}</th>
+                    <th>{{ _('Action') }}</th>
+                    <th>{{ _('Target') }}</th>
+                    <th>{{ _('Summary') }}</th>
+                    <th>{{ _('IP Address') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in audit_logs %}
+                <tr>
+                    <td class="ps-3 small text-muted text-nowrap">{{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') if row.created_at else '' }}</td>
+                    <td class="small">
+                        <div class="fw-semibold">{{ row.actor_name or 'System' }}</div>
+                        {% if row.actor_email %}<div class="text-muted small">{{ row.actor_email }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if 'delete' in row.action_type or 'wipe' in row.action_type or 'reject' in row.action_type %}bg-danger{% elif 'restore' in row.action_type or 'transfer' in row.action_type or 'cooldown' in row.action_type %}bg-warning text-dark{% else %}bg-primary-subtle text-primary-emphasis border{% endif %} font-monospace">
+                            {{ row.action_type }}
+                        </span>
+                    </td>
+                    <td class="small font-monospace text-muted">
+                        {% if row.target_type %}{{ row.target_type }}{% if row.target_id %}:{{ row.target_id }}{% endif %}{% else %}—{% endif %}
+                    </td>
+                    <td class="small text-break">{{ row.summary }}</td>
+                    <td class="small font-monospace text-muted">{{ row.ip_address or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted">{{ _('No administrative audit entries found.') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if audit_pagination and audit_pagination.pages > 1 %}
+    <div class="card-footer bg-transparent d-flex justify-content-between align-items-center small">
+        <span class="text-muted">{{ _('Page %(p)s of %(t)s', p=audit_pagination.page, t=audit_pagination.pages) }}</span>
+        <div class="btn-group btn-group-sm">
+            {% if audit_pagination.has_prev %}
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_security', tab='audit', page=audit_pagination.prev_num, **audit_filters) }}">{{ _('Previous') }}</a>
+            {% endif %}
+            {% if audit_pagination.has_next %}
+            <a class="btn btn-outline-secondary" href="{{ url_for('admin.admin_security', tab='audit', page=audit_pagination.next_num, **audit_filters) }}">{{ _('Next') }}</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% else %}
+<!-- AUTH & SECURITY LOGS TAB -->
 <form method="GET" action="{{ url_for('admin.admin_security') }}" class="d-flex flex-wrap gap-2 align-items-center mb-4">
+    <input type="hidden" name="tab" value="security">
     <select name="event" class="form-select form-select-sm" style="max-width: 260px;">
         <option value="">{{ _('All Event Types') }}</option>
         {% for ev in event_types %}
@@ -36,7 +162,7 @@
     </select>
     <button type="submit" class="btn btn-primary btn-sm">{{ _('Filter') }}</button>
     {% if event_filter %}
-    <a href="{{ url_for('admin.admin_security') }}" class="btn btn-outline-secondary btn-sm">{{ _('Clear Filter') }}</a>
+    <a href="{{ url_for('admin.admin_security', tab='security') }}" class="btn btn-outline-secondary btn-sm">{{ _('Clear Filter') }}</a>
     {% endif %}
 </form>
 
@@ -77,4 +203,5 @@
         </table>
     </div>
 </div>
+{% endif %}
 {% endblock %}

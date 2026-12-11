@@ -544,7 +544,7 @@ def test_per_student_hidden_exam_selection_403_and_emails_plus_34csv_roundtrip(
         names = set(zf.namelist())
         assert '33_private_exam_students.csv' in names
         assert '34_footer_contacts.csv' in names
-        assert len(names) == 34
+        assert len(names) == 35
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     assert PrivateExamStudent.query.count() == 0

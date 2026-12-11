@@ -1268,3 +1268,31 @@ class FooterContactItem(db.Model):
 
     def __repr__(self):
         return f"FooterContactItem({self.item_type}: '{self.label_en}', Order: {self.sort_order})"
+
+
+# ==========================================
+# 24. ADMIN AUDIT LOG MODEL (v0.9.11)
+# ==========================================
+class AdminAuditLog(db.Model):
+    """
+    Immutable audit log capturing sensitive administrative and staff actions
+    (approvals, deletions, role changes, code resets, subject transfers, restores, rules).
+    """
+    __tablename__ = 'admin_audit_log'
+
+    id = db.Column(db.Integer, primary_key=True)
+    actor_user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
+    actor_name = db.Column(db.String(120), nullable=False, default='System')
+    actor_email = db.Column(db.String(120), nullable=True)
+    action_type = db.Column(db.String(80), nullable=False, index=True)
+    target_type = db.Column(db.String(60), nullable=True)
+    target_id = db.Column(db.String(60), nullable=True)
+    summary = db.Column(db.Text, nullable=False)
+    details_json = db.Column(db.Text, nullable=True)
+    ip_address = db.Column(db.String(64), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    actor_user = db.relationship('User', foreign_keys=[actor_user_id])
+
+    def __repr__(self):
+        return f"AdminAuditLog({self.action_type} by {self.actor_name} -> {self.target_type}:{self.target_id})"

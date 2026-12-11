@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('System Health & Diagnostics') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="fas fa-heartbeat me-2 text-primary"></i>{{ _('System Health & Diagnostics') }}
+        </h1>
+        <p class="text-muted small mb-0">{{ _('Live diagnostics for database connectivity, email quota pool, backups, errors, and schema migrations.') }}</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('admin.admin_health') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-sync-alt me-1"></i>{{ _('Refresh') }}
+        </a>
+        <a href="/teacher/dashboard" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>{{ _('Back to Dashboard') }}
+        </a>
+    </div>
+</div>
+
+{% if health.alerts %}
+<div class="alert alert-warning border-warning mb-4">
+    <div class="fw-bold mb-1"><i class="fas fa-exclamation-triangle me-2"></i>{{ _('Attention Needed') }}</div>
+    <ul class="mb-0 small ps-3">
+        {% for al in health.alerts %}
+        <li><strong>{{ al.title }}:</strong> {{ al.detail }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% else %}
+<div class="alert alert-success border-success mb-4">
+    <i class="fas fa-check-circle me-2"></i><strong>{{ _('All systems healthy.') }}</strong>
+</div>
+{% endif %}
+
+<!-- PRIMARY HEALTH METRICS -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-lg-3">
+        <div class="card shadow-sm h-100 card-accent border-0">
+            <div class="card-body">
+                <div class="small text-muted">{{ _('Database Engine') }}</div>
+                <div class="h5 fw-bold mt-1 mb-1">
+                    {% if health.db_ok %}
+                    <span class="badge bg-success">{{ _('Online') }}</span>
+                    {% else %}
+                    <span class="badge bg-danger">{{ _('Error') }}</span>
+                    {% endif %}
+                    <span class="ms-1 font-monospace">{{ health.db_dialect }}</span>
+                </div>
+                <div class="small text-muted">
+                    {{ _('Ping Latency:') }} <strong>{{ health.db_latency_ms if health.db_latency_ms is not none else '—' }} ms</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3">
+        <div class="card shadow-sm h-100 card-accent border-0">
+            <div class="card-body">
+                <div class="small text-muted">{{ _('Email Pool & Cooldowns') }}</div>
+                <div class="h5 fw-bold mt-1 mb-1">
+                    {{ health.pool_status.remaining }} / {{ health.pool_status.total_limit }}
+                </div>
+                <div class="small text-muted">
+                    {{ _('Active Cooldowns:') }}
+                    <span class="badge {{ 'bg-warning text-dark' if health.active_cooldown_count else 'bg-secondary' }}">{{ health.active_cooldown_count }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3">
+        <div class="card shadow-sm h-100 card-accent border-0">
+            <div class="card-body">
+                <div class="small text-muted">{{ _('Last Auto-Backup') }}</div>
+                <div class="h6 fw-bold mt-1 mb-1">
+                    {% if health.last_backup_at %}
+                    {{ health.last_backup_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    {% else %}
+                    <span class="text-warning">{{ _('Never run yet') }}</span>
+                    {% endif %}
+                </div>
+                <div class="small text-muted">
+                    {% if health.last_backup_size_kb %}{{ health.last_backup_size_kb }} KB &bull; {% endif %}
+                    <span class="badge {{ 'bg-danger' if health.backup_overdue else 'bg-success-subtle text-success-emphasis border' }}">
+                        {{ _('Overdue') if health.backup_overdue else (health.last_backup_status or _('OK')) }}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3">
+        <div class="card shadow-sm h-100 card-accent border-0">
+            <div class="card-body">
+                <div class="small text-muted">{{ _('Errors & Storage') }}</div>
+                <div class="h5 fw-bold mt-1 mb-1">
+                    <span class="{{ 'text-danger' if health.open_errors_count else 'text-success' }}">{{ health.open_errors_count }}</span>
+                    <span class="small fw-normal text-muted">{{ _('Open 500s') }}</span>
+                </div>
+                <div class="small text-muted">
+                    {{ _('Instance Disk:') }} <strong>{{ health.instance_disk_mb }} MB</strong>
+                    &bull; {{ _('Queue:') }} <strong>{{ health.email_queue_pending }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ONE-CLICK RECOVERY ACTIONS & RUNTIME INFO -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-transparent fw-bold border-bottom">
+                <i class="fas fa-tools me-2 text-primary"></i>{{ _('Quick Recovery Actions') }}
+            </div>
+            <div class="card-body d-flex flex-column gap-2">
+                <form method="POST" action="{{ url_for('analytics.send_auto_backup_now') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-success btn-sm w-100 text-start">
+                        <i class="fas fa-file-archive me-2"></i>{{ _('Run Auto-Backup Now') }}
+                    </button>
+                </form>
+
+                <form method="POST" action="{{ url_for('admin.clear_sender_cooldowns') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-warning btn-sm w-100 text-start">
+                        <i class="fas fa-bolt me-2"></i>{{ _('Clear SMTP Sender Cooldowns') }} ({{ health.active_cooldown_count }})
+                    </button>
+                </form>
+
+                <a href="{{ url_for('admin.admin_emails', tab='logs') }}" class="btn btn-outline-info btn-sm w-100 text-start">
+                    <i class="fas fa-envelope-open-text me-2"></i>{{ _('Process / View Email Queue & Logs') }} ({{ health.email_queue_pending }})
+                </a>
+
+                <a href="{{ url_for('admin.admin_errors') }}" class="btn btn-outline-danger btn-sm w-100 text-start">
+                    <i class="fas fa-bug me-2"></i>{{ _('Open 500 Error Tracker') }} ({{ health.open_errors_count }})
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-transparent fw-bold border-bottom">
+                <i class="fas fa-microchip me-2 text-info"></i>{{ _('Runtime & Schema Revision') }}
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <tbody>
+                        <tr>
+                            <th class="ps-3 small text-muted">{{ _('Python Version') }}</th>
+                            <td class="font-monospace small">{{ health.python_version }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3 small text-muted">{{ _('Flask Version') }}</th>
+                            <td class="font-monospace small">{{ health.flask_version }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3 small text-muted">{{ _('SQLAlchemy Version') }}</th>
+                            <td class="font-monospace small">{{ health.sqlalchemy_version }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3 small text-muted">{{ _('Alembic Current Revision') }}</th>
+                            <td class="font-monospace small">
+                                {{ health.alembic_current }}
+                                {% if health.alembic_up_to_date %}
+                                <span class="badge bg-success ms-1">{{ _('Head') }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3 small text-muted">{{ _('Alembic Target Head') }}</th>
+                            <td class="font-monospace small">{{ health.alembic_head }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

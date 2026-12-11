@@ -9,7 +9,7 @@ from app.models import (
     SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     Student, StudentTeacher, TeacherRequest, GuestAccount, ErrorReport,
     PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
-    PortalNotification, PortalAccessToken, UserFeedback
+    PortalNotification, PortalAccessToken, UserFeedback, AdminAuditLog
 )
 from app.forms import (
     SubjectForm, TeacherSignupForm, TeacherEditForm,
@@ -17,7 +17,8 @@ from app.forms import (
     StudentManageForm
 )
 from app.routes.helpers import (
-    can_edit_subject, generate_student_code, find_account_by_email
+    can_edit_subject, generate_student_code, find_account_by_email,
+    log_admin_audit, collect_system_health
 )
 from app.email_service import (
     validate_real_email, verify_email_otp, send_templated_email,
@@ -117,6 +118,10 @@ def teacher_dashboard():
         pending_feedback_count = UserFeedback.query.filter(
             or_(UserFeedback.admin_reply == None, UserFeedback.admin_reply == '')
         ).count()
+        try:
+            health_alerts = collect_system_health().get('alerts', [])
+        except Exception:
+            health_alerts = []
 
         return render_template(
             'admin_dashboard.html',
@@ -134,6 +139,7 @@ def teacher_dashboard():
             student_count=student_count,
             guest_count=guest_count,
             pending_feedback_count=pending_feedback_count,
+            health_alerts=health_alerts,
             admin_notif_types=AdminNotification.NOTIFICATION_TYPES
         )
 
@@ -548,9 +554,15 @@ def add_teacher():
         # E. Database Persistence
         try:
             db.session.add(new_staff_member)
-            db.session.commit()
-
+            db.session.flush()
             role_label = _("Administrator") if is_admin_user else _("Teacher")
+            log_admin_audit(
+                'staff_created',
+                target_type='user',
+                target_id=new_staff_member.id,
+                summary=f'Created staff account "{new_staff_member.username}" (admin={is_admin_user})',
+            )
+            db.session.commit()
             send_templated_email(
                 'staff_account_welcome',
                 new_staff_member.email,
@@ -640,6 +652,12 @@ def edit_teacher(teacher_id):
             target_staff.password_hash = new_pw_hash
             flash(_('Password has been reset.'), 'success')
 
+        log_admin_audit(
+            'staff_updated',
+            target_type='user',
+            target_id=target_staff.id,
+            summary=f'Updated staff account "{target_staff.username}" (is_admin={target_staff.is_admin})',
+        )
         db.session.commit()
         flash(_('Staff profile updated.'), 'success')
         return redirect(url_for('teacher.teacher_dashboard'))
@@ -682,6 +700,7 @@ def delete_teacher(teacher_id):
         UserFeedback.query.filter_by(user_id=target_staff.id).update({'user_id': None})
         UserFeedback.query.filter_by(replied_by_id=target_staff.id).update({'replied_by_id': None})
         PortalNotification.query.filter_by(sender_user_id=target_staff.id).update({'sender_user_id': None})
+        AdminAuditLog.query.filter_by(actor_user_id=target_staff.id).update({'actor_user_id': None})
 
         # 3. Iterate through owned Subjects
         subjects_to_clear = Subject.query.filter_by(teacher_id=target_staff.id).all()
@@ -724,9 +743,17 @@ def delete_teacher(teacher_id):
             db.session.delete(subj)
 
         # 4. Final Step: Remove the Staff Member
+        t_uname = target_staff.username
+        t_id = target_staff.id
         db.session.delete(target_staff)
+        log_admin_audit(
+            'staff_deleted',
+            target_type='user',
+            target_id=t_id,
+            summary=f'Deleted staff account "{t_uname}" and purged owned courses',
+        )
         db.session.commit()
-        flash(_('Account for %(username)s and all associated course data have been purged.', username=target_staff.username), 'success')
+        flash(_('Account for %(username)s and all associated course data have been purged.', username=t_uname), 'success')
 
     except Exception as cleanup_err:
         db.session.rollback()
@@ -853,6 +880,12 @@ def transfer_subject(subject_id):
         ))
 
     try:
+        log_admin_audit(
+            'subject_transferred',
+            target_type='subject',
+            target_id=subject.id,
+            summary=f'Transferred subject "{subject.name}" from {old_teacher_name} to {new_teacher.username}',
+        )
         db.session.commit()
         flash(_('Subject "%(subject)s" transferred from %(old)s to %(new)s.', 
                subject=subject.name, old=old_teacher_name, new=new_teacher.username), 'success')
@@ -1474,6 +1507,12 @@ def regenerate_student_code(student_id):
 
     student.student_code = generate_student_code(8)
     try:
+        log_admin_audit(
+            'student_code_regenerated',
+            target_type='student',
+            target_id=student.id,
+            summary=f'Regenerated access code for "{student.name_en}" ({student.email or ""})',
+        )
         db.session.commit()
         s_lang = student.preferred_lang if student.preferred_lang in ('en', 'ku') else 'en'
         if student.email:
@@ -1522,12 +1561,24 @@ def delete_student(student_id):
     try:
         if current_user.is_admin:
             _purge_student_record(student)
+            log_admin_audit(
+                'student_deleted',
+                target_type='student',
+                target_id=student_id,
+                summary=f'Permanently deleted student/guest account "{student.name_en}"',
+            )
             flash(_('Account deleted permanently.'), 'success')
         else:
             StudentTeacher.query.filter_by(student_id=student.id, teacher_id=current_user.id).delete()
             remaining = StudentTeacher.query.filter_by(student_id=student.id).count()
             if remaining == 0 and student.created_by_id == current_user.id:
                 _purge_student_record(student)
+            log_admin_audit(
+                'student_removed_from_roster',
+                target_type='student',
+                target_id=student_id,
+                summary=f'Removed student "{student.name_en}" from roster',
+            )
             flash(_('Student removed from your roster.'), 'success')
         db.session.commit()
     except Exception as e:
@@ -1613,6 +1664,12 @@ def bulk_share_students():
                 stu.is_student = True
                 db.session.add(StudentTeacher(student_id=sid, teacher_id=target_teacher.id))
                 added_students.append(stu)
+        log_admin_audit(
+            'students_bulk_shared',
+            target_type='user',
+            target_id=target_teacher.id,
+            summary=f'Shared {len(added_students)} student(s) with teacher "{target_teacher.username}"',
+        )
         db.session.commit()
         for stu in added_students:
             _notify_student_new_teachers(stu, [target_teacher], current_user)

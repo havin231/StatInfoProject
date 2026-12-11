@@ -434,3 +434,206 @@ def get_comment_author_profile_url(comment, subject):
     if not user or not bool(user.profile_public):
         return None
     return url_for('public.teacher_public_profile', user_id=user.id)
+
+
+def log_admin_audit(action_type, target_type='', target_id='', summary='', details=None, commit=False):
+    """Safely record an immutable AdminAuditLog entry for sensitive staff/admin actions."""
+    try:
+        from flask import current_app, has_request_context, request
+        from app import db
+        from app.models import AdminAuditLog
+
+        actor_id = None
+        actor_name = 'System'
+        actor_email = None
+        ip_addr = None
+
+        if current_user and getattr(current_user, 'is_authenticated', False):
+            actor_id = getattr(current_user, 'id', None)
+            actor_name = getattr(current_user, 'username', None) or 'Staff'
+            actor_email = getattr(current_user, 'email', None)
+
+        if has_request_context():
+            ip_addr = (request.headers.get('X-Forwarded-For') or request.remote_addr or '')[:64]
+
+        details_str = None
+        if details is not None:
+            details_str = details if isinstance(details, str) else json.dumps(details, default=str)
+
+        entry = AdminAuditLog(
+            actor_user_id=actor_id,
+            actor_name=str(actor_name)[:120],
+            actor_email=(str(actor_email)[:120] if actor_email else None),
+            action_type=str(action_type)[:80],
+            target_type=(str(target_type)[:60] if target_type else None),
+            target_id=(str(target_id)[:60] if target_id not in (None, '') else None),
+            summary=(str(summary) or str(action_type))[:2000],
+            details_json=details_str,
+            ip_address=ip_addr or None,
+        )
+        db.session.add(entry)
+        if commit:
+            db.session.commit()
+    except Exception:
+        try:
+            from app import db
+            db.session.rollback()
+        except Exception:
+            pass
+
+
+def collect_system_health():
+    """Gather comprehensive system health & diagnostics for Admin HQ and /admin/health."""
+    import importlib.metadata
+    import os
+    import sys
+    import time
+    from datetime import datetime, timedelta
+    import sqlalchemy
+    from flask import current_app
+    from sqlalchemy import text
+    from app import db
+    from app.models import EmailSenderAccount, ErrorReport
+    from app.email_service import get_email_settings, get_email_pool_status
+
+    try:
+        flask_ver = importlib.metadata.version('flask')
+    except Exception:
+        flask_ver = '?'
+
+    # 1. DB ping & dialect
+    db_dialect = db.engine.dialect.name
+    db_ok = False
+    db_latency_ms = None
+    db_error = None
+    t0 = time.perf_counter()
+    try:
+        db.session.execute(text('SELECT 1'))
+        db_latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        db_ok = True
+    except Exception as exc:
+        db_error = str(exc)
+
+    # 2. SMTP / Email pool & cooldowns
+    pool_status = get_email_pool_status()
+    now = datetime.utcnow()
+    active_cooldown_count = EmailSenderAccount.query.filter(
+        EmailSenderAccount.is_active == True,
+        EmailSenderAccount.cooldown_until.isnot(None),
+        EmailSenderAccount.cooldown_until > now,
+    ).count()
+
+    # 3. Auto-backup status & age
+    es = get_email_settings()
+    last_backup_at = es.last_auto_backup_at
+    last_backup_filename = es.last_backup_filename
+    last_backup_size_kb = es.last_backup_size_kb
+    last_backup_status = es.last_backup_status
+    effective_hours = int(pool_status.get('effective_backup_hours') or es.backup_interval_hours or 6)
+    backup_overdue = False
+    if es.auto_backup_enabled:
+        if not last_backup_at:
+            backup_overdue = True
+        else:
+            backup_overdue = (now - last_backup_at) > timedelta(hours=max(12, effective_hours * 2))
+
+    # 4. Open 500 error reports & queue depth
+    open_errors_count = ErrorReport.query.filter_by(status='open').count()
+    email_queue_pending = 0  # Populated in Phase 4 (EmailQueueJob)
+
+    # 5. Instance folder disk usage
+    instance_bytes = 0
+    inst_path = current_app.instance_path
+    if inst_path and os.path.isdir(inst_path):
+        for root, _dirs, files in os.walk(inst_path):
+            for fname in files:
+                fpath = os.path.join(root, fname)
+                try:
+                    instance_bytes += os.path.getsize(fpath)
+                except OSError:
+                    pass
+    instance_disk_mb = round(instance_bytes / (1024 * 1024), 2)
+
+    # 6. Runtime & Alembic head status
+    alembic_current = 'Unstamped'
+    alembic_head = 'Unknown'
+    alembic_up_to_date = False
+    try:
+        from alembic.config import Config as AlembicConfig
+        from alembic.runtime.migration import MigrationContext
+        from alembic.script import ScriptDirectory
+
+        mig_dir = os.path.join(current_app.root_path, '..', 'migrations')
+        ini_path = os.path.join(mig_dir, 'alembic.ini')
+        if os.path.isfile(ini_path):
+            acfg = AlembicConfig(ini_path)
+            acfg.set_main_option('script_location', mig_dir)
+            script_dir = ScriptDirectory.from_config(acfg)
+            heads = script_dir.get_heads()
+            alembic_head = heads[0] if heads else 'None'
+            with db.engine.connect() as conn:
+                mctx = MigrationContext.configure(conn)
+                rev = mctx.get_current_revision()
+                alembic_current = rev or 'Unstamped (dev/test)'
+                alembic_up_to_date = bool(rev and rev in heads)
+    except Exception:
+        pass
+
+    # 7. Actionable HQ alerts
+    alerts = []
+    if not db_ok:
+        alerts.append({
+            'level': 'danger',
+            'title': _('Database connection error'),
+            'detail': db_error or _('Ping failed'),
+        })
+    if open_errors_count > 0:
+        alerts.append({
+            'level': 'danger',
+            'title': _('Open 500 Server Errors'),
+            'detail': _('%(count)s unresolved server crash report(s) need triage.', count=open_errors_count),
+        })
+    if pool_status.get('notifications_paused'):
+        alerts.append({
+            'level': 'warning',
+            'title': _('Email Quota Protection Active'),
+            'detail': _('Remaining daily email quota is low; notification emails are paused.'),
+        })
+    if active_cooldown_count > 0:
+        alerts.append({
+            'level': 'warning',
+            'title': _('SMTP Sender Cooldown Active'),
+            'detail': _('%(count)s email sender account(s) are currently in cooldown.', count=active_cooldown_count),
+        })
+    if backup_overdue:
+        alerts.append({
+            'level': 'warning',
+            'title': _('Auto-Backup Overdue'),
+            'detail': _('Scheduled automatic backup has not run recently.'),
+        })
+
+    return {
+        'db_dialect': db_dialect,
+        'db_ok': db_ok,
+        'db_latency_ms': db_latency_ms,
+        'db_error': db_error,
+        'pool_status': pool_status,
+        'active_cooldown_count': active_cooldown_count,
+        'auto_backup_enabled': bool(es.auto_backup_enabled),
+        'last_backup_at': last_backup_at,
+        'last_backup_filename': last_backup_filename,
+        'last_backup_size_kb': last_backup_size_kb,
+        'last_backup_status': last_backup_status,
+        'backup_overdue': backup_overdue,
+        'open_errors_count': open_errors_count,
+        'email_queue_pending': email_queue_pending,
+        'instance_disk_mb': instance_disk_mb,
+        'python_version': sys.version.split()[0],
+        'flask_version': flask_ver,
+        'sqlalchemy_version': getattr(sqlalchemy, '__version__', '?'),
+        'alembic_current': alembic_current,
+        'alembic_head': alembic_head,
+        'alembic_up_to_date': alembic_up_to_date,
+        'alerts': alerts,
+        'overall_ok': db_ok and not alerts,
+    }

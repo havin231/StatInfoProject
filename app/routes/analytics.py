@@ -3,8 +3,10 @@ import hmac
 import io
 import json
 import os
+import re
+import secrets
 import zipfile
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from flask import (
     Blueprint, render_template, url_for, flash, redirect, request,
     abort, Response, current_app, has_request_context, jsonify, send_file
@@ -24,7 +26,8 @@ from app.models import (
     GuestAccount, CommentGuest, ExamGuest, FaqItem, FooterContactItem,
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
-    PortalAccessToken, PortalNotification, UserFeedback, AutomationRule
+    PortalAccessToken, PortalNotification, UserFeedback, AutomationRule,
+    AdminAuditLog
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
@@ -35,7 +38,7 @@ from app.email_service import (
 )
 from app.routes.helpers import (
     CONTACT_TYPE_DEFAULTS, normalize_contact_url,
-    get_footer_config, ensure_default_footer_contacts
+    get_footer_config, ensure_default_footer_contacts, log_admin_audit
 )
 
 analytics = Blueprint('analytics', __name__)
@@ -865,6 +868,18 @@ def build_full_backup_zip_bytes():
              for fc in FooterContactItem.query.order_by(FooterContactItem.id.asc()).all()]
         )
 
+        # 35. AdminAuditLog (Immutable Staff/Admin Audit Log v0.9.11)
+        write_csv(
+            '35_admin_audit_logs.csv',
+            ['ID', 'Actor_User_ID', 'Actor_Name', 'Actor_Email', 'Action_Type',
+             'Target_Type', 'Target_ID', 'Summary', 'Details_JSON', 'IP_Address', 'Created_At'],
+            [[al.id, al.actor_user_id or '', al.actor_name or 'System', al.actor_email or '',
+              al.action_type, al.target_type or '', al.target_id or '', al.summary or '',
+              al.details_json or '', al.ip_address or '',
+              al.created_at.isoformat(sep=' ') if al.created_at else '']
+             for al in AdminAuditLog.query.order_by(AdminAuditLog.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.utcnow().strftime("%Y_%m_%d_%H%M%S")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -1011,6 +1026,7 @@ def export_full_backup():
 
 def _wipe_all_non_user_tables():
     """Delete all domain tables in strict InnoDB bottom-up foreign-key order."""
+    db.session.query(AdminAuditLog).delete()
     db.session.query(AutomationRule).delete()
     db.session.query(PortalAccessToken).delete()
     db.session.query(PortalNotification).delete()
@@ -1050,34 +1066,169 @@ def _wipe_all_non_user_tables():
     db.session.query(Tool).delete()
 
 
-@analytics.route('/admin/system/restore', methods=['GET', 'POST'])
-@login_required
-def restore_system():
-    """
-    FULL ZERO-LOSS SYSTEM RESTORE ROUTE.
-    Wipes DB in strict bottom-up FK order and re-hydrates all tables in top-down order.
-    Backwards compatible with older v0.6-v0.8 backups while preserving 100% of v0.9.0 data.
-    """
-    if not current_user.is_admin:
-        abort(403)
+_PENDING_RESTORES_SUBDIR = 'pending_restores'
 
-    form = RestoreBackupForm()
+_RESTORE_INSPECT_SPECS = [
+    ('1_users.csv', 'Users (Admin & Teachers)', lambda: User.query.count()),
+    ('2_subjects.csv', 'Subjects', lambda: Subject.query.count()),
+    ('3_pages.csv', 'Lectures / Pages', lambda: Page.query.count()),
+    ('4_resources.csv', 'Lecture Resources', lambda: Resource.query.count()),
+    ('5_questions.csv', 'Public Question Bank', lambda: Question.query.count()),
+    ('6_subject_teachers.csv', 'Subject-Teacher Links', lambda: SubjectTeacher.query.count()),
+    ('7_student_teachers.csv', 'Student-Teacher Links', lambda: StudentTeacher.query.count()),
+    ('8_students.csv', 'Students & Unified Guests', lambda: Student.query.count()),
+    ('9_exam_results.csv', 'Exam & Quiz Results', lambda: ExamResult.query.count()),
+    ('10_site_info.csv', 'Site CMS Pages', lambda: SiteInfo.query.count()),
+    ('11_commands.csv', 'System Commands', lambda: SystemCommand.query.count()),
+    ('12_tools.csv', 'Tools Directory', lambda: Tool.query.count()),
+    ('13_notifications.csv', 'Admin Notifications', lambda: AdminNotification.query.count()),
+    ('14_teacher_requests.csv', 'Teacher Applications', lambda: TeacherRequest.query.count()),
+    ('15_page_comments.csv', 'Lecture Comments', lambda: PageComment.query.count()),
+    ('16_teacher_notifications.csv', 'Teacher Notifications', lambda: TeacherNotification.query.count()),
+    ('17_private_exams.csv', 'Private Exams', lambda: PrivateExam.query.count()),
+    ('18_private_questions.csv', 'Private Questions', lambda: PrivateQuestion.query.count()),
+    ('19_private_exam_questions.csv', 'Private Exam Question Links', lambda: PrivateExamQuestion.query.count()),
+    ('20_comment_guests.csv', 'Legacy Comment Guests', lambda: CommentGuest.query.count()),
+    ('21_exam_guests.csv', 'Legacy Exam Guests', lambda: ExamGuest.query.count()),
+    ('22_faqs.csv', 'FAQs', lambda: FaqItem.query.count()),
+    ('23_guest_accounts.csv', 'Legacy Guest Accounts', lambda: GuestAccount.query.count()),
+    ('24_email_settings.csv', 'Email Settings', lambda: EmailSettings.query.count()),
+    ('25_email_templates.csv', 'Email Templates', lambda: EmailTemplate.query.count()),
+    ('26_email_logs.csv', 'Email Logs', lambda: EmailLog.query.count()),
+    ('27_email_senders.csv', 'Email Sender Pool', lambda: EmailSenderAccount.query.count()),
+    ('28_error_reports.csv', 'Error Reports (500)', lambda: ErrorReport.query.count()),
+    ('29_security_logs.csv', 'Security Logs', lambda: SecurityLog.query.count()),
+    ('30_user_feedback.csv', 'User Feedback', lambda: UserFeedback.query.count()),
+    ('31_portal_notifications.csv', 'Portal Notifications', lambda: PortalNotification.query.count()),
+    ('32_automation_rules.csv', 'Automation Rules', lambda: AutomationRule.query.count()),
+    ('33_private_exam_students.csv', 'Private Exam Assignments', lambda: PrivateExamStudent.query.count()),
+    ('34_footer_contacts.csv', 'Footer Contacts', lambda: FooterContactItem.query.count()),
+    ('35_admin_audit_logs.csv', 'Admin Audit Logs', lambda: AdminAuditLog.query.count()),
+]
 
-    if form.validate_on_submit():
-        file = form.backup_file.data
-        if not file:
-            flash(_('No file provided.'), 'danger')
-            return redirect(request.url)
 
+def _get_pending_restores_dir():
+    return os.path.join(current_app.instance_path, _PENDING_RESTORES_SUBDIR)
+
+
+def _prune_pending_restores(max_age_minutes=30):
+    pending_dir = _get_pending_restores_dir()
+    if not os.path.isdir(pending_dir):
+        return
+    cutoff = datetime.utcnow() - timedelta(minutes=max_age_minutes)
+    for fname in os.listdir(pending_dir):
+        fpath = os.path.join(pending_dir, fname)
         try:
-            zip_buffer = io.BytesIO(file.read())
+            if os.path.isfile(fpath):
+                mtime = datetime.utcfromtimestamp(os.path.getmtime(fpath))
+                if mtime < cutoff:
+                    os.remove(fpath)
+        except OSError:
+            pass
 
-            with zipfile.ZipFile(zip_buffer, 'r') as archive:
+
+def _inspect_backup_zip(zip_bytes):
+    """Inspect backup ZIP in memory without modifying DB; return diff summary & validation status."""
+    errors = []
+    warnings = []
+    tables = []
+    archive_version = 'Unknown'
+
+    try:
+        buf = io.BytesIO(zip_bytes)
+        with zipfile.ZipFile(buf, 'r') as archive:
+            file_list = set(archive.namelist())
+            for req in ('1_users.csv', '2_subjects.csv'):
+                if req not in file_list:
+                    errors.append(_('Missing required archive file: %(name)s', name=req))
+
+            csv_count = sum(1 for n in file_list if n.lower().endswith('.csv'))
+            if '35_admin_audit_logs.csv' in file_list:
+                archive_version = '35-CSV (v0.9.11+)'
+            elif '34_footer_contacts.csv' in file_list:
+                archive_version = '34-CSV (v0.9.7–v0.9.10)'
+            else:
+                archive_version = f'Legacy ({csv_count} CSVs)'
+                warnings.append(_('Older archive format detected; newer tables will start empty.'))
+
+            total_current = 0
+            total_backup = 0
+            for csv_name, label, count_fn in _RESTORE_INSPECT_SPECS:
+                cur_cnt = int(count_fn() or 0)
+                bak_cnt = 0
+                if csv_name in file_list:
+                    try:
+                        with archive.open(csv_name) as f:
+                            text = io.TextIOWrapper(f, encoding='utf-8-sig', newline='')
+                            reader = csv.DictReader(text)
+                            rows = list(reader)
+                            bak_cnt = len(rows)
+                            if csv_name == '1_users.csv':
+                                for idx, r in enumerate(rows, start=1):
+                                    if not r.get('ID') or not r.get('Name') or not r.get('Email') or not r.get('Password_Hash'):
+                                        errors.append(_('Invalid row %(idx)s in 1_users.csv (missing ID/Name/Email/Password_Hash).', idx=idx))
+                                        break
+                                    int(r['ID'])
+                    except Exception as parse_err:
+                        errors.append(_('Error parsing %(file)s: %(err)s', file=csv_name, err=str(parse_err)))
+                total_current += cur_cnt
+                total_backup += bak_cnt
+                tables.append({
+                    'csv': csv_name,
+                    'label': label,
+                    'current': cur_cnt,
+                    'backup': bak_cnt,
+                    'delta': bak_cnt - cur_cnt,
+                })
+    except zipfile.BadZipFile:
+        errors.append(_('Uploaded file is not a valid ZIP archive.'))
+        total_current = 0
+        total_backup = 0
+    except Exception as exc:
+        errors.append(str(exc))
+        total_current = 0
+        total_backup = 0
+
+    return {
+        'valid': len(errors) == 0,
+        'archive_version': archive_version,
+        'errors': errors,
+        'warnings': warnings,
+        'tables': tables,
+        'total_current': total_current,
+        'total_backup': total_backup,
+    }
+
+
+def _render_restore_center_page(form, restore_preview=None, preview_token=None):
+    es = get_email_settings()
+    pool_status = get_email_pool_status()
+    auto_backup_form = AutoBackupSettingsForm(obj=es)
+    cron_url = url_for('analytics.cron_auto_backup', token=es.backup_cron_token, _external=True)
+    digest_url = url_for('analytics.cron_daily_digest', token=es.backup_cron_token, _external=True)
+    latest_disk = _get_latest_disk_backup_path()
+    return render_template(
+        'admin/restore_center.html',
+        form=form,
+        auto_backup_form=auto_backup_form,
+        email_settings=es,
+        pool_status=pool_status,
+        cron_url=cron_url,
+        digest_url=digest_url,
+        latest_disk_exists=bool(latest_disk),
+        restore_preview=restore_preview,
+        preview_token=preview_token,
+    )
+
+
+def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
+    """Execute atomic wipe and restore from raw backup ZIP bytes."""
+    zip_buffer = io.BytesIO(zip_bytes)
+    with zipfile.ZipFile(zip_buffer, 'r') as archive:
                 file_list = archive.namelist()
                 required_files = ['1_users.csv', '2_subjects.csv']
                 if not all(f in file_list for f in required_files):
-                    flash(_('Invalid Backup Format. Missing core CSV files.'), 'danger')
-                    return redirect(request.url)
+                    raise ValueError(_('Invalid Backup Format. Missing core CSV files.'))
 
                 def stream_csv(filename):
                     if filename not in file_list:
@@ -1103,8 +1254,7 @@ def restore_system():
                     for _r in user_rows:
                         int(_r['ID']); _r['Name']; _r['Email']; _r['Password_Hash']
                 except Exception as parse_err:
-                    flash(_('Invalid Backup Format. Missing core CSV files.') + f' ({parse_err})', 'danger')
-                    return redirect(request.url)
+                    raise ValueError(str(_('Invalid Backup Format. Missing core CSV files.')) + f' ({parse_err})')
 
                 # 1. Wipe existing domain tables bottom-up (same transaction, no intermediate commit)
                 _wipe_all_non_user_tables()
@@ -1729,35 +1879,138 @@ def restore_system():
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('35_admin_audit_logs.csv'):
+                    db.session.add(AdminAuditLog(
+                        id=int(row['ID']),
+                        actor_user_id=int(row['Actor_User_ID']) if row.get('Actor_User_ID') else None,
+                        actor_name=row.get('Actor_Name') or 'System',
+                        actor_email=row.get('Actor_Email') or None,
+                        action_type=row.get('Action_Type') or 'unknown',
+                        target_type=row.get('Target_Type') or None,
+                        target_id=row.get('Target_ID') or None,
+                        summary=row.get('Summary') or '',
+                        details_json=row.get('Details_JSON') or None,
+                        ip_address=row.get('IP_Address') or None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.flush()
                 db.session.commit()
                 from app import migrate_legacy_guests_to_unified_records
                 migrate_legacy_guests_to_unified_records()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 34-CSV backup archive.')
-                flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
-                return redirect(url_for('teacher.teacher_dashboard'))
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 35-CSV backup archive.')
+                log_admin_audit(
+                    audit_action,
+                    target_type='system',
+                    summary='Restored full backup archive',
+                    commit=True,
+                )
 
+
+@analytics.route('/admin/system/restore', methods=['GET', 'POST'])
+@login_required
+def restore_system():
+    """
+    FULL ZERO-LOSS SYSTEM RESTORE ROUTE.
+    Supports both direct POST (legacy/tests) and Step-1 Preview -> Step-2 Confirm flow.
+    """
+    if not current_user.is_admin:
+        abort(403)
+
+    form = RestoreBackupForm()
+
+    if form.validate_on_submit():
+        file = form.backup_file.data
+        if not file:
+            flash(_('No file provided.'), 'danger')
+            return redirect(request.url)
+
+        try:
+            _execute_restore_from_zip_bytes(file.read(), audit_action='system_restore')
+            flash(_('SYSTEM RESTORE COMPLETED. Database re-hydrated successfully.'), 'success')
+            return redirect(url_for('teacher.teacher_dashboard'))
         except Exception as e:
             db.session.rollback()
             flash(_('CRITICAL RESTORE FAILURE: %(error)s', error=str(e)), 'danger')
             return redirect(request.url)
 
-    es = get_email_settings()
-    pool_status = get_email_pool_status()
-    auto_backup_form = AutoBackupSettingsForm(obj=es)
-    cron_url = url_for('analytics.cron_auto_backup', token=es.backup_cron_token, _external=True)
-    digest_url = url_for('analytics.cron_daily_digest', token=es.backup_cron_token, _external=True)
-    latest_disk = _get_latest_disk_backup_path()
-    return render_template(
-        'admin/restore_center.html',
-        form=form,
-        auto_backup_form=auto_backup_form,
-        email_settings=es,
-        pool_status=pool_status,
-        cron_url=cron_url,
-        digest_url=digest_url,
-        latest_disk_exists=bool(latest_disk),
-    )
+    return _render_restore_center_page(form)
+
+
+@analytics.route('/admin/system/restore/preview', methods=['POST'])
+@login_required
+def preview_restore_system():
+    """Step 1: Inspect uploaded ZIP in memory without modifying DB and show table-by-table diff."""
+    if not current_user.is_admin:
+        abort(403)
+
+    _prune_pending_restores(30)
+    form = RestoreBackupForm()
+    uploaded = request.files.get('backup_file')
+    if not uploaded or not uploaded.filename:
+        flash(_('Please select a backup ZIP file to inspect.'), 'danger')
+        return redirect(url_for('analytics.restore_system'))
+
+    zip_bytes = uploaded.read()
+    preview = _inspect_backup_zip(zip_bytes)
+    preview_token = None
+
+    if preview['valid']:
+        preview_token = secrets.token_hex(16)
+        pending_dir = _get_pending_restores_dir()
+        os.makedirs(pending_dir, exist_ok=True)
+        temp_path = os.path.join(pending_dir, f'{preview_token}.zip')
+        with open(temp_path, 'wb') as f:
+            f.write(zip_bytes)
+
+    return _render_restore_center_page(form, restore_preview=preview, preview_token=preview_token)
+
+
+@analytics.route('/admin/system/restore/confirm', methods=['POST'])
+@login_required
+def confirm_restore_system():
+    """Step 2: Save pre-restore safety backup, execute atomic restore from staged ZIP, and clean up."""
+    if not current_user.is_admin:
+        abort(403)
+
+    _prune_pending_restores(30)
+    token = (request.form.get('preview_token') or '').strip()
+    if not re.fullmatch(r'[a-f0-9]{32}', token):
+        flash(_('Invalid or expired restore preview token. Please upload again.'), 'danger')
+        return redirect(url_for('analytics.restore_system'))
+
+    if not request.form.get('confirm_wipe'):
+        flash(_('You must check the confirmation box before restoring.'), 'danger')
+        return redirect(url_for('analytics.restore_system'))
+
+    temp_path = os.path.join(_get_pending_restores_dir(), f'{token}.zip')
+    if not os.path.isfile(temp_path):
+        flash(_('Restore preview expired or not found. Please upload the ZIP again.'), 'danger')
+        return redirect(url_for('analytics.restore_system'))
+
+    try:
+        # Auto-save pre-restore safety backup before wiping
+        safety_bytes, _safety_name = build_full_backup_zip_bytes()
+        safety_dir = _get_auto_backup_dir()
+        os.makedirs(safety_dir, exist_ok=True)
+        safety_ts = datetime.utcnow().strftime('%Y_%m_%d_%H%M%S')
+        with open(os.path.join(safety_dir, f'pre_restore_{safety_ts}.zip'), 'wb') as sf:
+            sf.write(safety_bytes)
+
+        with open(temp_path, 'rb') as pf:
+            zip_bytes = pf.read()
+
+        _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore_confirmed')
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
+        flash(_('SYSTEM RESTORE COMPLETED. A pre-restore safety backup was saved automatically.'), 'success')
+        return redirect(url_for('teacher.teacher_dashboard'))
+    except Exception as e:
+        db.session.rollback()
+        flash(_('CRITICAL RESTORE FAILURE: %(error)s', error=str(e)), 'danger')
+        return redirect(url_for('analytics.restore_system'))
 
 
 @analytics.route('/admin/backup/settings', methods=['POST'])

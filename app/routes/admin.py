@@ -1,6 +1,8 @@
+import csv
+import io
 import json
 from datetime import datetime
-from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify
+from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify, Response
 from flask_babel import gettext as _
 from flask_login import login_required, current_user
 from urllib.parse import urlparse
@@ -12,7 +14,8 @@ from app import db
 from app.models import (
     SystemCommand, AdminNotification, PageComment, Subject, Page,
     TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog,
-    EmailSenderAccount, ErrorReport, SecurityLog, AutomationRule
+    EmailSenderAccount, ErrorReport, SecurityLog, AutomationRule,
+    AdminAuditLog
 )
 from app.forms import (
     BulkImportForm, CommandForm, CommentReplyForm,
@@ -29,6 +32,7 @@ from app.automation_engine import (
     RECIPIENT_LABELS, FIELD_METADATA, build_automation_ui_metadata,
     emit_event, ensure_starter_automation_rules
 )
+from app.routes.helpers import log_admin_audit, collect_system_health
 
 admin = Blueprint('admin', __name__)
 
@@ -367,6 +371,14 @@ def approve_teacher_request(req_id):
 
     try:
         db.session.add(new_teacher)
+        db.session.flush()
+        log_admin_audit(
+            'teacher_request_approved',
+            target_type='user',
+            target_id=new_teacher.id,
+            summary=f'Approved teacher request for {new_teacher.username} ({new_teacher.email})',
+            details={'request_id': req.id, 'email': new_teacher.email},
+        )
         db.session.commit()
         note_line = f"\nNote from Admin: {req.admin_note}" if req.admin_note else ''
         send_templated_email(
@@ -399,6 +411,13 @@ def reject_teacher_request(req_id):
     req.reviewed_at = datetime.utcnow()
     req.admin_note = (request.form.get('admin_note') or '').strip() or None
     try:
+        log_admin_audit(
+            'teacher_request_rejected',
+            target_type='teacher_request',
+            target_id=req.id,
+            summary=f'Rejected teacher request for {req.name_en} ({req.email})',
+            details={'note': req.admin_note or ''},
+        )
         db.session.commit()
         note_line = f"\nReason / Note: {req.admin_note}" if req.admin_note else ''
         send_templated_email(
@@ -522,6 +541,13 @@ def update_email_settings():
         try:
             db.session.commit()
             sync_primary_sender_from_settings(settings)
+            log_admin_audit(
+                'email_settings_updated',
+                target_type='email_settings',
+                target_id=settings.id,
+                summary=f'Updated email settings (provider={settings.provider}, sender={settings.sender_email})',
+                commit=True,
+            )
             flash(_('Email sender and delivery settings saved successfully.'), 'success')
         except Exception as e:
             db.session.rollback()
@@ -566,6 +592,13 @@ def add_email_sender():
         )
         try:
             db.session.add(new_sender)
+            db.session.flush()
+            log_admin_audit(
+                'email_sender_added',
+                target_type='email_sender',
+                target_id=new_sender.id,
+                summary=f'Added email sender "{new_sender.label}" ({new_sender.provider})',
+            )
             db.session.commit()
             if new_sender.priority == 1:
                 sync_settings_from_primary_sender(new_sender)
@@ -617,6 +650,12 @@ def update_email_sender(sender_id):
         sender.smtp_password = new_smtp_pw[:255]
 
     try:
+        log_admin_audit(
+            'email_sender_updated',
+            target_type='email_sender',
+            target_id=sender.id,
+            summary=f'Updated email sender "{sender.label}" ({sender.provider})',
+        )
         db.session.commit()
         first = EmailSenderAccount.query.order_by(EmailSenderAccount.priority.asc(), EmailSenderAccount.id.asc()).first()
         if first and first.id == sender.id:
@@ -675,9 +714,17 @@ def delete_email_sender(sender_id):
     sender = EmailSenderAccount.query.get_or_404(sender_id)
     try:
         EmailLog.query.filter_by(sender_account_id=sender.id).update({'sender_account_id': None}, synchronize_session=False)
+        s_label = sender.label
+        s_id = sender.id
         db.session.delete(sender)
+        log_admin_audit(
+            'email_sender_deleted',
+            target_type='email_sender',
+            target_id=s_id,
+            summary=f'Removed email sender "{s_label}"',
+        )
         db.session.commit()
-        flash(_('Removed sender "%(label)s" from pool.', label=sender.label), 'info')
+        flash(_('Removed sender "%(label)s" from pool.', label=s_label), 'info')
     except Exception as e:
         db.session.rollback()
         flash(_('Error removing sender: %(error)s', error=str(e)), 'danger')
@@ -858,6 +905,13 @@ def create_automation_rule():
     )
     try:
         db.session.add(rule)
+        db.session.flush()
+        log_admin_audit(
+            'automation_rule_created',
+            target_type='automation_rule',
+            target_id=rule.id,
+            summary=f'Created automation rule "{rule.name}" ({rule.trigger_event})',
+        )
         db.session.commit()
         flash(_('Automation rule "%(name)s" created.', name=rule.name), 'success')
     except Exception as e:
@@ -908,6 +962,12 @@ def update_automation_rule(rule_id):
     rule.is_enabled = bool(request.form.get('is_enabled'))
 
     try:
+        log_admin_audit(
+            'automation_rule_updated',
+            target_type='automation_rule',
+            target_id=rule.id,
+            summary=f'Updated automation rule "{rule.name}"',
+        )
         db.session.commit()
         flash(_('Updated rule "%(name)s".', name=rule.name), 'success')
     except Exception as e:
@@ -927,6 +987,12 @@ def toggle_automation_rule(rule_id):
     rule = AutomationRule.query.get_or_404(rule_id)
     try:
         rule.is_enabled = not bool(rule.is_enabled)
+        log_admin_audit(
+            'automation_rule_toggled',
+            target_type='automation_rule',
+            target_id=rule.id,
+            summary=f'{"Enabled" if rule.is_enabled else "Paused"} automation rule "{rule.name}"',
+        )
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -949,8 +1015,15 @@ def delete_automation_rule(rule_id):
 
     rule = AutomationRule.query.get_or_404(rule_id)
     r_name = rule.name
+    r_id = rule.id
     try:
         db.session.delete(rule)
+        log_admin_audit(
+            'automation_rule_deleted',
+            target_type='automation_rule',
+            target_id=r_id,
+            summary=f'Deleted automation rule "{r_name}"',
+        )
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -1028,6 +1101,12 @@ def update_error_status(err_id):
         report.resolved_at = datetime.utcnow()
 
     try:
+        log_admin_audit(
+            'error_report_updated',
+            target_type='error_report',
+            target_id=report.id,
+            summary=f'Updated error report {report.ref_code} status to {new_status}',
+        )
         db.session.commit()
         if notify_reporter and new_status == 'resolved' and report.reporter_email:
             ok_addr, clean_addr, _err = validate_real_email(report.reporter_email, check_mx=False)
@@ -1070,26 +1149,128 @@ def delete_error_report(err_id):
     return redirect(url_for('admin.admin_errors'))
 
 
+def _filtered_audit_query():
+    """Build filtered AdminAuditLog query from request.args."""
+    actor = (request.args.get('actor') or '').strip()
+    action = (request.args.get('action') or '').strip()
+    date_from = (request.args.get('date_from') or '').strip()
+    date_to = (request.args.get('date_to') or '').strip()
+    q = (request.args.get('q') or '').strip()
+
+    query = AdminAuditLog.query
+    if actor:
+        query = query.filter(AdminAuditLog.actor_name == actor)
+    if action:
+        query = query.filter(AdminAuditLog.action_type == action)
+    if date_from:
+        try:
+            dt_from = datetime.strptime(date_from, '%Y-%m-%d')
+            query = query.filter(AdminAuditLog.created_at >= dt_from)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            dt_to = datetime.strptime(date_to, '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+            query = query.filter(AdminAuditLog.created_at <= dt_to)
+        except ValueError:
+            pass
+    if q:
+        like_pat = f'%{q}%'
+        query = query.filter(
+            or_(
+                AdminAuditLog.summary.ilike(like_pat),
+                AdminAuditLog.actor_name.ilike(like_pat),
+                AdminAuditLog.action_type.ilike(like_pat),
+                AdminAuditLog.target_type.ilike(like_pat),
+                AdminAuditLog.target_id.ilike(like_pat),
+            )
+        )
+    return query, {
+        'actor': actor,
+        'action': action,
+        'date_from': date_from,
+        'date_to': date_to,
+        'q': q,
+    }
+
+
 @admin.route('/admin/security')
 @login_required
 def admin_security():
-    """Audit trail displaying security-sensitive logins, resets, backups, and restores."""
+    """2-Tab Security & Immutable Admin Audit Log Center."""
     if not current_user.is_admin:
         abort(403)
 
+    active_tab = (request.args.get('tab') or 'security').strip().lower()
+    if active_tab not in ('security', 'audit'):
+        active_tab = 'security'
+
     event_filter = (request.args.get('event') or '').strip()
-    query = SecurityLog.query
+    sec_query = SecurityLog.query
     if event_filter:
-        query = query.filter_by(event_type=event_filter)
-    logs = query.order_by(SecurityLog.created_at.desc(), SecurityLog.id.desc()).limit(200).all()
+        sec_query = sec_query.filter_by(event_type=event_filter)
+    logs = sec_query.order_by(SecurityLog.created_at.desc(), SecurityLog.id.desc()).limit(200).all()
     event_types = sorted({
         r[0] for r in db.session.query(SecurityLog.event_type).distinct().all() if r[0]
     })
+
+    audit_query, audit_filters = _filtered_audit_query()
+    page_num = max(1, request.args.get('page', 1, type=int) or 1)
+    audit_pagination = audit_query.order_by(
+        AdminAuditLog.created_at.desc(), AdminAuditLog.id.desc()
+    ).paginate(page=page_num, per_page=50, error_out=False)
+
+    audit_actors = sorted({
+        r[0] for r in db.session.query(AdminAuditLog.actor_name).distinct().all() if r[0]
+    })
+    audit_actions = sorted({
+        r[0] for r in db.session.query(AdminAuditLog.action_type).distinct().all() if r[0]
+    })
+
     return render_template(
         'admin/security.html',
+        active_tab=active_tab,
         logs=logs,
         event_filter=event_filter,
         event_types=event_types,
+        audit_logs=audit_pagination.items,
+        audit_pagination=audit_pagination,
+        audit_filters=audit_filters,
+        audit_actors=audit_actors,
+        audit_actions=audit_actions,
+    )
+
+
+@admin.route('/admin/security/audit/export')
+@login_required
+def export_admin_audit():
+    """Export filtered immutable AdminAuditLog entries as UTF-8-SIG CSV."""
+    if not current_user.is_admin:
+        abort(403)
+
+    audit_query, _filters = _filtered_audit_query()
+    rows = audit_query.order_by(AdminAuditLog.created_at.desc(), AdminAuditLog.id.desc()).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['ID', 'Timestamp_UTC', 'Actor', 'Actor_Email', 'Action', 'Target_Type', 'Target_ID', 'Summary', 'IP_Address'])
+    for r in rows:
+        writer.writerow([
+            r.id,
+            r.created_at.strftime('%Y-%m-%d %H:%M:%S') if r.created_at else '',
+            r.actor_name or '',
+            r.actor_email or '',
+            r.action_type or '',
+            r.target_type or '',
+            r.target_id or '',
+            r.summary or '',
+            r.ip_address or '',
+        ])
+
+    return Response(
+        '\ufeff' + buf.getvalue(),
+        mimetype='text/csv; charset=utf-8',
+        headers={'Content-Disposition': 'attachment; filename=admin_audit_log.csv'},
     )
 
 
@@ -1102,6 +1283,11 @@ def clear_security_logs():
 
     try:
         deleted = db.session.query(SecurityLog).delete()
+        log_admin_audit(
+            'security_logs_cleared',
+            target_type='security_log',
+            summary=f'Cleared {deleted} SecurityLog entries',
+        )
         db.session.commit()
         log_security_event('security_log_cleared', current_user.username, current_user.email, f'Cleared {deleted} log(s).')
         flash(_('Cleared %(count)s security log entry(s).', count=deleted), 'info')
@@ -1110,4 +1296,40 @@ def clear_security_logs():
         flash(_('Error clearing security logs: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('admin.admin_security'))
+
+
+@admin.route('/admin/health')
+@login_required
+def admin_health():
+    """Admin-only In-App Health & Diagnostics Panel."""
+    if not current_user.is_admin:
+        abort(403)
+
+    health = collect_system_health()
+    return render_template('admin/health.html', health=health)
+
+
+@admin.route('/admin/health/clear-cooldowns', methods=['POST'])
+@login_required
+def clear_sender_cooldowns():
+    """Reset active SMTP/Email sender cooldowns immediately."""
+    if not current_user.is_admin:
+        abort(403)
+
+    try:
+        updated = EmailSenderAccount.query.filter(
+            EmailSenderAccount.cooldown_until.isnot(None)
+        ).update({'cooldown_until': None, 'last_error': None}, synchronize_session=False)
+        log_admin_audit(
+            'sender_cooldowns_cleared',
+            target_type='email_sender',
+            summary=f'Cleared active cooldowns on {updated} email sender(s)',
+        )
+        db.session.commit()
+        flash(_('Cleared cooldowns on %(count)s email sender(s).', count=updated), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error clearing sender cooldowns: %(error)s', error=str(e)), 'danger')
+
+    return redirect(url_for('admin.admin_health'))
 

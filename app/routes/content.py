@@ -18,7 +18,7 @@ from app.forms import (
 )
 from app.routes.helpers import (
     can_edit_subject, generate_private_exam_token, get_reply_display_name,
-    find_account_by_email
+    find_account_by_email, log_admin_audit
 )
 
 content = Blueprint('content', __name__)
@@ -451,9 +451,17 @@ def delete_subject(subject_id):
         SubjectTeacher.query.filter_by(subject_id=subj_record.id).delete()
 
         # F. Purge Subject
+        s_name = subj_record.name
+        s_id = subj_record.id
         db.session.delete(subj_record)
+        log_admin_audit(
+            'subject_deleted',
+            target_type='subject',
+            target_id=s_id,
+            summary=f'Deleted subject "{s_name}" and all internal content',
+        )
         db.session.commit()
-        flash(_('Subject "%(name)s" and all internal content has been deleted.', name=subj_record.name), 'success')
+        flash(_('Subject "%(name)s" and all internal content has been deleted.', name=s_name), 'success')
 
     except Exception as e:
         db.session.rollback()

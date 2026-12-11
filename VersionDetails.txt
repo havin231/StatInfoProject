@@ -735,3 +735,16 @@ Whenever a change or new feature is added, append a new version block following 
 - **Bilingual Engine UI Metadata (`app/automation_engine.py`, `app/routes/admin.py`)**: Added `FIELD_METADATA`, `CHANNEL_LABELS`, `RECIPIENT_LABELS`, and `build_automation_ui_metadata(subjects)` providing friendly EN/KU labels and smart dropdown options (live DB Subjects, Exam Types, Roles, Genders, Request Kinds, HTTP Methods, Registration Sources), plus `conditions_present` support so removing all visual conditions clears cleanly to `[]`.
 - **Guided 3-Step Visual Builder & Edit UI (`app/templates/admin/emails.html`)**: Replaced the technical form and raw `Conditions JSON` box with a 3-step builder (`When & If` → `Then & Who` → `Message & Preview`), visual condition rows on both Create and Edit forms, live plain-language IF-THEN summary sentence, clickable placeholder chips, live EN/KU email preview, rule status/search filters, and bilingual Dry-Run simulator output.
 - **Localization & Verification**: Added Sorani Kurdish translations (0 missing/fuzzy, recompiled `messages.mo`), added `test_visual_3step_builder_no_json_and_condition_clearing` (`80/80` tests passing), and created local snapshot `version_0.9.10`.
+
+---
+
+## Version 0.9.11
+**Date:** 2026-12-11
+**Summary:** Phase 1 — Foundation & Admin Operations (Alembic, Admin Audit Log, Dry-Run Restore Diff Preview, System Health Panel).
+
+### Changes & Improvements:
+- **Alembic / Flask-Migrate (`app/__init__.py`, `migrations/`, `requirements.txt`)**: Added `Flask-Migrate==4.0.7` (`render_as_batch=True`), replaced the legacy inline `ALTER TABLE` startup block with a clean initial Alembic baseline migration across all 38 models.
+- **Immutable Admin Audit Log (`app/models.py`, `app/routes/helpers.py`, `app/routes/admin.py`, `app/templates/admin/security.html`)**: Added `AdminAuditLog` (`35_admin_audit_logs.csv`), hooked across sensitive admin/staff actions, added an immutable filterable/paginated Audit Log tab + UTF-8-SIG CSV export inside `/admin/security`, and expanded full backups to **35 CSVs**.
+- **Dry-Run Restore Diff Preview (`app/routes/analytics.py`, `app/templates/admin/restore_center.html`)**: Added Step 1 ZIP inspection & table-by-table Current vs Backup vs Delta diff preview (`POST /admin/system/restore/preview`) and Step 2 Confirm (`POST /admin/system/restore/confirm`) with automatic `pre_restore_*.zip` safety snapshots.
+- **In-App Health & Diagnostics Panel (`app/templates/admin/health.html`, `app/routes/admin.py`, `app/templates/admin_dashboard.html`)**: Added Admin-only `/admin/health` with DB latency, SMTP quota/cooldowns, backup status, disk usage, runtime/Alembic `head` checks, one-click cooldown clearing (`POST /admin/health/clear-cooldowns`), and Admin HQ alert banners.
+- **Localization & Verification**: Updated Kurdish Sorani translations (0 missing/fuzzy, recompiled `messages.mo`), added `tests/test_v0911_phase1.py` (`84/84` tests passing), and created local snapshot `version_0.9.11`.

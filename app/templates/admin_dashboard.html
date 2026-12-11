@@ -6,6 +6,22 @@
 {% set cur_lang = get_locale().language %}
 
 <!-- ADMIN HQ HEADER -->
+{% if health_alerts %}
+<div class="alert alert-warning border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-print-none">
+    <div class="small">
+        <i class="fas fa-heartbeat me-2 text-danger"></i>
+        <strong>{{ _('System Health Alert:') }}</strong>
+        {{ health_alerts[0].title }} — {{ health_alerts[0].detail }}
+        {% if health_alerts|length > 1 %}
+        <span class="badge bg-danger ms-1">+{{ health_alerts|length - 1 }} {{ _('more') }}</span>
+        {% endif %}
+    </div>
+    <a href="{{ url_for('admin.admin_health') }}" class="btn btn-sm btn-warning fw-bold">
+        {{ _('Open Health Panel') }}
+    </a>
+</div>
+{% endif %}
+
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 d-print-none">
     <div>
         <h1 class="h3 fw-bold mb-1">
@@ -767,6 +783,10 @@
                 <div class="card shadow-sm h-100 card-accent">
                     <div class="card-header bg-transparent fw-bold">{{ _('Security & Diagnostics') }}</div>
                     <div class="card-body d-grid gap-2">
+                        <a href="{{ url_for('admin.admin_health') }}" class="btn btn-outline-primary btn-sm text-start d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-heartbeat me-2"></i>{{ _('System Health & Diagnostics') }}</span>
+                            {% if health_alerts %}<span class="badge bg-warning text-dark">{{ health_alerts|length }}</span>{% endif %}
+                        </a>
                         <a href="{{ url_for('admin.admin_errors') }}" class="btn btn-outline-danger btn-sm text-start d-flex justify-content-between align-items-center">
                             <span><i class="fas fa-bug me-2"></i>{{ _('Error Tracker (500)') }}</span>
                             {% if open_errors_count %}<span class="badge bg-danger">{{ open_errors_count }}</span>{% endif %}

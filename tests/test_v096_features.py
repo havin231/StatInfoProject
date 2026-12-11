@@ -283,7 +283,7 @@ def test_dry_run_simulator_kurdish_ui_and_32csv_backup_restore(app, client, db, 
         assert '32_automation_rules.csv' in names
         assert '33_private_exam_students.csv' in names
         assert '34_footer_contacts.csv' in names
-        assert len(names) == 38
+        assert len(names) == 39
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     assert AutomationRule.query.count() == 0

@@ -986,7 +986,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
     When `dry_run_rule` is passed, executes a zero-side-effect simulation returning a preview dict.
     """
     from app.email_service import (
-        get_email_settings, make_unsubscribe_token, send_email, validate_real_email
+        get_email_settings, make_unsubscribe_token, enqueue_email, validate_real_email
     )
 
     payload = dict(payload or {})
@@ -1000,7 +1000,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
             conds = dry_run_rule.parsed_conditions()
             matched, breakdown = evaluate_conditions(conds, dry_run_rule.match_mode, payload)
             in_cooldown = _cooldown_active(dry_run_rule, now)
-            recipients = resolve_rule_recipients(dry_run_rule, payload) if (matched and not in_cooldown) else []
+            recipients = resolve_rule_recipients(dry_run_rule, payload)
             subj_en, body_en = _render_rule_message(dry_run_rule, payload, site_name, 'en')
             subj_ku, body_ku = _render_rule_message(dry_run_rule, payload, site_name, 'ku')
             return {
@@ -1008,6 +1008,12 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                 'matched': matched,
                 'in_cooldown': in_cooldown,
                 'will_fire': bool(matched and not in_cooldown),
+                'is_enabled': bool(dry_run_rule.is_enabled),
+                'is_critical': bool(dry_run_rule.is_critical),
+                'cooldown_minutes': int(dry_run_rule.cooldown_minutes or 0),
+                'match_mode': dry_run_rule.match_mode or 'all',
+                'action_channels': dry_run_rule.action_channels or 'both',
+                'recipient_target': dry_run_rule.recipient_target or 'all_admins',
                 'breakdown': breakdown,
                 'recipient_count': len(recipients),
                 'recipients': [
@@ -1015,6 +1021,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                         'kind': r['kind'],
                         'name': r['name'],
                         'email': r['email'],
+                        'lang': r.get('lang', 'en'),
                         'muted': not r['email_notifications_enabled'],
                     }
                     for r in recipients
@@ -1137,7 +1144,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                         tok_kind = 'student' if rec.get('unified') else rec['kind']
                         unsub_tok = make_unsubscribe_token(tok_kind, rec['id'])
 
-                    send_email(
+                    enqueue_email(
                         clean_addr,
                         subj_loc,
                         body_loc,
@@ -1146,6 +1153,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                         category='essential' if rule.is_critical else 'notification',
                         unsubscribe_token=unsub_tok,
                         lang=rec_lang,
+                        bypass_quota=bool(rule.is_critical),
                     )
 
         return fired_rule_ids
@@ -1159,3 +1167,63 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
         except Exception:
             pass
         return []
+
+
+def build_draft_rule_from_data(data):
+    """Construct an unsaved transient AutomationRule instance from JSON/dict builder inputs."""
+    data = data or {}
+    trigger_event = (data.get('trigger_event') or 'exam_submitted').strip()
+    if trigger_event not in TRIGGER_DEFINITIONS:
+        trigger_event = 'exam_submitted'
+
+    match_mode = (data.get('match_mode') or 'all').strip().lower()
+    if match_mode not in ('all', 'any'):
+        match_mode = 'all'
+
+    action_channels = (data.get('action_channels') or 'both').strip().lower()
+    if action_channels not in ('email', 'in_app', 'both'):
+        action_channels = 'both'
+
+    recipient_target = (data.get('recipient_target') or 'all_admins').strip().lower()
+    if recipient_target not in ('actor', 'subject_teachers', 'all_admins', 'all_teachers', 'custom_email'):
+        recipient_target = 'all_admins'
+
+    valid_ops = {op[0] for op in OPERATOR_DEFINITIONS}
+    raw_conds = data.get('conditions') or []
+    cleaned_conds = []
+    if isinstance(raw_conds, list):
+        for item in raw_conds:
+            if not isinstance(item, dict):
+                continue
+            f_name = (item.get('field') or '').strip()[:60]
+            op = (item.get('op') or 'eq').strip()
+            if op not in valid_ops:
+                op = 'eq'
+            val = str(item.get('value') if item.get('value') is not None else '')[:200]
+            if f_name:
+                cleaned_conds.append({'field': f_name, 'op': op, 'value': val})
+
+    try:
+        cooldown_val = max(0, min(10080, int(data.get('cooldown_minutes') or 0)))
+    except (ValueError, TypeError):
+        cooldown_val = 0
+
+    rule = AutomationRule(
+        id=0,
+        name=(data.get('name') or 'Unsaved Draft Rule').strip()[:150] or 'Unsaved Draft Rule',
+        trigger_event=trigger_event,
+        match_mode=match_mode,
+        conditions_json=json.dumps(cleaned_conds),
+        action_channels=action_channels,
+        recipient_target=recipient_target,
+        custom_recipients=(data.get('custom_recipients') or '').strip()[:1000] or None,
+        subject_en=(data.get('subject_en') or 'Draft Notification Subject').strip()[:200] or 'Draft Notification Subject',
+        subject_ku=(data.get('subject_ku') or '').strip()[:200] or None,
+        body_en=(data.get('body_en') or 'Draft Notification Body').strip()[:5000] or 'Draft Notification Body',
+        body_ku=(data.get('body_ku') or '').strip()[:5000] or None,
+        is_critical=bool(data.get('is_critical')),
+        cooldown_minutes=cooldown_val,
+        is_enabled=True,
+        last_triggered_at=None,
+    )
+    return rule

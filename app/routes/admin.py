@@ -15,7 +15,7 @@ from app.models import (
     SystemCommand, AdminNotification, PageComment, Subject, Page,
     TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog,
     EmailSenderAccount, ErrorReport, SecurityLog, AutomationRule,
-    AdminAuditLog
+    AdminAuditLog, EmailQueueJob
 )
 from app.forms import (
     BulkImportForm, CommandForm, CommentReplyForm,
@@ -25,12 +25,13 @@ from app.email_service import (
     get_email_settings, ensure_default_email_templates, ensure_primary_sender_account,
     sync_primary_sender_from_settings, sync_settings_from_primary_sender,
     get_email_pool_status, validate_real_email, send_email, send_templated_email,
-    log_security_event
+    log_security_event, get_email_queue_stats, process_email_queue,
+    retry_dead_letter_jobs
 )
 from app.automation_engine import (
     TRIGGER_DEFINITIONS, OPERATOR_DEFINITIONS, CHANNEL_LABELS,
     RECIPIENT_LABELS, FIELD_METADATA, build_automation_ui_metadata,
-    emit_event, ensure_starter_automation_rules
+    emit_event, ensure_starter_automation_rules, build_draft_rule_from_data
 )
 from app.routes.helpers import log_admin_audit, collect_system_health
 
@@ -477,6 +478,15 @@ def admin_emails():
     if active_tab not in ('settings', 'templates', 'rules', 'logs'):
         active_tab = 'settings'
 
+    q_filter = (request.args.get('q_status') or 'all').strip().lower()
+    if q_filter not in ('all', 'pending', 'retry', 'dead_letter', 'sent'):
+        q_filter = 'all'
+    q_query = EmailQueueJob.query
+    if q_filter != 'all':
+        q_query = q_query.filter(EmailQueueJob.status == q_filter)
+    queue_jobs = q_query.order_by(EmailQueueJob.id.desc()).limit(50).all()
+    queue_stats = get_email_queue_stats()
+
     subjects_list = Subject.query.order_by(Subject.name.asc()).all()
     subjects_by_id = {
         str(s.id): {'en': s.name, 'ku': s.name_kurdish or s.name}
@@ -500,6 +510,10 @@ def admin_emails():
         subjects_by_id=subjects_by_id,
         automation_meta=automation_meta,
         logs=logs,
+        queue_stats=queue_stats,
+        queue_jobs=queue_jobs,
+        queue_filter=q_filter,
+        admin_email_address=(current_user.email or ''),
         active_tab=active_tab,
         template_form=EmailTemplateForm()
     )
@@ -1050,7 +1064,140 @@ def simulate_automation_rule(rule_id):
         sample_payload.update(override)
 
     result = emit_event(rule.trigger_event, payload=sample_payload, dry_run_rule=rule)
-    return jsonify(status='ok', rule_name=rule.name, simulation=result)
+    return jsonify(status='ok', rule_name=rule.name, payload_used=sample_payload, simulation=result)
+
+
+@admin.route('/admin/emails/rules/simulate-draft', methods=['POST'])
+@login_required
+def simulate_automation_draft():
+    """Dry-run simulator for unsaved draft rules in the Create Builder (zero DB/email side effects)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    body_data = request.get_json(silent=True) or {}
+    rule_data = body_data.get('rule') if isinstance(body_data.get('rule'), dict) else body_data
+    draft_rule = build_draft_rule_from_data(rule_data)
+    trig_def = TRIGGER_DEFINITIONS.get(draft_rule.trigger_event, {})
+    sample_payload = dict(trig_def.get('sample_payload') or {})
+
+    if isinstance(body_data, dict) and isinstance(body_data.get('payload'), dict):
+        sample_payload.update(body_data['payload'])
+
+    result = emit_event(draft_rule.trigger_event, payload=sample_payload, dry_run_rule=draft_rule)
+    return jsonify(status='ok', rule_name=draft_rule.name, payload_used=sample_payload, simulation=result)
+
+
+@admin.route('/admin/emails/rules/send-test-email', methods=['POST'])
+@login_required
+def send_rule_preview_email():
+    """Send a single live preview email ONLY to the logged-in admin (never rule recipients)."""
+    if not current_user.is_admin:
+        abort(403)
+
+    email_ok, clean_admin_email, email_err = validate_real_email(current_user.email or '', check_mx=False)
+    if not email_ok or not clean_admin_email:
+        return jsonify(
+            status='error',
+            message=email_err or _('Your admin account has no valid email address configured.'),
+        ), 400
+
+    body_data = request.get_json(silent=True) or {}
+    rule_id = body_data.get('rule_id')
+    if rule_id:
+        rule = AutomationRule.query.get_or_404(int(rule_id))
+    else:
+        rule_data = body_data.get('rule') if isinstance(body_data.get('rule'), dict) else body_data
+        rule = build_draft_rule_from_data(rule_data)
+
+    trig_def = TRIGGER_DEFINITIONS.get(rule.trigger_event, {})
+    sample_payload = dict(trig_def.get('sample_payload') or {})
+    if isinstance(body_data.get('payload'), dict):
+        sample_payload.update(body_data['payload'])
+
+    chosen_lang = (body_data.get('lang') or current_user.preferred_lang or 'en').strip().lower()
+    if chosen_lang not in ('en', 'ku'):
+        chosen_lang = 'en'
+
+    sim = emit_event(rule.trigger_event, payload=sample_payload, dry_run_rule=rule)
+    preview_block = sim.get('preview_ku') if chosen_lang == 'ku' else sim.get('preview_en')
+    preview_block = preview_block or sim.get('preview_en') or {}
+    subj = (preview_block.get('subject') or rule.subject_en or 'Rule Preview').strip()
+    body = preview_block.get('body') or rule.body_en or ''
+
+    import html as _html
+    direction = 'rtl' if chosen_lang == 'ku' else 'ltr'
+    escaped_body = _html.escape(body).replace('\n', '<br>')
+    html_body = (
+        f'<div dir="{direction}" style="font-family: Arial, sans-serif; line-height: 1.7; '
+        f'max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">'
+        f'<div style="font-size: 12px; color: #6b7280; margin-bottom: 10px;">'
+        f'Dry-Run Rule Preview &mdash; Sent ONLY to Admin ({_html.escape(clean_admin_email)})'
+        f'</div>{escaped_body}</div>'
+    )
+
+    sent, err_msg = send_email(
+        clean_admin_email,
+        f'[PREVIEW] {subj}'[:200],
+        body,
+        html_body=html_body,
+        template_key=f'rule_preview_{rule.id or "draft"}',
+        category='essential',
+        lang=chosen_lang,
+        allow_queue_fallback=False,
+    )
+    if sent:
+        log_admin_audit(
+            'automation_rule_preview_emailed',
+            target_type='automation_rule',
+            target_id=rule.id or None,
+            summary=f'Sent dry-run preview of "{rule.name}" ONLY to admin {clean_admin_email} ({chosen_lang})',
+        )
+        db.session.commit()
+        return jsonify(status='ok', recipient=clean_admin_email, lang=chosen_lang), 200
+    return jsonify(status='error', message=err_msg or _('Failed to send preview email.')), 500
+
+
+@admin.route('/admin/emails/queue/process-now', methods=['POST'])
+@login_required
+def admin_process_email_queue():
+    """Manually trigger immediate processing of queued EmailQueueJob rows."""
+    if not current_user.is_admin:
+        abort(403)
+
+    stats = process_email_queue(batch_size=50)
+    log_admin_audit(
+        'email_queue_processed',
+        target_type='email_queue',
+        summary=(
+            f"Manually processed queue: processed={stats['processed']}, "
+            f"sent={stats['sent']}, retried={stats['retried']}, dead_letter={stats['dead_letter']}"
+        ),
+    )
+    db.session.commit()
+    flash(
+        _('Queue run complete: %(processed)s checked, %(sent)s sent, %(retried)s retrying, %(dead)s dead-letter.',
+          processed=stats['processed'], sent=stats['sent'], retried=stats['retried'], dead=stats['dead_letter']),
+        'success' if stats['dead_letter'] == 0 else 'warning'
+    )
+    return redirect(url_for('admin.admin_emails', tab='logs', q_status=request.args.get('q_status', 'all')))
+
+
+@admin.route('/admin/emails/queue/retry-failed', methods=['POST'])
+@login_required
+def admin_retry_dead_letter_queue():
+    """Re-queue all dead-letter jobs back to pending and process a fresh batch."""
+    if not current_user.is_admin:
+        abort(403)
+
+    reset_count = retry_dead_letter_jobs()
+    log_admin_audit(
+        'email_queue_retried',
+        target_type='email_queue',
+        summary=f'Re-queued {reset_count} dead-letter email job(s) to pending.',
+    )
+    db.session.commit()
+    flash(_('Re-queued %(count)s dead-letter job(s) to pending.', count=reset_count), 'info')
+    return redirect(url_for('admin.admin_emails', tab='logs', q_status='pending'))
 
 
 # ==============================================================================

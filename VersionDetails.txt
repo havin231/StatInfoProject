@@ -774,3 +774,21 @@ Whenever a change or new feature is added, append a new version block following 
 - **Side-by-Side EN/KU Translation Editor (`bilingual_editor.js`, `components.css`, `builder.html`, `edit_about.html`, dashboards, `subject.html`)**: Added desktop Tabbed vs Side-by-Side toggles (`<992px` auto-tabbed), TinyMCE proportional synced scroll, **Copy EN → KU** / **Copy KU → EN** buttons, Question Bank Side-by-Side EN/KU mode + **Needs Translation** filter, `_compute_missing_ku_subject_ids()`, and **Missing KU** badges.
 - **Bulk Student Import & Printable Login Slips (`teacher.py`, `students.html`, `student_import_preview.html`, `student_login_slips.html`)**: Added sample CSV download (`/staff/students/import/template`), `.csv`/`.xlsx` upload preview & confirm staging (`instance/pending_imports/`), Guest promotion preserving 8-char code, existing Student attach, optional emails (auto-unchecked if >50 rows), `students_bulk_imported` audit log, cuttable A4 print cards (`/slips/<token>`), and CSV export (`/slips/<token>/csv`).
 - **Localization & Verification**: Translated all new Sorani Kurdish strings (0 empty, 0 fuzzy, compiled `messages.mo`), added `tests/test_v0913_phase3.py` (**93/93** tests passing), and created local snapshot `version_0.9.13`.
+
+---
+
+## Version 0.9.14
+**Date:** 2026-12-11
+**Summary:** Phase 4 — Scale, Async Queues & Automation Testing (Asynchronous Email Queue Worker, Visual Dry-Run Automation Rule Tester, 39-CSV Backup).
+
+### Changes & Improvements:
+- **Asynchronous Email Queue Worker (`app/models.py`, `app/email_service.py`, `run_email_worker.py`, `app/routes/analytics.py`, `app/routes/admin.py`, `app/routes/helpers.py`, `admin/emails.html`)**:
+  - Added `EmailQueueJob` (`42` models total) + Alembic migration `5078d2ca29ef_phase4_v0914_email_queue.py`, expanding full backup/wipe/Dry-Run Preview/restore to **39 CSVs** (`39_email_queue_jobs.csv`).
+  - Added `enqueue_email()`, `enqueue_templated_email()`, `process_email_queue()`, `get_email_queue_stats()`, and `retry_dead_letter_jobs()` with exponential retry backoff (`2m -> 10m -> 30m -> dead_letter`).
+  - Switched non-blocking notifications (Portal notifications, Admin mirrors, Daily digests, Automation rules, Bulk student welcomes) to async queuing while preserving synchronous OTP/password reset delivery with an automatic `+2m` queue retry fallback on transient failures.
+  - Added standalone worker `run_email_worker.py` (single batch or `--loop --interval SEC`), external cron endpoint `/cron/process-email-queue`, Admin Queue Status Strip (`Pending` / `Retrying` / `Dead Letter` / `Sent` filters + `Process Now` & `Retry Failed` buttons with audit logging) in `/admin/emails?tab=logs`, and live queue + dead-letter warning alerts in `/admin/health`.
+- **Visual Automation Rule Tester ("Dry-Run") (`app/automation_engine.py`, `app/routes/admin.py`, `app/templates/admin/emails.html`)**:
+  - Added interactive modal `#ruleTesterModal` launched from any rule card's `Dry-Run Test` button or Step 3 `Test This Rule` button in the Create Builder (`POST /admin/emails/rules/simulate-draft`).
+  - Dynamically renders editable trigger payload fields pre-filled from `sample_payload`, displaying `WOULD FIRE` / `WOULD NOT FIRE`, Cooldown/Critical badges, condition-by-condition PASS/FAIL breakdown, resolved recipient list (with mute indicators), and side-by-side EN/KU previews without modifying `trigger_count` or dispatching to real recipients.
+  - Added `POST /admin/emails/rules/send-test-email` ("Send Preview to My Email") dispatching rendered EN or KU previews exclusively to the logged-in Admin's email address with full audit logging and zero side effects.
+- **Localization & Verification**: Translated all 43 Sorani Kurdish entries (0 empty, 0 fuzzy, compiled `messages.mo`), added `tests/test_v0914_phase4.py` (**97/97** tests passing), and created local snapshot `version_0.9.14`.

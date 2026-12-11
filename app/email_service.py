@@ -20,10 +20,12 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from app import db
 from app.models import (
-    AdminNotification, EmailLog, EmailSenderAccount, EmailSettings,
+    AdminNotification, EmailLog, EmailQueueJob, EmailSenderAccount, EmailSettings,
     EmailTemplate, EmailVerification, ErrorReport, GuestAccount,
     PortalNotification, SecurityLog, Student, User
 )
+
+RETRY_BACKOFF_MINUTES = (2, 10, 30)
 
 DISPOSABLE_EMAIL_DOMAINS = {
     '10minutemail.com', '10minutemail.net', 'burnermail.io', 'dispostable.com',
@@ -1009,6 +1011,38 @@ def parse_unsubscribe_token(token, max_age=60 * 60 * 24 * 90):
         return None
 
 
+def _enqueue_essential_fallback_job(recipient_email, subject, text_body, html_body, template_key, category, unsubscribe_token, lang, err_msg):
+    """Queue a transient-failed essential email (e.g. OTP / Password Reset) for +2m automatic retry."""
+    try:
+        ok_addr, clean_addr, _e = validate_real_email(recipient_email, check_mx=False)
+        if not ok_addr:
+            return
+        now = datetime.utcnow()
+        job = EmailQueueJob(
+            recipient_email=clean_addr,
+            subject=re.sub(r'[\r\n]+', ' ', str(subject or '')).strip()[:255] or 'Notice',
+            text_body=text_body or '',
+            html_body=html_body,
+            template_key=template_key,
+            email_category=category or 'essential',
+            unsubscribe_token=unsubscribe_token,
+            lang=lang or 'en',
+            bypass_quota=True,
+            status='retry',
+            attempts=1,
+            max_retries=3,
+            next_attempt_at=now + timedelta(minutes=RETRY_BACKOFF_MINUTES[0]),
+            last_error=(str(err_msg or '')[:1000] or None),
+        )
+        db.session.add(job)
+        db.session.commit()
+    except Exception:
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+
+
 def send_email(
     recipient_email,
     subject,
@@ -1019,7 +1053,8 @@ def send_email(
     category=None,
     unsubscribe_token=None,
     force_sender_id=None,
-    lang='en'
+    lang='en',
+    allow_queue_fallback=True
 ):
     """
     Send an email using the Multi-Sender Failover Pool with daily Quota Guard & optional attachments.
@@ -1029,6 +1064,9 @@ def send_email(
     settings = get_email_settings()
     if category is None:
         category = 'notification' if template_key in NOTIFICATION_CATEGORY_TEMPLATES else 'essential'
+
+    raw_text_body = text_body or ''
+    raw_html_body = html_body
 
     if unsubscribe_token:
         try:
@@ -1076,7 +1114,13 @@ def send_email(
         candidates = [s for s in pool['senders'] if s.is_active]
 
     if not candidates:
-        return False, 'No active email sender accounts are configured.'
+        err_msg = 'No active email sender accounts are configured.'
+        if allow_queue_fallback and category == 'essential':
+            _enqueue_essential_fallback_job(
+                recipient_email, subject, raw_text_body, raw_html_body,
+                template_key, category, unsubscribe_token, lang, err_msg
+            )
+        return False, err_msg
 
     suppress = bool(current_app and current_app.config.get('MAIL_SUPPRESS_SEND'))
     now = datetime.utcnow()
@@ -1172,22 +1216,17 @@ def send_email(
             )
             continue
 
-    return False, last_err or 'All email sender accounts failed or exhausted their daily quota.'
+    final_err = last_err or 'All email sender accounts failed or exhausted their daily quota.'
+    if allow_queue_fallback and category == 'essential':
+        _enqueue_essential_fallback_job(
+            recipient_email, subject, raw_text_body, raw_html_body,
+            template_key, category, unsubscribe_token, lang, final_err
+        )
+    return False, final_err
 
 
-def send_templated_email(
-    template_key,
-    recipient_email,
-    context=None,
-    lang=None,
-    attachments=None,
-    category=None,
-    unsubscribe_token=None
-):
-    """
-    Render an Admin-editable bilingual EmailTemplate with safe placeholder substitution and send it.
-    Returns (success_bool, error_message_or_none).
-    """
+def _render_template_payload(template_key, recipient_email, context=None, lang=None):
+    """Shared template renderer returning (disabled_ok, err_or_payload_dict)."""
     settings = get_email_settings()
     ensure_default_email_templates()
     tpl = EmailTemplate.query.filter_by(template_key=template_key).first()
@@ -1238,17 +1277,202 @@ def send_templated_email(
         f'{escaped_html_body}'
         f'</div>'
     )
+    return None, {
+        'subject': subject,
+        'text_body': text_body,
+        'html_body': html_body,
+        'lang': lang,
+    }
+
+
+def send_templated_email(
+    template_key,
+    recipient_email,
+    context=None,
+    lang=None,
+    attachments=None,
+    category=None,
+    unsubscribe_token=None
+):
+    """
+    Render an Admin-editable bilingual EmailTemplate with safe placeholder substitution and send it.
+    Returns (success_bool, error_message_or_none).
+    """
+    short_circuit, data = _render_template_payload(template_key, recipient_email, context=context, lang=lang)
+    if short_circuit is not None:
+        return short_circuit, data
     return send_email(
         recipient_email,
-        subject,
-        text_body,
-        html_body=html_body,
+        data['subject'],
+        data['text_body'],
+        html_body=data['html_body'],
         template_key=template_key,
         attachments=attachments,
         category=category,
         unsubscribe_token=unsubscribe_token,
-        lang=lang,
+        lang=data['lang'],
     )
+
+
+def _deliver_queue_job(job, now=None):
+    """Attempt single-job delivery and apply exponential backoff (2m -> 10m -> 30m -> dead_letter)."""
+    now = now or datetime.utcnow()
+    job.status = 'processing'
+    ok, err = send_email(
+        job.recipient_email,
+        job.subject,
+        job.text_body,
+        html_body=job.html_body,
+        template_key=job.template_key,
+        category='essential' if job.bypass_quota else (job.email_category or 'notification'),
+        unsubscribe_token=job.unsubscribe_token,
+        lang=job.lang or 'en',
+        allow_queue_fallback=False,
+    )
+    if ok:
+        job.status = 'sent'
+        job.sent_at = now
+        job.last_error = None
+    else:
+        job.attempts = int(job.attempts or 0) + 1
+        job.last_error = (str(err or 'Delivery failed')[:1000])
+        if job.attempts <= int(job.max_retries or 3):
+            backoff_min = RETRY_BACKOFF_MINUTES[min(job.attempts - 1, len(RETRY_BACKOFF_MINUTES) - 1)]
+            job.status = 'retry'
+            job.next_attempt_at = now + timedelta(minutes=backoff_min)
+        else:
+            job.status = 'dead_letter'
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    return ok, err
+
+
+def enqueue_email(
+    recipient_email,
+    subject,
+    text_body,
+    html_body=None,
+    template_key=None,
+    category=None,
+    unsubscribe_token=None,
+    lang='en',
+    bypass_quota=False,
+    commit=True
+):
+    """
+    Persist an email job in EmailQueueJob.
+    In pytest (`TESTING=True` without `EMAIL_QUEUE_DEFER=True`), delivers inline so existing tests see immediate outbox/logs.
+    """
+    ok_addr, clean_addr, email_err = validate_real_email(recipient_email, check_mx=False)
+    if not ok_addr:
+        return False, email_err
+
+    clean_subj = re.sub(r'[\r\n]+', ' ', str(subject or '')).strip()[:255] or 'Notification'
+    if category is None:
+        category = 'notification' if template_key in NOTIFICATION_CATEGORY_TEMPLATES else 'essential'
+
+    job = EmailQueueJob(
+        recipient_email=clean_addr,
+        subject=clean_subj,
+        text_body=text_body or '',
+        html_body=html_body,
+        template_key=template_key,
+        email_category=category,
+        unsubscribe_token=unsubscribe_token,
+        lang=lang or 'en',
+        bypass_quota=bool(bypass_quota),
+        status='pending',
+        attempts=0,
+        max_retries=3,
+        next_attempt_at=datetime.utcnow(),
+    )
+    db.session.add(job)
+    if commit:
+        db.session.commit()
+    else:
+        db.session.flush()
+
+    if current_app and current_app.config.get('TESTING') and not current_app.config.get('EMAIL_QUEUE_DEFER', False):
+        return _deliver_queue_job(job)
+
+    return True, None
+
+
+def enqueue_templated_email(
+    template_key,
+    recipient_email,
+    context=None,
+    lang=None,
+    category=None,
+    unsubscribe_token=None,
+    bypass_quota=False
+):
+    """Render an EmailTemplate and enqueue it cleanly into EmailQueueJob."""
+    short_circuit, data = _render_template_payload(template_key, recipient_email, context=context, lang=lang)
+    if short_circuit is not None:
+        return short_circuit, data
+    return enqueue_email(
+        recipient_email,
+        data['subject'],
+        data['text_body'],
+        html_body=data['html_body'],
+        template_key=template_key,
+        category=category,
+        unsubscribe_token=unsubscribe_token,
+        lang=data['lang'],
+        bypass_quota=bypass_quota,
+    )
+
+
+def process_email_queue(batch_size=25):
+    """Process due EmailQueueJob rows in FIFO `next_attempt_at` order."""
+    now = datetime.utcnow()
+    due_jobs = (
+        EmailQueueJob.query
+        .filter(
+            EmailQueueJob.status.in_(['pending', 'retry']),
+            EmailQueueJob.next_attempt_at <= now,
+        )
+        .order_by(EmailQueueJob.next_attempt_at.asc(), EmailQueueJob.id.asc())
+        .limit(max(1, int(batch_size or 25)))
+        .all()
+    )
+    summary = {'processed': len(due_jobs), 'sent': 0, 'retried': 0, 'dead_letter': 0}
+    for job in due_jobs:
+        ok, _err = _deliver_queue_job(job)
+        if ok:
+            summary['sent'] += 1
+        elif job.status == 'dead_letter':
+            summary['dead_letter'] += 1
+        else:
+            summary['retried'] += 1
+    return summary
+
+
+def get_email_queue_stats():
+    """Return status counts across EmailQueueJob."""
+    counts = {'pending': 0, 'retry': 0, 'dead_letter': 0, 'sent': 0, 'processing': 0}
+    rows = db.session.query(EmailQueueJob.status, db.func.count(EmailQueueJob.id)).group_by(EmailQueueJob.status).all()
+    for st, cnt in rows:
+        if st in counts:
+            counts[st] = int(cnt or 0)
+    counts['active'] = counts['pending'] + counts['retry'] + counts['processing']
+    return counts
+
+
+def retry_dead_letter_jobs():
+    """Re-queue all dead_letter email jobs back to pending with reset attempt counter."""
+    now = datetime.utcnow()
+    jobs = EmailQueueJob.query.filter_by(status='dead_letter').all()
+    for job in jobs:
+        job.status = 'pending'
+        job.attempts = 0
+        job.next_attempt_at = now
+        job.last_error = None
+    db.session.commit()
+    return len(jobs)
 
 
 def _hash_otp(email, purpose, otp_code):
@@ -1405,7 +1629,7 @@ def mirror_admin_notification_emails(notif, action_url=None, email_category='not
                 token = make_unsubscribe_token('user', adm.id)
             except Exception:
                 pass
-            send_templated_email(
+            enqueue_templated_email(
                 'admin_notification_alert',
                 clean_addr,
                 context={
@@ -1524,7 +1748,7 @@ def send_daily_digests():
         except Exception:
             unsub_tok = None
 
-        ok, _err = send_templated_email(
+        ok, _err = enqueue_templated_email(
             'admin_daily_digest',
             clean_addr,
             context={
@@ -1766,13 +1990,14 @@ def dispatch_portal_notification(
             )
             unsub_kind = 'student' if is_unified else recipient_type
             unsub = make_unsubscribe_token(unsub_kind, account_obj.id)
-            send_templated_email(
+            enqueue_templated_email(
                 email_template_key,
                 clean_addr,
                 context=ctx,
                 lang=rec_lang,
                 category='essential' if force_email else 'notification',
                 unsubscribe_token=None if force_email else unsub,
+                bypass_quota=bool(force_email),
             )
 
     return notif

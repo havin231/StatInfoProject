@@ -539,7 +539,15 @@ def collect_system_health():
 
     # 4. Open 500 error reports & queue depth
     open_errors_count = ErrorReport.query.filter_by(status='open').count()
-    email_queue_pending = 0  # Populated in Phase 4 (EmailQueueJob)
+    email_queue_pending = 0
+    email_queue_dead_letter = 0
+    try:
+        from app.email_service import get_email_queue_stats
+        q_stats = get_email_queue_stats()
+        email_queue_pending = q_stats.get('active', 0)
+        email_queue_dead_letter = q_stats.get('dead_letter', 0)
+    except Exception:
+        pass
 
     # 5. Instance folder disk usage
     instance_bytes = 0
@@ -593,6 +601,12 @@ def collect_system_health():
             'title': _('Open 500 Server Errors'),
             'detail': _('%(count)s unresolved server crash report(s) need triage.', count=open_errors_count),
         })
+    if email_queue_dead_letter > 0:
+        alerts.append({
+            'level': 'warning',
+            'title': _('Email Queue Dead-Letter Jobs'),
+            'detail': _('%(count)s queued email(s) exhausted retries and need admin retry.', count=email_queue_dead_letter),
+        })
     if pool_status.get('notifications_paused'):
         alerts.append({
             'level': 'warning',
@@ -627,6 +641,7 @@ def collect_system_health():
         'backup_overdue': backup_overdue,
         'open_errors_count': open_errors_count,
         'email_queue_pending': email_queue_pending,
+        'email_queue_dead_letter': email_queue_dead_letter,
         'instance_disk_mb': instance_disk_mb,
         'python_version': sys.version.split()[0],
         'flask_version': flask_ver,

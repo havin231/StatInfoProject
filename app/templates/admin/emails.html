@@ -45,6 +45,12 @@
             href="{{ url_for('admin.admin_emails', tab='logs') }}">
             <i class="fas fa-history me-1"></i>{{ _('Delivery Logs') }}
             <span class="badge bg-secondary ms-1">{{ logs|length }}</span>
+            {% if queue_stats and queue_stats.active > 0 %}
+            <span class="badge bg-warning text-dark ms-1" title="{{ _('Pending Queue Jobs') }}">{{ queue_stats.active }}</span>
+            {% endif %}
+            {% if queue_stats and queue_stats.dead_letter > 0 %}
+            <span class="badge bg-danger ms-1" title="{{ _('Dead-Letter Jobs') }}">{{ queue_stats.dead_letter }}</span>
+            {% endif %}
         </a>
     </li>
 </ul>
@@ -684,9 +690,12 @@
                             </div>
                         </div>
 
-                        <div class="d-flex justify-content-between gap-2">
+                        <div class="d-flex justify-content-between gap-2 flex-wrap">
                             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goToRuleStep(2)">
                                 <i class="fas fa-arrow-left me-1"></i>{{ _('Back') }}
+                            </button>
+                            <button type="button" class="btn btn-outline-info btn-sm" id="testDraftRuleBtn" onclick="openRuleTesterForDraft()">
+                                <i class="fas fa-vial me-1"></i>{{ _('Test This Rule') }}
                             </button>
                             <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-bold">
                                 <i class="fas fa-plus-circle me-1"></i>{{ _('Create Automation Rule') }}
@@ -755,7 +764,8 @@
                             <span class="badge bg-body-tertiary text-body border font-monospace" title="{{ _('Times Triggered') }}">
                                 {{ _('Fired:') }} {{ rule.trigger_count or 0 }}
                             </span>
-                            <button type="button" class="btn btn-sm btn-outline-info" onclick="simulateAutomationRule({{ rule.id }}, this)">
+                            <button type="button" class="btn btn-sm btn-outline-info"
+                                onclick="openRuleTesterForSaved({{ rule.id }}, {{ rule.trigger_event|tojson|forceescape }}, {{ rule.name|tojson|forceescape }})">
                                 <i class="fas fa-vial me-1"></i>{{ _('Dry-Run Test') }}
                             </button>
                             <form method="POST" action="{{ url_for('admin.toggle_automation_rule', rule_id=rule.id) }}" class="d-inline">
@@ -942,7 +952,108 @@
     </div>
 </div>
 
+<!-- INTERACTIVE DRY-RUN RULE TESTER MODAL (v0.9.14) -->
+<div class="modal fade" id="ruleTesterModal" tabindex="-1" aria-labelledby="testerRuleTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title fw-bold mb-1" id="testerRuleTitle">{{ _('Dry-Run Automation Rule Tester') }}</h5>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge bg-primary-subtle text-primary-emphasis border" id="testerTriggerBadge">—</span>
+                        <span class="badge bg-info-subtle text-info-emphasis border" id="testerModeBadge">—</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
+            </div>
+            <div class="modal-body">
+                <!-- EDITABLE SAMPLE TRIGGER PAYLOAD -->
+                <div class="p-3 rounded border bg-body-tertiary mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <span class="small fw-bold text-uppercase text-muted">
+                            <i class="fas fa-sliders-h me-1 text-primary"></i>{{ _('Test Trigger Payload (Editable Sample Data)') }}
+                        </span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="resetTesterPayloadToDefaults()">
+                            <i class="fas fa-undo me-1"></i>{{ _('Reset Sample') }}
+                        </button>
+                    </div>
+                    <div class="row g-2" id="testerPayloadFields"></div>
+                </div>
+
+                <!-- TESTER ACTIONS -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <button type="button" class="btn btn-primary btn-sm fw-bold" id="runRuleSimBtn" onclick="runModalRuleSimulation()">
+                        <i class="fas fa-play me-1"></i>{{ _('Run Dry-Run Simulation') }}
+                    </button>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <select id="testerPreviewLang" class="form-select form-select-sm" style="width: auto;">
+                            <option value="en">EN</option>
+                            <option value="ku">KU</option>
+                        </select>
+                        <button type="button" class="btn btn-outline-success btn-sm" id="sendRulePreviewBtn" onclick="sendRulePreviewToMyEmail()">
+                            <i class="fas fa-paper-plane me-1"></i>{{ _('Send Preview to My Email') }}
+                        </button>
+                    </div>
+                </div>
+                <div class="small text-muted mb-2">
+                    <i class="fas fa-shield-alt me-1 text-success"></i>
+                    {{ _('Test previews email ONLY your logged-in admin address') }}
+                    (<strong class="font-monospace">{{ admin_email_address or _('not configured') }}</strong>)
+                    {{ _('and never trigger real student/teacher notifications or increment rule counts.') }}
+                </div>
+                <div id="testerEmailAlert" class="d-none alert py-2 px-3 small mb-3"></div>
+
+                <!-- SIMULATION OUTPUT -->
+                <div id="testerSimOutput" class="d-none">
+                    <div id="testerVerdictBox" class="p-3 rounded border mb-3"></div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="card border h-100">
+                                <div class="card-header bg-transparent py-2 small fw-bold">
+                                    <i class="fas fa-filter me-1 text-primary"></i>{{ _('Condition Breakdown') }}
+                                </div>
+                                <div class="card-body p-2 small" id="testerBreakdownList"></div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border h-100">
+                                <div class="card-header bg-transparent py-2 small fw-bold d-flex justify-content-between align-items-center">
+                                    <span><i class="fas fa-users me-1 text-info"></i>{{ _('Resolved Recipients') }}</span>
+                                    <span class="badge bg-info text-dark" id="testerRecipientCount">0</span>
+                                </div>
+                                <div class="card-body p-2 small" style="max-height: 200px; overflow-y: auto;" id="testerRecipientsList"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="p-2 rounded border bg-body" dir="ltr">
+                                <div class="badge bg-secondary-subtle text-body border mb-1">EN</div>
+                                <div class="fw-bold small" id="testerPreviewEnSubj">—</div>
+                                <div class="text-muted small mt-1" style="white-space: pre-wrap;" id="testerPreviewEnBody">—</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-2 rounded border bg-body" dir="rtl">
+                                <div class="badge bg-secondary-subtle text-body border mb-1">KU</div>
+                                <div class="fw-bold small" id="testerPreviewKuSubj">—</div>
+                                <div class="text-muted small mt-1" style="white-space: pre-wrap;" id="testerPreviewKuBody">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Close') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+const ADMIN_EMAIL_ADDR = {{ admin_email_address | tojson }};
 const AUTOMATION_META = {{ automation_meta | tojson }};
 const RULE_TRIGGER_META = AUTOMATION_META.triggers || {};
 const RULE_OP_LIST = AUTOMATION_META.operators || [];
@@ -1292,67 +1403,360 @@ function applyRuleFilters() {
     });
 }
 
-async function simulateAutomationRule(ruleId, btn) {
-    const box = document.getElementById('simResult_' + ruleId);
-    if (!box) return;
+let testerState = { mode: 'saved', ruleId: null, triggerEvent: 'exam_submitted', ruleName: '' };
+
+function getCsrfToken() {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
+    return csrfMeta ? csrfMeta.getAttribute('content') : '';
+}
+
+function collectDraftRuleData() {
+    const conds = [];
+    document.querySelectorAll('#conditionsContainer .condition-row').forEach(row => {
+        const f = row.querySelector('select[name="cond_field"]')?.value || '';
+        const op = row.querySelector('select[name="cond_op"]')?.value || 'eq';
+        const val = row.querySelector('.cond-value-ctrl')?.value ?? '';
+        if (f) conds.push({ field: f, op, value: String(val) });
+    });
+    return {
+        name: (document.getElementById('createRuleName') || {}).value || {{ _('Unsaved Draft Rule') | tojson }},
+        trigger_event: (document.getElementById('ruleTriggerSelect') || {}).value || 'exam_submitted',
+        match_mode: (document.getElementById('ruleMatchMode') || {}).value || 'all',
+        action_channels: (document.getElementById('createActionChannels') || {}).value || 'both',
+        recipient_target: (document.getElementById('createRecipientTarget') || {}).value || 'all_admins',
+        custom_recipients: (document.getElementById('createCustomRecipients') || {}).value || '',
+        cooldown_minutes: Number((document.querySelector('#createRuleForm input[name="cooldown_minutes"]') || {}).value || 0),
+        is_critical: Boolean((document.getElementById('createRuleCritical') || {}).checked),
+        subject_en: (document.getElementById('createSubjectEn') || {}).value || '',
+        body_en: (document.getElementById('createBodyEn') || {}).value || '',
+        subject_ku: (document.getElementById('createSubjectKu') || {}).value || '',
+        body_ku: (document.getElementById('createBodyKu') || {}).value || '',
+        conditions: conds
+    };
+}
+
+function renderTesterPayloadFields(triggerKey) {
+    const container = document.getElementById('testerPayloadFields');
+    if (!container) return;
+    container.innerHTML = '';
+    const trigObj = RULE_TRIGGER_META[triggerKey] || {};
+    const sample = trigObj.sample_payload || {};
+    const fieldOrder = Array.from(new Set([...(trigObj.fields || []), ...Object.keys(sample)]));
+
+    fieldOrder.forEach(key => {
+        const col = document.createElement('div');
+        col.className = 'col-sm-6 col-md-4';
+
+        const lbl = document.createElement('label');
+        lbl.className = 'form-label small fw-semibold mb-1 text-truncate d-block';
+        const fMeta = RULE_FIELD_META[key] || {};
+        lbl.textContent = getLangText(fMeta, 'label_en', 'label_ku', key);
+        lbl.title = key;
+        col.appendChild(lbl);
+
+        const defaultVal = sample[key] !== undefined ? sample[key] : '';
+        const fType = fMeta.type || (typeof defaultVal === 'number' ? 'number' : 'text');
+
+        if ((fType === 'select' || fType === 'subject') && Array.isArray(fMeta.options) && fMeta.options.length > 0) {
+            const sel = document.createElement('select');
+            sel.className = 'form-select form-select-sm tester-payload-input';
+            sel.dataset.payloadKey = key;
+            let matchedVal = false;
+            fMeta.options.forEach(opt => {
+                const o = document.createElement('option');
+                o.value = opt.value;
+                o.textContent = RULE_CUR_LANG === 'ku' ? (opt.label_ku || opt.label_en) : opt.label_en;
+                if (String(opt.value) === String(defaultVal)) {
+                    o.selected = true;
+                    matchedVal = true;
+                }
+                sel.appendChild(o);
+            });
+            if (!matchedVal && defaultVal !== '') {
+                const extra = document.createElement('option');
+                extra.value = String(defaultVal);
+                extra.textContent = String(defaultVal);
+                extra.selected = true;
+                sel.appendChild(extra);
+            }
+            col.appendChild(sel);
+        } else {
+            const inp = document.createElement('input');
+            inp.type = fType === 'number' ? 'number' : 'text';
+            inp.className = 'form-control form-control-sm tester-payload-input';
+            inp.dataset.payloadKey = key;
+            inp.dataset.payloadType = fType;
+            inp.value = defaultVal !== null && defaultVal !== undefined ? String(defaultVal) : '';
+            col.appendChild(inp);
+        }
+        container.appendChild(col);
+    });
+}
+
+function resetTesterPayloadToDefaults() {
+    renderTesterPayloadFields(testerState.triggerEvent);
+    runModalRuleSimulation();
+}
+
+function readTesterPayload() {
+    const out = {};
+    document.querySelectorAll('#testerPayloadFields .tester-payload-input').forEach(el => {
+        const k = el.dataset.payloadKey;
+        if (!k) return;
+        const raw = el.value;
+        if (el.type === 'number' && raw !== '' && !Number.isNaN(Number(raw))) {
+            out[k] = Number(raw);
+        } else {
+            out[k] = raw;
+        }
+    });
+    return out;
+}
+
+function showTesterModal() {
+    const modalEl = document.getElementById('ruleTesterModal');
+    if (modalEl && window.bootstrap && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+function setupTesterModal(mode, ruleId, triggerEvent, ruleName) {
+    testerState = { mode, ruleId: ruleId || null, triggerEvent: triggerEvent || 'exam_submitted', ruleName: ruleName || '' };
+    const titleEl = document.getElementById('testerRuleTitle');
+    const trigBadge = document.getElementById('testerTriggerBadge');
+    const modeBadge = document.getElementById('testerModeBadge');
+    const emailAlert = document.getElementById('testerEmailAlert');
+    const langSel = document.getElementById('testerPreviewLang');
+
+    if (titleEl) titleEl.textContent = ruleName || {{ _('Dry-Run Automation Rule Tester') | tojson }};
+    if (trigBadge) {
+        const tObj = RULE_TRIGGER_META[testerState.triggerEvent] || {};
+        trigBadge.textContent = getLangText(tObj, 'label_en', 'label_ku', testerState.triggerEvent);
+    }
+    if (modeBadge) {
+        modeBadge.textContent = mode === 'draft'
+            ? {{ _('Unsaved Draft Rule') | tojson }}
+            : {{ _('Saved Rule') | tojson }};
+    }
+    if (emailAlert) {
+        emailAlert.className = 'd-none alert py-2 px-3 small mb-3';
+        emailAlert.textContent = '';
+    }
+    if (langSel) langSel.value = RULE_CUR_LANG === 'ku' ? 'ku' : 'en';
+
+    renderTesterPayloadFields(testerState.triggerEvent);
+    showTesterModal();
+    runModalRuleSimulation();
+}
+
+function openRuleTesterForSaved(ruleId, triggerEvent, ruleName) {
+    setupTesterModal('saved', ruleId, triggerEvent, ruleName);
+}
+
+function openRuleTesterForDraft() {
+    const draft = collectDraftRuleData();
+    setupTesterModal('draft', null, draft.trigger_event, draft.name || {{ _('Unsaved Draft Rule') | tojson }});
+}
+
+function renderSimulationResult(sim) {
+    const outBox = document.getElementById('testerSimOutput');
+    const verdictBox = document.getElementById('testerVerdictBox');
+    const breakBox = document.getElementById('testerBreakdownList');
+    const recBox = document.getElementById('testerRecipientsList');
+    const recCnt = document.getElementById('testerRecipientCount');
+    if (!outBox || !verdictBox) return;
+
+    outBox.classList.remove('d-none');
+    verdictBox.innerHTML = '';
+    verdictBox.className = sim.will_fire
+        ? 'p-3 rounded border border-success bg-success-subtle text-success-emphasis mb-3'
+        : 'p-3 rounded border border-warning bg-warning-subtle text-warning-emphasis mb-3';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'd-flex justify-content-between align-items-center flex-wrap gap-2';
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'fw-bold fs-6';
+    titleSpan.textContent = sim.will_fire
+        ? {{ _('WOULD FIRE — Conditions matched and ready to dispatch') | tojson }}
+        : {{ _('WOULD NOT FIRE — Blocked by condition or cooldown') | tojson }};
+    topRow.appendChild(titleSpan);
+
+    const badgesWrap = document.createElement('div');
+    badgesWrap.className = 'd-flex gap-1 flex-wrap';
+
+    const cdBadge = document.createElement('span');
+    cdBadge.className = sim.in_cooldown ? 'badge bg-warning text-dark' : 'badge bg-body text-body border';
+    cdBadge.textContent = sim.in_cooldown
+        ? {{ _('Cooldown Active') | tojson }}
+        : {{ _('No Cooldown') | tojson }};
+    badgesWrap.appendChild(cdBadge);
+
+    if (sim.is_critical) {
+        const crBadge = document.createElement('span');
+        crBadge.className = 'badge bg-danger';
+        crBadge.textContent = {{ _('Critical Override') | tojson }};
+        badgesWrap.appendChild(crBadge);
+    }
+    if (sim.is_enabled === false) {
+        const pBadge = document.createElement('span');
+        pBadge.className = 'badge bg-secondary';
+        pBadge.textContent = {{ _('Rule Currently Paused') | tojson }};
+        badgesWrap.appendChild(pBadge);
+    }
+    topRow.appendChild(badgesWrap);
+    verdictBox.appendChild(topRow);
+
+    if (breakBox) {
+        breakBox.innerHTML = '';
+        const items = sim.breakdown || [];
+        if (!items.length) {
+            const p = document.createElement('div');
+            p.className = 'text-muted fst-italic py-1';
+            p.textContent = {{ _('No conditions configured — always matches when triggered.') | tojson }};
+            breakBox.appendChild(p);
+        } else {
+            items.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'd-flex justify-content-between align-items-center gap-2 border-bottom py-1';
+                const left = document.createElement('div');
+                left.className = 'text-break';
+                const fLabel = getLangText(RULE_FIELD_META[item.field], 'label_en', 'label_ku', item.field);
+                left.innerHTML = '';
+                const fStrong = document.createElement('strong');
+                fStrong.textContent = fLabel;
+                left.appendChild(fStrong);
+                left.appendChild(document.createTextNode(` (${item.op} "${item.expected}") · `));
+                const actSpan = document.createElement('span');
+                actSpan.className = 'text-muted font-monospace';
+                actSpan.textContent = `${item.actual ?? '—'}`;
+                left.appendChild(actSpan);
+
+                const badge = document.createElement('span');
+                badge.className = item.passed ? 'badge bg-success' : 'badge bg-danger';
+                badge.textContent = item.passed ? 'PASS' : 'FAIL';
+                row.appendChild(left);
+                row.appendChild(badge);
+                breakBox.appendChild(row);
+            });
+        }
+    }
+
+    const recs = sim.recipients || [];
+    if (recCnt) recCnt.textContent = String(sim.recipient_count || recs.length || 0);
+    if (recBox) {
+        recBox.innerHTML = '';
+        if (!recs.length) {
+            const empty = document.createElement('div');
+            empty.className = 'text-muted fst-italic py-1';
+            empty.textContent = {{ _('No recipients resolved for this payload.') | tojson }};
+            recBox.appendChild(empty);
+        } else {
+            recs.forEach(r => {
+                const div = document.createElement('div');
+                div.className = 'd-flex justify-content-between align-items-center gap-2 border-bottom py-1';
+                const info = document.createElement('div');
+                info.className = 'text-break';
+                const nEl = document.createElement('strong');
+                nEl.textContent = r.name || '—';
+                info.appendChild(nEl);
+                info.appendChild(document.createTextNode(` · ${r.email || '—'}`));
+
+                const tagWrap = document.createElement('div');
+                tagWrap.className = 'd-flex gap-1 align-items-center flex-shrink-0';
+                const kBadge = document.createElement('span');
+                kBadge.className = 'badge bg-secondary-subtle text-body border';
+                kBadge.textContent = r.kind || 'user';
+                tagWrap.appendChild(kBadge);
+                if (r.muted && !sim.is_critical) {
+                    const mBadge = document.createElement('span');
+                    mBadge.className = 'badge bg-warning text-dark';
+                    mBadge.textContent = {{ _('Muted') | tojson }};
+                    tagWrap.appendChild(mBadge);
+                }
+                div.appendChild(info);
+                div.appendChild(tagWrap);
+                recBox.appendChild(div);
+            });
+        }
+    }
+
+    const enSubj = document.getElementById('testerPreviewEnSubj');
+    const enBody = document.getElementById('testerPreviewEnBody');
+    const kuSubj = document.getElementById('testerPreviewKuSubj');
+    const kuBody = document.getElementById('testerPreviewKuBody');
+    if (enSubj) enSubj.textContent = (sim.preview_en || {}).subject || '';
+    if (enBody) enBody.textContent = (sim.preview_en || {}).body || '';
+    if (kuSubj) kuSubj.textContent = (sim.preview_ku || {}).subject || '';
+    if (kuBody) kuBody.textContent = (sim.preview_ku || {}).body || '';
+}
+
+async function runModalRuleSimulation() {
+    const btn = document.getElementById('runRuleSimBtn');
+    const payload = readTesterPayload();
     if (btn) btn.disabled = true;
     try {
-        const res = await fetch(`/admin/emails/rules/${ruleId}/simulate`, {
+        const url = testerState.mode === 'draft'
+            ? '/admin/emails/rules/simulate-draft'
+            : `/admin/emails/rules/${testerState.ruleId}/simulate`;
+        const body = testerState.mode === 'draft'
+            ? { rule: collectDraftRuleData(), payload }
+            : { payload };
+        const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-            body: JSON.stringify({})
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify(body)
         });
         const data = await res.json();
-        const sim = data.simulation || {};
-        box.classList.remove('d-none');
-        box.innerHTML = '';
-
-        const header = document.createElement('div');
-        header.className = 'd-flex justify-content-between align-items-center fw-bold mb-1';
-        header.textContent = sim.will_fire
-            ? {{ _('Dry-Run Match: WOULD FIRE') | tojson }}
-            : {{ _('Dry-Run Result: WOULD NOT FIRE') | tojson }};
-        const recSpan = document.createElement('span');
-        recSpan.className = 'badge bg-info text-dark';
-        recSpan.textContent = `${{ _('Recipients') | tojson }}: ${sim.recipient_count || 0}`;
-        header.appendChild(recSpan);
-        box.appendChild(header);
-
-        const enBlock = document.createElement('div');
-        enBlock.className = 'p-2 rounded bg-body border mb-1';
-        enBlock.setAttribute('dir', 'ltr');
-        const enTitle = document.createElement('div');
-        enTitle.className = 'fw-bold';
-        enTitle.textContent = `EN: ${(sim.preview_en || {}).subject || ''}`;
-        const enBody = document.createElement('div');
-        enBody.className = 'text-muted';
-        enBody.style.whiteSpace = 'pre-wrap';
-        enBody.textContent = (sim.preview_en || {}).body || '';
-        enBlock.appendChild(enTitle);
-        enBlock.appendChild(enBody);
-        box.appendChild(enBlock);
-
-        const kuBlock = document.createElement('div');
-        kuBlock.className = 'p-2 rounded bg-body border';
-        kuBlock.setAttribute('dir', 'rtl');
-        const kuTitle = document.createElement('div');
-        kuTitle.className = 'fw-bold';
-        kuTitle.textContent = `KU: ${(sim.preview_ku || {}).subject || ''}`;
-        const kuBody = document.createElement('div');
-        kuBody.className = 'text-muted';
-        kuBody.style.whiteSpace = 'pre-wrap';
-        kuBody.textContent = (sim.preview_ku || {}).body || '';
-        kuBlock.appendChild(kuTitle);
-        kuBlock.appendChild(kuBody);
-        box.appendChild(kuBlock);
+        renderSimulationResult(data.simulation || {});
     } catch (err) {
-        box.classList.remove('d-none');
-        box.textContent = {{ _('Simulation failed.') | tojson }};
+        const emailAlert = document.getElementById('testerEmailAlert');
+        if (emailAlert) {
+            emailAlert.className = 'alert alert-danger py-2 px-3 small mb-3';
+            emailAlert.textContent = {{ _('Simulation failed.') | tojson }};
+        }
     } finally {
         if (btn) btn.disabled = false;
     }
+}
+
+async function sendRulePreviewToMyEmail() {
+    const btn = document.getElementById('sendRulePreviewBtn');
+    const alertBox = document.getElementById('testerEmailAlert');
+    const langSel = document.getElementById('testerPreviewLang');
+    const chosenLang = langSel ? langSel.value : 'en';
+    const payload = readTesterPayload();
+    if (btn) btn.disabled = true;
+    try {
+        const reqBody = testerState.mode === 'draft'
+            ? { rule: collectDraftRuleData(), payload, lang: chosenLang }
+            : { rule_id: testerState.ruleId, payload, lang: chosenLang };
+        const res = await fetch('/admin/emails/rules/send-test-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify(reqBody)
+        });
+        const data = await res.json();
+        if (alertBox) {
+            if (res.ok && data.status === 'ok') {
+                alertBox.className = 'alert alert-success py-2 px-3 small mb-3';
+                alertBox.textContent = `${{ _('Preview email dispatched to') | tojson }}: ${data.recipient} (${data.lang.toUpperCase()})`;
+            } else {
+                alertBox.className = 'alert alert-danger py-2 px-3 small mb-3';
+                alertBox.textContent = data.message || {{ _('Failed to send preview email.') | tojson }};
+            }
+        }
+    } catch (err) {
+        if (alertBox) {
+            alertBox.className = 'alert alert-danger py-2 px-3 small mb-3';
+            alertBox.textContent = {{ _('Failed to send preview email.') | tojson }};
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function simulateAutomationRule(ruleId, btn, triggerEvent, ruleName) {
+    openRuleTesterForSaved(ruleId, triggerEvent || 'exam_submitted', ruleName || '');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1420,6 +1824,124 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 {% else %}
+<!-- ASYNCHRONOUS EMAIL QUEUE STRIP (v0.9.14) -->
+<div class="card shadow-sm border-0 mb-4" id="emailQueuePanel">
+    <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap gap-2 border-bottom">
+        <div>
+            <span class="fw-bold"><i class="fas fa-tasks me-1 text-primary"></i>{{ _('Asynchronous Email Queue') }}</span>
+            <span class="badge bg-secondary-subtle text-body border ms-2">
+                {{ _('Pending') }}: {{ queue_stats.pending if queue_stats else 0 }}
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <form method="POST" action="{{ url_for('admin.admin_process_email_queue', q_status=queue_filter) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="fas fa-play me-1"></i>{{ _('Process Now') }}
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('admin.admin_retry_dead_letter_queue') }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm {{ 'btn-danger' if queue_stats and queue_stats.dead_letter > 0 else 'btn-outline-secondary' }}">
+                    <i class="fas fa-redo me-1"></i>{{ _('Retry Failed') }}
+                    {% if queue_stats and queue_stats.dead_letter > 0 %}
+                    <span class="badge bg-light text-danger ms-1">{{ queue_stats.dead_letter }}</span>
+                    {% endif %}
+                </button>
+            </form>
+        </div>
+    </div>
+    <div class="card-body py-2 px-3 border-bottom d-flex flex-wrap gap-2 align-items-center">
+        <a href="{{ url_for('admin.admin_emails', tab='logs', q_status='all') }}"
+            class="btn btn-sm {{ 'btn-primary' if queue_filter == 'all' else 'btn-outline-secondary' }}">
+            {{ _('All') }}
+        </a>
+        <a href="{{ url_for('admin.admin_emails', tab='logs', q_status='pending') }}"
+            class="btn btn-sm {{ 'btn-info text-dark' if queue_filter == 'pending' else 'btn-outline-info' }}">
+            {{ _('Pending') }} <span class="badge bg-body text-body ms-1">{{ queue_stats.pending if queue_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin.admin_emails', tab='logs', q_status='retry') }}"
+            class="btn btn-sm {{ 'btn-warning text-dark' if queue_filter == 'retry' else 'btn-outline-warning' }}">
+            {{ _('Retrying') }} <span class="badge bg-body text-body ms-1">{{ queue_stats.retry if queue_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin.admin_emails', tab='logs', q_status='dead_letter') }}"
+            class="btn btn-sm {{ 'btn-danger' if queue_filter == 'dead_letter' else 'btn-outline-danger' }}">
+            {{ _('Dead Letter') }} <span class="badge bg-body text-body ms-1">{{ queue_stats.dead_letter if queue_stats else 0 }}</span>
+        </a>
+        <a href="{{ url_for('admin.admin_emails', tab='logs', q_status='sent') }}"
+            class="btn btn-sm {{ 'btn-success' if queue_filter == 'sent' else 'btn-outline-success' }}">
+            {{ _('Sent') }} <span class="badge bg-body text-body ms-1">{{ queue_stats.sent if queue_stats else 0 }}</span>
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">{{ _('Created') }}</th>
+                    <th>{{ _('Recipient') }}</th>
+                    <th>{{ _('Category') }}</th>
+                    <th>{{ _('Subject / Template') }}</th>
+                    <th>{{ _('Status') }}</th>
+                    <th>{{ _('Attempts') }}</th>
+                    <th>{{ _('Next Attempt / Error') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for job in queue_jobs %}
+                <tr>
+                    <td class="ps-3 small text-muted">{{ job.created_at.strftime('%Y-%m-%d %H:%M') if job.created_at else '' }}</td>
+                    <td class="small fw-semibold">{{ job.recipient_email }}</td>
+                    <td class="small">
+                        {% if job.bypass_quota %}
+                        <span class="badge bg-danger">{{ _('Critical') }}</span>
+                        {% elif job.email_category == 'essential' %}
+                        <span class="badge bg-primary">{{ _('Essential') }}</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ _('Notification') }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-break">
+                        <div>{{ job.subject }}</div>
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis font-monospace">{{ job.template_key or 'custom' }}</span>
+                    </td>
+                    <td>
+                        {% if job.status == 'sent' %}
+                        <span class="badge bg-success">{{ _('Sent') }}</span>
+                        {% elif job.status == 'pending' %}
+                        <span class="badge bg-info text-dark">{{ _('Pending') }}</span>
+                        {% elif job.status == 'retry' %}
+                        <span class="badge bg-warning text-dark">{{ _('Retrying') }}</span>
+                        {% elif job.status == 'dead_letter' %}
+                        <span class="badge bg-danger">{{ _('Dead Letter') }}</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ job.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="small font-monospace">{{ job.attempts }} / {{ job.max_retries }}</td>
+                    <td class="small text-break">
+                        {% if job.status in ('pending', 'retry') and job.next_attempt_at %}
+                        <div class="text-muted">{{ job.next_attempt_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+                        {% elif job.sent_at %}
+                        <div class="text-success">{{ job.sent_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+                        {% endif %}
+                        {% if job.last_error %}
+                        <div class="text-danger small">{{ job.last_error }}</div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center py-3 text-muted small">{{ _('No email jobs in this queue view.') }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-transparent small text-muted py-2">
+        <i class="fas fa-terminal me-1"></i>
+        {{ _('Worker CLI:') }} <code>python run_email_worker.py</code> &bull;
+        {{ _('Cron Endpoint:') }} <code>/cron/process-email-queue</code>
+    </div>
+</div>
+
 <!-- DELIVERY LOGS TAB -->
 <div class="card shadow-sm border-0">
     <div class="card-header bg-transparent d-flex justify-content-between align-items-center border-bottom">

@@ -456,7 +456,7 @@ def test_optional_exam_guest_code_reuse_separation_and_21csv_backup(app, client,
     client.post('/login', data={'email': 'admin@test.com', 'password': 'admin123'})
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
-        assert len(set(zf.namelist())) == 38
+        assert len(set(zf.namelist())) == 39
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'})
     client.post('/setup', data={

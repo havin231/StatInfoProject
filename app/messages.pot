@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-11 23:40+0300\n"
+"POT-Creation-Date: 2026-12-11 23:56+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,53 +17,53 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: app/email_service.py:814
+#: app/email_service.py:816
 msgid "Email address is required."
 msgstr ""
 
-#: app/email_service.py:820
+#: app/email_service.py:822
 msgid "Please enter a valid email address."
 msgstr ""
 
-#: app/email_service.py:824
+#: app/email_service.py:826
 msgid ""
 "Temporary or disposable email addresses are not allowed. Please use a "
 "real email address."
 msgstr ""
 
-#: app/email_service.py:838
+#: app/email_service.py:840
 msgid ""
 "This email domain cannot receive emails. Please check the address and try"
 " again."
 msgstr ""
 
-#: app/email_service.py:1319
+#: app/email_service.py:1543
 msgid ""
 "Please click \"Send 6-Digit Code\" and enter the verification code sent "
 "to your email."
 msgstr ""
 
-#: app/email_service.py:1328
+#: app/email_service.py:1552
 msgid ""
 "No active verification code found for this email. Please request a new "
 "6-digit code."
 msgstr ""
 
-#: app/email_service.py:1333
+#: app/email_service.py:1557
 msgid "Your verification code has expired. Please request a new 6-digit code."
 msgstr ""
 
-#: app/email_service.py:1338
+#: app/email_service.py:1562
 msgid ""
 "Too many incorrect verification attempts. Please request a new 6-digit "
 "code."
 msgstr ""
 
-#: app/email_service.py:1346
+#: app/email_service.py:1570
 msgid "Invalid verification code. Please check your email and try again."
 msgstr ""
 
-#: app/email_service.py:1416
+#: app/email_service.py:1640
 msgid "System"
 msgstr ""
 
@@ -327,11 +327,11 @@ msgstr ""
 msgid "Save FAQ"
 msgstr ""
 
-#: app/forms.py:174 app/routes/analytics.py:3047
+#: app/forms.py:174 app/routes/analytics.py:3105
 msgid "Please enter the question in English or Kurdish."
 msgstr ""
 
-#: app/forms.py:177 app/routes/analytics.py:3050
+#: app/forms.py:177 app/routes/analytics.py:3108
 msgid "Please enter the answer in English or Kurdish."
 msgstr ""
 
@@ -685,11 +685,11 @@ msgstr ""
 msgid "SMTP Host"
 msgstr ""
 
-#: app/forms.py:412 app/forms.py:451 app/templates/admin/emails.html:345
+#: app/forms.py:412 app/forms.py:451 app/templates/admin/emails.html:351
 msgid "SMTP Port"
 msgstr ""
 
-#: app/forms.py:413 app/forms.py:452 app/templates/admin/emails.html:349
+#: app/forms.py:413 app/forms.py:452 app/templates/admin/emails.html:355
 msgid "SMTP Username"
 msgstr ""
 
@@ -717,39 +717,39 @@ msgstr ""
 msgid "Quota Protection Pause Threshold"
 msgstr ""
 
-#: app/forms.py:420 app/templates/admin/emails.html:189
+#: app/forms.py:420 app/templates/admin/emails.html:195
 msgid "Save Email Settings"
 msgstr ""
 
-#: app/forms.py:425 app/templates/admin/emails.html:456
-#: app/templates/admin/emails.html:652 app/templates/admin/emails.html:911
+#: app/forms.py:425 app/templates/admin/emails.html:462
+#: app/templates/admin/emails.html:658 app/templates/admin/emails.html:921
 msgid "Subject (English)"
 msgstr ""
 
-#: app/forms.py:426 app/templates/admin/emails.html:461
-#: app/templates/admin/emails.html:917
+#: app/forms.py:426 app/templates/admin/emails.html:467
+#: app/templates/admin/emails.html:927
 msgid "Subject (Kurdish)"
 msgstr ""
 
-#: app/forms.py:427 app/templates/admin/emails.html:466
-#: app/templates/admin/emails.html:913
+#: app/forms.py:427 app/templates/admin/emails.html:472
+#: app/templates/admin/emails.html:923
 msgid "Body (English)"
 msgstr ""
 
-#: app/forms.py:428 app/templates/admin/emails.html:470
-#: app/templates/admin/emails.html:919
+#: app/forms.py:428 app/templates/admin/emails.html:476
+#: app/templates/admin/emails.html:929
 msgid "Body (Kurdish)"
 msgstr ""
 
-#: app/forms.py:429 app/templates/admin/emails.html:481
+#: app/forms.py:429 app/templates/admin/emails.html:487
 msgid "Enable This Automated Email"
 msgstr ""
 
-#: app/forms.py:430 app/templates/admin/emails.html:485
+#: app/forms.py:430 app/templates/admin/emails.html:491
 msgid "Save Template"
 msgstr ""
 
-#: app/forms.py:435 app/templates/admin/emails.html:309
+#: app/forms.py:435 app/templates/admin/emails.html:315
 msgid "Account Label"
 msgstr ""
 
@@ -781,7 +781,7 @@ msgstr ""
 msgid "API Key"
 msgstr ""
 
-#: app/forms.py:453 app/templates/admin/emails.html:353
+#: app/forms.py:453 app/templates/admin/emails.html:359
 msgid "SMTP Password"
 msgstr ""
 
@@ -797,9 +797,9 @@ msgstr ""
 msgid "Daily Email Limit"
 msgstr ""
 
-#: app/forms.py:457 app/templates/admin/emails.html:290
-#: app/templates/admin/emails.html:710 app/templates/admin/emails.html:738
-#: app/templates/admin/emails.html:927 app/templates/admin/stats.html:250
+#: app/forms.py:457 app/templates/admin/emails.html:296
+#: app/templates/admin/emails.html:719 app/templates/admin/emails.html:747
+#: app/templates/admin/emails.html:937 app/templates/admin/stats.html:250
 #: app/templates/admin/stats.html:259 app/templates/teacher/stats.html:202
 #: app/templates/teacher/stats.html:211
 msgid "Active"
@@ -862,7 +862,7 @@ msgstr ""
 msgid "Custom Email Address(es)"
 msgstr ""
 
-#: app/forms.py:500 app/templates/admin/emails.html:602
+#: app/forms.py:500 app/templates/admin/emails.html:608
 #: app/templates/admin/restore_center.html:38
 msgid "Custom Recipient Emails (comma-separated)"
 msgstr ""
@@ -871,432 +871,453 @@ msgstr ""
 msgid "Save Backup Schedule"
 msgstr ""
 
-#: app/routes/admin.py:86
+#: app/routes/admin.py:87
 msgid "Maintenance script documented successfully."
 msgstr ""
 
-#: app/routes/admin.py:89 app/routes/admin.py:121
+#: app/routes/admin.py:90 app/routes/admin.py:122
 #, python-format
 msgid "Error: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:118
+#: app/routes/admin.py:119
 msgid "Documentation entry removed."
 msgstr ""
 
-#: app/routes/admin.py:161
+#: app/routes/admin.py:162
 #, python-format
 msgid "Import Error: Missing required columns: %(fields)s"
 msgstr ""
 
-#: app/routes/admin.py:187
+#: app/routes/admin.py:188
 #, python-format
 msgid "An error occurred while reading the file: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:190
+#: app/routes/admin.py:191
 msgid "File upload failed. Please ensure you selected a valid CSV or Excel file."
 msgstr ""
 
-#: app/routes/admin.py:259
+#: app/routes/admin.py:260
 msgid "All comments marked as read."
 msgstr ""
 
-#: app/routes/admin.py:317
+#: app/routes/admin.py:318
 #, python-format
 msgid "Deleted %(count)s notification(s)."
 msgstr ""
 
-#: app/routes/admin.py:320
+#: app/routes/admin.py:321
 #, python-format
 msgid "Error clearing notifications: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:346
+#: app/routes/admin.py:347
 msgid "This application was already approved."
 msgstr ""
 
-#: app/routes/admin.py:350
+#: app/routes/admin.py:351
 #, python-format
 msgid "Error: A user with email \"%(email)s\" already exists."
 msgstr ""
 
-#: app/routes/admin.py:353
+#: app/routes/admin.py:354
 #, python-format
 msgid "Error: A user named \"%(username)s\" already exists."
 msgstr ""
 
-#: app/routes/admin.py:394
+#: app/routes/admin.py:395
 #, python-format
 msgid "Teacher account approved and created for %(name)s."
 msgstr ""
 
-#: app/routes/admin.py:397
+#: app/routes/admin.py:398
 #, python-format
 msgid "Error approving request: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:432
+#: app/routes/admin.py:433
 msgid "Application rejected."
 msgstr ""
 
-#: app/routes/admin.py:435
+#: app/routes/admin.py:436
 #, python-format
 msgid "Error rejecting request: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:449
+#: app/routes/admin.py:450
 msgid "Application record deleted."
 msgstr ""
 
-#: app/routes/admin.py:452
+#: app/routes/admin.py:453
 #, python-format
 msgid "Error deleting record: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:551
+#: app/routes/admin.py:565
 msgid "Email sender and delivery settings saved successfully."
 msgstr ""
 
-#: app/routes/admin.py:554
+#: app/routes/admin.py:568
 #, python-format
 msgid "Error saving email settings: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:605
+#: app/routes/admin.py:619
 #, python-format
 msgid "Added sender \"%(label)s\" to failover pool."
 msgstr ""
 
-#: app/routes/admin.py:608
+#: app/routes/admin.py:622
 #, python-format
 msgid "Error adding sender account: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:663
+#: app/routes/admin.py:677
 #, python-format
 msgid "Updated sender \"%(label)s\"."
 msgstr ""
 
-#: app/routes/admin.py:666
+#: app/routes/admin.py:680
 #, python-format
 msgid "Error updating sender account: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:696
+#: app/routes/admin.py:710
 #, python-format
 msgid "Sender \"%(label)s\" test dispatched to %(email)s."
 msgstr ""
 
-#: app/routes/admin.py:698
+#: app/routes/admin.py:712
 #, python-format
 msgid "Sender \"%(label)s\" failed: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:711
+#: app/routes/admin.py:725
 msgid "You must keep at least one email sender account."
 msgstr ""
 
-#: app/routes/admin.py:727
+#: app/routes/admin.py:741
 #, python-format
 msgid "Removed sender \"%(label)s\" from pool."
 msgstr ""
 
-#: app/routes/admin.py:730
+#: app/routes/admin.py:744
 #, python-format
 msgid "Error removing sender: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:752
+#: app/routes/admin.py:766
 msgid "English subject and body are required for an email template."
 msgstr ""
 
-#: app/routes/admin.py:762
+#: app/routes/admin.py:776
 msgid "Email template updated successfully."
 msgstr ""
 
-#: app/routes/admin.py:765
+#: app/routes/admin.py:779
 #, python-format
 msgid "Error updating template: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:790
+#: app/routes/admin.py:804
 #, python-format
 msgid "Test email dispatched to %(email)s (provider: %(provider)s)."
 msgstr ""
 
-#: app/routes/admin.py:792
+#: app/routes/admin.py:806
 #, python-format
 msgid "Test email failed: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:807
+#: app/routes/admin.py:821
 #, python-format
 msgid "Cleared %(count)s email log entry(s)."
 msgstr ""
 
-#: app/routes/admin.py:810
+#: app/routes/admin.py:824
 #, python-format
 msgid "Error clearing logs: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:881 app/routes/admin.py:941
+#: app/routes/admin.py:895 app/routes/admin.py:955
 msgid "Rule name, valid trigger, English subject, and English body are required."
 msgstr ""
 
-#: app/routes/admin.py:916
+#: app/routes/admin.py:930
 #, python-format
 msgid "Automation rule \"%(name)s\" created."
 msgstr ""
 
-#: app/routes/admin.py:919
+#: app/routes/admin.py:933
 #, python-format
 msgid "Error creating rule: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:972
+#: app/routes/admin.py:986
 #, python-format
 msgid "Updated rule \"%(name)s\"."
 msgstr ""
 
-#: app/routes/admin.py:975
+#: app/routes/admin.py:989
 #, python-format
 msgid "Error updating rule: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:999
+#: app/routes/admin.py:1013
 msgid "Could not update the rule. Please try again."
 msgstr ""
 
-#: app/routes/admin.py:1002
+#: app/routes/admin.py:1016
 #, python-format
 msgid "Rule \"%(name)s\" enabled."
 msgstr ""
 
-#: app/routes/admin.py:1003
+#: app/routes/admin.py:1017
 #, python-format
 msgid "Rule \"%(name)s\" paused."
 msgstr ""
 
-#: app/routes/admin.py:1030
+#: app/routes/admin.py:1044
 msgid "Could not delete the rule. Please try again."
 msgstr ""
 
-#: app/routes/admin.py:1032
+#: app/routes/admin.py:1046
 #, python-format
 msgid "Deleted rule \"%(name)s\"."
 msgstr ""
 
-#: app/routes/admin.py:1125
+#: app/routes/admin.py:1101
+msgid "Your admin account has no valid email address configured."
+msgstr ""
+
+#: app/routes/admin.py:1157 app/templates/admin/emails.html:1745
+#: app/templates/admin/emails.html:1751
+msgid "Failed to send preview email."
+msgstr ""
+
+#: app/routes/admin.py:1178
+#, python-format
+msgid ""
+"Queue run complete: %(processed)s checked, %(sent)s sent, %(retried)s "
+"retrying, %(dead)s dead-letter."
+msgstr ""
+
+#: app/routes/admin.py:1199
+#, python-format
+msgid "Re-queued %(count)s dead-letter job(s) to pending."
+msgstr ""
+
+#: app/routes/admin.py:1272
 #, python-format
 msgid "Error report %(code)s updated to %(status)s."
 msgstr ""
 
-#: app/routes/admin.py:1128
+#: app/routes/admin.py:1275
 #, python-format
 msgid "Error updating error report: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:1144
+#: app/routes/admin.py:1291
 msgid "Error report deleted."
 msgstr ""
 
-#: app/routes/admin.py:1147
+#: app/routes/admin.py:1294
 #, python-format
 msgid "Error deleting report: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:1293
+#: app/routes/admin.py:1440
 #, python-format
 msgid "Cleared %(count)s security log entry(s)."
 msgstr ""
 
-#: app/routes/admin.py:1296
+#: app/routes/admin.py:1443
 #, python-format
 msgid "Error clearing security logs: %(error)s"
 msgstr ""
 
-#: app/routes/admin.py:1329
+#: app/routes/admin.py:1476
 #, python-format
 msgid "Cleared cooldowns on %(count)s email sender(s)."
 msgstr ""
 
-#: app/routes/admin.py:1332
+#: app/routes/admin.py:1479
 #, python-format
 msgid "Error clearing sender cooldowns: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:349 app/templates/admin/stats.html:63
+#: app/routes/analytics.py:350 app/templates/admin/stats.html:63
 #: app/templates/admin/stats.html:204 app/templates/portal/dashboard.html:329
 #: app/templates/teacher/stats.html:163
 msgid "Final Exam"
 msgstr ""
 
-#: app/routes/analytics.py:357 app/templates/admin/stats.html:65
+#: app/routes/analytics.py:358 app/templates/admin/stats.html:65
 #: app/templates/analytics/_stats_macros.html:104
 msgid "Hidden Exam"
 msgstr ""
 
-#: app/routes/analytics.py:388
+#: app/routes/analytics.py:389
 msgid "Easy"
 msgstr ""
 
-#: app/routes/analytics.py:391
+#: app/routes/analytics.py:392
 msgid "Medium"
 msgstr ""
 
-#: app/routes/analytics.py:394
+#: app/routes/analytics.py:395
 msgid "Hard"
 msgstr ""
 
-#: app/routes/analytics.py:534 app/templates/admin/guests.html:51
+#: app/routes/analytics.py:535 app/templates/admin/guests.html:51
 #: app/templates/portal/dashboard.html:48
 #: app/templates/portal/dashboard.html:498
 msgid "Unspecified"
 msgstr ""
 
-#: app/routes/analytics.py:1709
+#: app/routes/analytics.py:1729
 #, python-format
 msgid "Missing required archive file: %(name)s"
 msgstr ""
 
-#: app/routes/analytics.py:1720
+#: app/routes/analytics.py:1742
 msgid "Older archive format detected; newer tables will start empty."
 msgstr ""
 
-#: app/routes/analytics.py:1737
+#: app/routes/analytics.py:1759
 #, python-format
 msgid "Invalid row %(idx)s in 1_users.csv (missing ID/Name/Email/Password_Hash)."
 msgstr ""
 
-#: app/routes/analytics.py:1741
+#: app/routes/analytics.py:1763
 #, python-format
 msgid "Error parsing %(file)s: %(err)s"
 msgstr ""
 
-#: app/routes/analytics.py:1752
+#: app/routes/analytics.py:1774
 msgid "Uploaded file is not a valid ZIP archive."
 msgstr ""
 
-#: app/routes/analytics.py:1799 app/routes/analytics.py:1825
+#: app/routes/analytics.py:1821 app/routes/analytics.py:1847
 msgid "Invalid Backup Format. Missing core CSV files."
 msgstr ""
 
-#: app/routes/analytics.py:2556
+#: app/routes/analytics.py:2599
 msgid "No file provided."
 msgstr ""
 
-#: app/routes/analytics.py:2561
+#: app/routes/analytics.py:2604
 msgid "SYSTEM RESTORE COMPLETED. Database re-hydrated successfully."
 msgstr ""
 
-#: app/routes/analytics.py:2565 app/routes/analytics.py:2643
+#: app/routes/analytics.py:2608 app/routes/analytics.py:2686
 #, python-format
 msgid "CRITICAL RESTORE FAILURE: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:2582
+#: app/routes/analytics.py:2625
 msgid "Please select a backup ZIP file to inspect."
 msgstr ""
 
-#: app/routes/analytics.py:2610
+#: app/routes/analytics.py:2653
 msgid "Invalid or expired restore preview token. Please upload again."
 msgstr ""
 
-#: app/routes/analytics.py:2614
+#: app/routes/analytics.py:2657
 msgid "You must check the confirmation box before restoring."
 msgstr ""
 
-#: app/routes/analytics.py:2619
+#: app/routes/analytics.py:2662
 msgid "Restore preview expired or not found. Please upload the ZIP again."
 msgstr ""
 
-#: app/routes/analytics.py:2639
+#: app/routes/analytics.py:2682
 msgid ""
 "SYSTEM RESTORE COMPLETED. A pre-restore safety backup was saved "
 "automatically."
 msgstr ""
 
-#: app/routes/analytics.py:2662
+#: app/routes/analytics.py:2705
 msgid "Scheduled auto-backup settings saved."
 msgstr ""
 
-#: app/routes/analytics.py:2679
+#: app/routes/analytics.py:2722
 #, python-format
 msgid "Backup generated, rotated on disk, and dispatched: %(status)s"
 msgstr ""
 
-#: app/routes/analytics.py:2694
+#: app/routes/analytics.py:2737
 msgid "No auto-backup archive is currently saved on disk yet."
 msgstr ""
 
-#: app/routes/analytics.py:2754
+#: app/routes/analytics.py:2812
 msgid "System wiped clean. Please create a new administrator account."
-msgstr ""
-
-#: app/routes/analytics.py:2759
-#, python-format
-msgid "CRITICAL WIPE FAILURE: %(error)s"
-msgstr ""
-
-#: app/routes/analytics.py:2762
-msgid "Invalid form submission."
-msgstr ""
-
-#: app/routes/analytics.py:2813
-msgid "Content updated successfully."
 msgstr ""
 
 #: app/routes/analytics.py:2817
 #, python-format
+msgid "CRITICAL WIPE FAILURE: %(error)s"
+msgstr ""
+
+#: app/routes/analytics.py:2820
+msgid "Invalid form submission."
+msgstr ""
+
+#: app/routes/analytics.py:2871
+msgid "Content updated successfully."
+msgstr ""
+
+#: app/routes/analytics.py:2875
+#, python-format
 msgid "Error saving content: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:2867
+#: app/routes/analytics.py:2925
 msgid "Footer layout and appearance settings saved."
 msgstr ""
 
-#: app/routes/analytics.py:2909
+#: app/routes/analytics.py:2967
 msgid "Please provide a contact value or URL."
 msgstr ""
 
-#: app/routes/analytics.py:2924
+#: app/routes/analytics.py:2982
 #, python-format
 msgid "Footer contact item \"%(label)s\" added."
 msgstr ""
 
-#: app/routes/analytics.py:2938
+#: app/routes/analytics.py:2996
 #, python-format
 msgid "Footer contact \"%(label)s\" updated."
 msgstr ""
 
-#: app/routes/analytics.py:2990
+#: app/routes/analytics.py:3048
 msgid "Footer contact removed."
 msgstr ""
 
-#: app/routes/analytics.py:3017
+#: app/routes/analytics.py:3075
 msgid "FAQ added successfully."
 msgstr ""
 
-#: app/routes/analytics.py:3020
+#: app/routes/analytics.py:3078
 #, python-format
 msgid "Error adding FAQ: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:3060
+#: app/routes/analytics.py:3118
 msgid "FAQ updated successfully."
 msgstr ""
 
-#: app/routes/analytics.py:3063
+#: app/routes/analytics.py:3121
 #, python-format
 msgid "Error updating FAQ: %(error)s"
 msgstr ""
 
-#: app/routes/analytics.py:3079
+#: app/routes/analytics.py:3137
 msgid "FAQ deleted."
 msgstr ""
 
-#: app/routes/analytics.py:3082
+#: app/routes/analytics.py:3140
 #, python-format
 msgid "Error deleting FAQ: %(error)s"
 msgstr ""
@@ -1581,45 +1602,54 @@ msgstr ""
 msgid "From Teacher"
 msgstr ""
 
-#: app/routes/helpers.py:587
+#: app/routes/helpers.py:595
 msgid "Database connection error"
 msgstr ""
 
-#: app/routes/helpers.py:588
+#: app/routes/helpers.py:596
 msgid "Ping failed"
 msgstr ""
 
-#: app/routes/helpers.py:593
+#: app/routes/helpers.py:601
 msgid "Open 500 Server Errors"
 msgstr ""
 
-#: app/routes/helpers.py:594
+#: app/routes/helpers.py:602
 #, python-format
 msgid "%(count)s unresolved server crash report(s) need triage."
 msgstr ""
 
-#: app/routes/helpers.py:599
+#: app/routes/helpers.py:607
+msgid "Email Queue Dead-Letter Jobs"
+msgstr ""
+
+#: app/routes/helpers.py:608
+#, python-format
+msgid "%(count)s queued email(s) exhausted retries and need admin retry."
+msgstr ""
+
+#: app/routes/helpers.py:613
 msgid "Email Quota Protection Active"
 msgstr ""
 
-#: app/routes/helpers.py:600
+#: app/routes/helpers.py:614
 msgid "Remaining daily email quota is low; notification emails are paused."
 msgstr ""
 
-#: app/routes/helpers.py:605
+#: app/routes/helpers.py:619
 msgid "SMTP Sender Cooldown Active"
 msgstr ""
 
-#: app/routes/helpers.py:606
+#: app/routes/helpers.py:620
 #, python-format
 msgid "%(count)s email sender account(s) are currently in cooldown."
 msgstr ""
 
-#: app/routes/helpers.py:611
+#: app/routes/helpers.py:625
 msgid "Auto-Backup Overdue"
 msgstr ""
 
-#: app/routes/helpers.py:612
+#: app/routes/helpers.py:626
 msgid "Scheduled automatic backup has not run recently."
 msgstr ""
 
@@ -2530,12 +2560,12 @@ msgstr ""
 msgid "No valid student rows to import."
 msgstr ""
 
-#: app/routes/teacher.py:2176
+#: app/routes/teacher.py:2177
 #, python-format
 msgid "Bulk import failed: %(error)s"
 msgstr ""
 
-#: app/routes/teacher.py:2198
+#: app/routes/teacher.py:2199
 #, python-format
 msgid ""
 "Bulk import finished: %(new)s new, %(prom)s guest(s) promoted, %(att)s "
@@ -2712,7 +2742,8 @@ msgstr ""
 msgid "Staff & Requests"
 msgstr ""
 
-#: app/templates/admin/feedback.html:21
+#: app/templates/admin/emails.html:1833 app/templates/admin/emails.html:1861
+#: app/templates/admin/emails.html:1911 app/templates/admin/feedback.html:21
 #: app/templates/admin/teacher_requests.html:38
 #: app/templates/admin_dashboard.html:65 app/templates/admin_dashboard.html:505
 msgid "Pending"
@@ -2999,7 +3030,7 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: app/templates/admin/emails.html:228 app/templates/admin_dashboard.html:454
+#: app/templates/admin/emails.html:234 app/templates/admin_dashboard.html:454
 #: app/templates/subject.html:119 app/templates/teacher/students.html:284
 msgid "Edit"
 msgstr ""
@@ -4009,7 +4040,7 @@ msgstr ""
 msgid "Subjects Taught"
 msgstr ""
 
-#: app/templates/admin/emails.html:636 app/templates/admin/emails.html:689
+#: app/templates/admin/emails.html:642 app/templates/admin/emails.html:695
 #: app/templates/teacher_profile.html:89
 msgid "Back"
 msgstr ""
@@ -4034,7 +4065,7 @@ msgstr ""
 msgid "URL / Link"
 msgstr ""
 
-#: app/templates/admin/emails.html:534 app/templates/admin/emails.html:841
+#: app/templates/admin/emails.html:540 app/templates/admin/emails.html:851
 #: app/templates/toolbase.html:62 app/templates/toolbase.html:210
 msgid "Description (Optional)"
 msgstr ""
@@ -4101,7 +4132,7 @@ msgid "Cancel"
 msgstr ""
 
 #: app/templates/admin/edit_about.html:184
-#: app/templates/admin/edit_about.html:584 app/templates/admin/emails.html:292
+#: app/templates/admin/edit_about.html:584 app/templates/admin/emails.html:298
 #: app/templates/portal/dashboard.html:534 app/templates/toolbase.html:223
 msgid "Save Changes"
 msgstr ""
@@ -4264,14 +4295,14 @@ msgstr ""
 msgid "All Subjects"
 msgstr ""
 
-#: app/templates/admin/comments.html:45 app/templates/admin/emails.html:1446
-#: app/templates/admin/errors.html:93
+#: app/templates/admin/comments.html:45 app/templates/admin/emails.html:1884
+#: app/templates/admin/emails.html:1968 app/templates/admin/errors.html:93
 #: app/templates/admin/restore_center.html:55
 msgid "Status"
 msgstr ""
 
-#: app/templates/admin/comments.html:47 app/templates/admin/emails.html:707
-#: app/templates/admin/feedback.html:18
+#: app/templates/admin/comments.html:47 app/templates/admin/emails.html:716
+#: app/templates/admin/emails.html:1857 app/templates/admin/feedback.html:18
 #: app/templates/admin/notifications.html:37 app/templates/admin/stats.html:62
 #: app/templates/admin/stats.html:71 app/templates/admin/stats.html:79
 #: app/templates/teacher/students.html:177
@@ -4731,477 +4762,637 @@ msgstr ""
 msgid "Delivery Logs"
 msgstr ""
 
-#: app/templates/admin/emails.html:59
+#: app/templates/admin/emails.html:49
+msgid "Pending Queue Jobs"
+msgstr ""
+
+#: app/templates/admin/emails.html:52
+msgid "Dead-Letter Jobs"
+msgstr ""
+
+#: app/templates/admin/emails.html:65
 msgid "Combined Daily Email Pool Quota"
 msgstr ""
 
-#: app/templates/admin/emails.html:68
+#: app/templates/admin/emails.html:74
 msgid "Non-essential notification emails paused to protect quota!"
 msgstr ""
 
-#: app/templates/admin/emails.html:70
+#: app/templates/admin/emails.html:76
 msgid "Healthy quota — essential + notification emails active"
 msgstr ""
 
-#: app/templates/admin/emails.html:79
+#: app/templates/admin/emails.html:85
 #, python-format
 msgid "Remaining today across %(cnt)s active sender(s): %(rem)s"
 msgstr ""
 
-#: app/templates/admin/emails.html:82
+#: app/templates/admin/emails.html:88
 #, python-format
 msgid "Auto-backup interval auto-extended to %(hrs)sh to save quota"
 msgstr ""
 
-#: app/templates/admin/emails.html:93
+#: app/templates/admin/emails.html:99
 msgid "Primary Sender Email & Delivery Provider"
 msgstr ""
 
-#: app/templates/admin/emails.html:120 app/templates/admin/emails.html:147
+#: app/templates/admin/emails.html:126 app/templates/admin/emails.html:153
 msgid "Saved"
 msgstr ""
 
-#: app/templates/admin/emails.html:123
+#: app/templates/admin/emails.html:129
 msgid "Paste API Key (optional to change)..."
 msgstr ""
 
-#: app/templates/admin/emails.html:168
+#: app/templates/admin/emails.html:174
 msgid "Anti-Spam & Verification Rules"
 msgstr ""
 
-#: app/templates/admin/emails.html:180
+#: app/templates/admin/emails.html:186
 msgid "Pause Notifications At Quota"
 msgstr ""
 
-#: app/templates/admin/emails.html:198
+#: app/templates/admin/emails.html:204
 msgid "Multi-Sender Failover Pool"
 msgstr ""
 
-#: app/templates/admin/emails.html:199
+#: app/templates/admin/emails.html:205
 msgid ""
 "Automatically switches to Priority 2+ when Priority 1 hits its limit or "
 "fails"
 msgstr ""
 
-#: app/templates/admin/emails.html:213
+#: app/templates/admin/emails.html:219
 msgid "Disabled"
 msgstr ""
 
-#: app/templates/admin/emails.html:215
+#: app/templates/admin/emails.html:221
 msgid "Cooldown"
 msgstr ""
 
-#: app/templates/admin/emails.html:219
+#: app/templates/admin/emails.html:225
 msgid "today"
 msgstr ""
 
-#: app/templates/admin/emails.html:233
+#: app/templates/admin/emails.html:239
 msgid "Test This Sender"
 msgstr ""
 
-#: app/templates/admin/emails.html:238
+#: app/templates/admin/emails.html:244
 msgid "Remove this sender account?"
 msgstr ""
 
-#: app/templates/admin/emails.html:252
+#: app/templates/admin/emails.html:258
 msgid "Label"
 msgstr ""
 
-#: app/templates/admin/emails.html:256 app/templates/admin/emails.html:313
+#: app/templates/admin/emails.html:262 app/templates/admin/emails.html:319
 msgid "Priority"
 msgstr ""
 
-#: app/templates/admin/emails.html:260 app/templates/admin/emails.html:317
-#: app/templates/admin/emails.html:1445
+#: app/templates/admin/emails.html:266 app/templates/admin/emails.html:323
+#: app/templates/admin/emails.html:1967
 msgid "Provider"
 msgstr ""
 
-#: app/templates/admin/emails.html:269 app/templates/admin/emails.html:321
+#: app/templates/admin/emails.html:275 app/templates/admin/emails.html:327
 msgid "Daily Limit"
 msgstr ""
 
-#: app/templates/admin/emails.html:275 app/templates/admin/emails.html:327
+#: app/templates/admin/emails.html:281 app/templates/admin/emails.html:333
 msgid "Sender Email"
 msgstr ""
 
-#: app/templates/admin/emails.html:279 app/templates/admin/emails.html:331
+#: app/templates/admin/emails.html:285 app/templates/admin/emails.html:337
 msgid "Display Name"
 msgstr ""
 
-#: app/templates/admin/emails.html:283
+#: app/templates/admin/emails.html:289
 msgid "API Key (blank keeps current)"
 msgstr ""
 
-#: app/templates/admin/emails.html:302
+#: app/templates/admin/emails.html:308
 msgid "Add Backup / Secondary Sender Account"
 msgstr ""
 
-#: app/templates/admin/emails.html:310
+#: app/templates/admin/emails.html:316
 msgid "e.g., Admin 2 Brevo"
 msgstr ""
 
-#: app/templates/admin/emails.html:335
+#: app/templates/admin/emails.html:341
 msgid "API Key (Brevo / SendGrid)"
 msgstr ""
 
-#: app/templates/admin/emails.html:341
+#: app/templates/admin/emails.html:347
 msgid "SMTP Host (if SMTP)"
 msgstr ""
 
-#: app/templates/admin/emails.html:363
+#: app/templates/admin/emails.html:369
 msgid "Add Sender to Pool"
 msgstr ""
 
-#: app/templates/admin/emails.html:376 app/templates/admin/emails.html:388
+#: app/templates/admin/emails.html:382 app/templates/admin/emails.html:394
 msgid "Send Test Email"
 msgstr ""
 
-#: app/templates/admin/emails.html:382
+#: app/templates/admin/emails.html:388
 msgid "Recipient Email"
 msgstr ""
 
-#: app/templates/admin/emails.html:399
+#: app/templates/admin/emails.html:405
 msgid "Free & Reliable Setup Guide (PythonAnywhere)"
 msgstr ""
 
-#: app/templates/admin/emails.html:403
+#: app/templates/admin/emails.html:409
 msgid "Free, Works on Free PythonAnywhere"
 msgstr ""
 
-#: app/templates/admin/emails.html:405
+#: app/templates/admin/emails.html:411
 msgid ""
 "Free tier allows 300 real emails/day via HTTPS api.brevo.com (not blocked"
 " on Free PythonAnywhere). Verify your sender email in Brevo -> Senders, "
 "paste your API key above, and select Brevo HTTP API."
 msgstr ""
 
-#: app/templates/admin/emails.html:407
+#: app/templates/admin/emails.html:413
 msgid "Free, Paid PythonAnywhere / Local"
 msgstr ""
 
-#: app/templates/admin/emails.html:409
+#: app/templates/admin/emails.html:415
 msgid ""
 "Enable 2-Step Verification on Google, generate a 16-char App Password, "
 "set Host smtp.gmail.com, Port 587 (STARTTLS), Username & Sender Email to "
 "your Gmail."
 msgstr ""
 
-#: app/templates/admin/emails.html:500
+#: app/templates/admin/emails.html:506
 msgid "Create IF-THEN Automation Rule"
 msgstr ""
 
-#: app/templates/admin/emails.html:501
+#: app/templates/admin/emails.html:507
 msgid "Step 1 of 3"
 msgstr ""
 
-#: app/templates/admin/emails.html:506
+#: app/templates/admin/emails.html:512
 msgid "Live Rule Summary"
 msgstr ""
 
-#: app/templates/admin/emails.html:511
+#: app/templates/admin/emails.html:517
 msgid "Rule Builder Steps"
 msgstr ""
 
-#: app/templates/admin/emails.html:513
+#: app/templates/admin/emails.html:519
 msgid "When & If"
 msgstr ""
 
-#: app/templates/admin/emails.html:516
+#: app/templates/admin/emails.html:522
 msgid "Then & Who"
 msgstr ""
 
-#: app/templates/admin/emails.html:519
+#: app/templates/admin/emails.html:525
 msgid "Message & Preview"
 msgstr ""
 
-#: app/templates/admin/emails.html:529 app/templates/admin/emails.html:837
+#: app/templates/admin/emails.html:535 app/templates/admin/emails.html:847
 msgid "Rule Name"
 msgstr ""
 
-#: app/templates/admin/emails.html:531
+#: app/templates/admin/emails.html:537
 msgid "e.g., Congratulate Top Scorers"
 msgstr ""
 
-#: app/templates/admin/emails.html:536
+#: app/templates/admin/emails.html:542
 msgid "Optional note for other admins..."
 msgstr ""
 
-#: app/templates/admin/emails.html:541 app/templates/admin/emails.html:781
-#: app/templates/admin/emails.html:1228
+#: app/templates/admin/emails.html:547 app/templates/admin/emails.html:791
+#: app/templates/admin/emails.html:1339
 msgid "IF"
 msgstr ""
 
-#: app/templates/admin/emails.html:541
+#: app/templates/admin/emails.html:547
 msgid "Trigger & Conditions"
 msgstr ""
 
-#: app/templates/admin/emails.html:545
+#: app/templates/admin/emails.html:551
 msgid "When Event Occurs"
 msgstr ""
 
-#: app/templates/admin/emails.html:553 app/templates/admin/emails.html:856
+#: app/templates/admin/emails.html:559 app/templates/admin/emails.html:866
 msgid "Match Mode"
 msgstr ""
 
-#: app/templates/admin/emails.html:555 app/templates/admin/emails.html:858
+#: app/templates/admin/emails.html:561 app/templates/admin/emails.html:868
 msgid "ALL conditions (AND)"
 msgstr ""
 
-#: app/templates/admin/emails.html:556 app/templates/admin/emails.html:859
+#: app/templates/admin/emails.html:562 app/templates/admin/emails.html:869
 msgid "ANY condition (OR)"
 msgstr ""
 
-#: app/templates/admin/emails.html:564 app/templates/admin/emails.html:872
+#: app/templates/admin/emails.html:570 app/templates/admin/emails.html:882
 msgid "Add Condition"
 msgstr ""
 
-#: app/templates/admin/emails.html:566
+#: app/templates/admin/emails.html:572
 msgid "Leave empty to run every time this event happens."
 msgstr ""
 
-#: app/templates/admin/emails.html:572
+#: app/templates/admin/emails.html:578
 msgid "Next: Then & Who"
 msgstr ""
 
-#: app/templates/admin/emails.html:581 app/templates/admin/emails.html:814
+#: app/templates/admin/emails.html:587 app/templates/admin/emails.html:824
 msgid "THEN"
 msgstr ""
 
-#: app/templates/admin/emails.html:581
+#: app/templates/admin/emails.html:587
 msgid "Action & Recipients"
 msgstr ""
 
-#: app/templates/admin/emails.html:584
+#: app/templates/admin/emails.html:590
 msgid "Delivery Channels"
 msgstr ""
 
-#: app/templates/admin/emails.html:592 app/templates/admin/emails.html:886
+#: app/templates/admin/emails.html:598 app/templates/admin/emails.html:896
 msgid "Who Receives It"
 msgstr ""
 
-#: app/templates/admin/emails.html:609
+#: app/templates/admin/emails.html:615
 msgid "Advanced Options (Cooldown & Priority)"
 msgstr ""
 
-#: app/templates/admin/emails.html:614 app/templates/admin/emails.html:895
+#: app/templates/admin/emails.html:620 app/templates/admin/emails.html:905
 msgid "Cooldown (Minutes)"
 msgstr ""
 
-#: app/templates/admin/emails.html:621
+#: app/templates/admin/emails.html:627
 msgid "Critical (Override Mute & Quota)"
 msgstr ""
 
-#: app/templates/admin/emails.html:628
+#: app/templates/admin/emails.html:634
 msgid "Enable rule immediately"
 msgstr ""
 
-#: app/templates/admin/emails.html:639
+#: app/templates/admin/emails.html:645
 msgid "Next: Message & Preview"
 msgstr ""
 
-#: app/templates/admin/emails.html:647 app/templates/admin/emails.html:905
+#: app/templates/admin/emails.html:653 app/templates/admin/emails.html:915
 msgid "Click to Insert Placeholder:"
 msgstr ""
 
-#: app/templates/admin/emails.html:657
+#: app/templates/admin/emails.html:663
 msgid "Message Body (English)"
 msgstr ""
 
-#: app/templates/admin/emails.html:662
+#: app/templates/admin/emails.html:668
 msgid "Subject (Kurdish — Optional)"
 msgstr ""
 
-#: app/templates/admin/emails.html:667
+#: app/templates/admin/emails.html:673
 msgid "Message Body (Kurdish — Optional)"
 msgstr ""
 
-#: app/templates/admin/emails.html:675
+#: app/templates/admin/emails.html:681
 msgid "Sample Preview"
 msgstr ""
 
-#: app/templates/admin/emails.html:692
+#: app/templates/admin/emails.html:698
+msgid "Test This Rule"
+msgstr ""
+
+#: app/templates/admin/emails.html:701
 msgid "Create Automation Rule"
 msgstr ""
 
-#: app/templates/admin/emails.html:705
+#: app/templates/admin/emails.html:714
 msgid "Filter Rules"
 msgstr ""
 
-#: app/templates/admin/emails.html:713 app/templates/admin/emails.html:740
+#: app/templates/admin/emails.html:722 app/templates/admin/emails.html:749
 msgid "Paused"
 msgstr ""
 
-#: app/templates/admin/emails.html:718
+#: app/templates/admin/emails.html:727
 msgid "Search rules..."
 msgstr ""
 
-#: app/templates/admin/emails.html:743
+#: app/templates/admin/emails.html:752
 msgid "Preset"
 msgstr ""
 
-#: app/templates/admin/emails.html:746
+#: app/templates/admin/emails.html:755 app/templates/admin/emails.html:1896
 msgid "Critical"
 msgstr ""
 
-#: app/templates/admin/emails.html:755
+#: app/templates/admin/emails.html:764
 msgid "Times Triggered"
 msgstr ""
 
-#: app/templates/admin/emails.html:756
+#: app/templates/admin/emails.html:765
 msgid "Fired:"
 msgstr ""
 
-#: app/templates/admin/emails.html:759
+#: app/templates/admin/emails.html:769
 msgid "Dry-Run Test"
 msgstr ""
 
-#: app/templates/admin/emails.html:764
+#: app/templates/admin/emails.html:774
 msgid "Pause"
 msgstr ""
 
-#: app/templates/admin/emails.html:764
+#: app/templates/admin/emails.html:774
 msgid "Enable"
 msgstr ""
 
-#: app/templates/admin/emails.html:771
+#: app/templates/admin/emails.html:781
 msgid "Delete this automation rule?"
 msgstr ""
 
-#: app/templates/admin/emails.html:784 app/templates/admin/emails.html:1195
+#: app/templates/admin/emails.html:794 app/templates/admin/emails.html:1306
 msgid "AND"
 msgstr ""
 
-#: app/templates/admin/emails.html:784 app/templates/admin/emails.html:1195
+#: app/templates/admin/emails.html:794 app/templates/admin/emails.html:1306
 msgid "OR"
 msgstr ""
 
-#: app/templates/admin/emails.html:810
+#: app/templates/admin/emails.html:820
 msgid "always when triggered"
 msgstr ""
 
-#: app/templates/admin/emails.html:822
+#: app/templates/admin/emails.html:832
 msgid "Cooldown:"
 msgstr ""
 
-#: app/templates/admin/emails.html:847
+#: app/templates/admin/emails.html:857
 msgid "Trigger Event"
 msgstr ""
 
-#: app/templates/admin/emails.html:866
+#: app/templates/admin/emails.html:876
 msgid "Conditions"
 msgstr ""
 
-#: app/templates/admin/emails.html:878
+#: app/templates/admin/emails.html:888
 msgid "Channels"
 msgstr ""
 
-#: app/templates/admin/emails.html:900
+#: app/templates/admin/emails.html:910
 msgid "Custom Recipient Emails"
 msgstr ""
 
-#: app/templates/admin/emails.html:931
+#: app/templates/admin/emails.html:941 app/templates/admin/emails.html:1597
 msgid "Critical Override"
 msgstr ""
 
-#: app/templates/admin/emails.html:934
+#: app/templates/admin/emails.html:944
 msgid "Save Rule"
 msgstr ""
 
-#: app/templates/admin/emails.html:978
+#: app/templates/admin/emails.html:961 app/templates/admin/emails.html:1531
+msgid "Dry-Run Automation Rule Tester"
+msgstr ""
+
+#: app/templates/admin/emails.html:967 app/templates/admin/emails.html:1049
+#: app/templates/teacher/builder.html:453
+#: app/templates/teacher/builder.html:480
+#: app/templates/teacher/private_builder.html:315
+msgid "Close"
+msgstr ""
+
+#: app/templates/admin/emails.html:974
+msgid "Test Trigger Payload (Editable Sample Data)"
+msgstr ""
+
+#: app/templates/admin/emails.html:977
+msgid "Reset Sample"
+msgstr ""
+
+#: app/templates/admin/emails.html:986
+msgid "Run Dry-Run Simulation"
+msgstr ""
+
+#: app/templates/admin/emails.html:994
+msgid "Send Preview to My Email"
+msgstr ""
+
+#: app/templates/admin/emails.html:1000
+msgid "Test previews email ONLY your logged-in admin address"
+msgstr ""
+
+#: app/templates/admin/emails.html:1001
+msgid "not configured"
+msgstr ""
+
+#: app/templates/admin/emails.html:1002
+msgid ""
+"and never trigger real student/teacher notifications or increment rule "
+"counts."
+msgstr ""
+
+#: app/templates/admin/emails.html:1014
+msgid "Condition Breakdown"
+msgstr ""
+
+#: app/templates/admin/emails.html:1022
+msgid "Resolved Recipients"
+msgstr ""
+
+#: app/templates/admin/emails.html:1089
 #, python-format
 msgid "Step %(num)s of 3"
 msgstr ""
 
-#: app/templates/admin/emails.html:1022
+#: app/templates/admin/emails.html:1133
 msgid "Value..."
 msgstr ""
 
-#: app/templates/admin/emails.html:1226
+#: app/templates/admin/emails.html:1337
 msgid "always"
 msgstr ""
 
-#: app/templates/admin/emails.html:1229
+#: app/templates/admin/emails.html:1340
 msgid "THEN send"
 msgstr ""
 
-#: app/templates/admin/emails.html:1230
+#: app/templates/admin/emails.html:1341
 msgid "to"
 msgstr ""
 
-#: app/templates/admin/emails.html:1272
+#: app/templates/admin/emails.html:1383
 msgid "(No subject yet)"
 msgstr ""
 
-#: app/templates/admin/emails.html:1273
+#: app/templates/admin/emails.html:1384
 msgid "(No message body yet)"
 msgstr ""
 
-#: app/templates/admin/emails.html:1315
-msgid "Dry-Run Match: WOULD FIRE"
+#: app/templates/admin/emails.html:1422 app/templates/admin/emails.html:1538
+#: app/templates/admin/emails.html:1558
+msgid "Unsaved Draft Rule"
 msgstr ""
 
-#: app/templates/admin/emails.html:1316
-msgid "Dry-Run Result: WOULD NOT FIRE"
+#: app/templates/admin/emails.html:1539
+msgid "Saved Rule"
 msgstr ""
 
-#: app/templates/admin/emails.html:1319
-msgid "Recipients"
+#: app/templates/admin/emails.html:1580
+msgid "WOULD FIRE — Conditions matched and ready to dispatch"
 msgstr ""
 
-#: app/templates/admin/emails.html:1352
+#: app/templates/admin/emails.html:1581
+msgid "WOULD NOT FIRE — Blocked by condition or cooldown"
+msgstr ""
+
+#: app/templates/admin/emails.html:1590
+msgid "Cooldown Active"
+msgstr ""
+
+#: app/templates/admin/emails.html:1591
+msgid "No Cooldown"
+msgstr ""
+
+#: app/templates/admin/emails.html:1603
+msgid "Rule Currently Paused"
+msgstr ""
+
+#: app/templates/admin/emails.html:1615
+msgid "No conditions configured — always matches when triggered."
+msgstr ""
+
+#: app/templates/admin/emails.html:1651
+msgid "No recipients resolved for this payload."
+msgstr ""
+
+#: app/templates/admin/emails.html:1673 app/templates/admin/guests.html:130
+msgid "Muted"
+msgstr ""
+
+#: app/templates/admin/emails.html:1715
 msgid "Simulation failed."
 msgstr ""
 
-#: app/templates/admin/emails.html:1426
+#: app/templates/admin/emails.html:1742
+msgid "Preview email dispatched to"
+msgstr ""
+
+#: app/templates/admin/emails.html:1831
+msgid "Asynchronous Email Queue"
+msgstr ""
+
+#: app/templates/admin/emails.html:1840
+msgid "Process Now"
+msgstr ""
+
+#: app/templates/admin/emails.html:1846
+msgid "Retry Failed"
+msgstr ""
+
+#: app/templates/admin/emails.html:1865 app/templates/admin/emails.html:1913
+msgid "Retrying"
+msgstr ""
+
+#: app/templates/admin/emails.html:1869 app/templates/admin/emails.html:1915
+msgid "Dead Letter"
+msgstr ""
+
+#: app/templates/admin/emails.html:1873 app/templates/admin/emails.html:1909
+#: app/templates/admin/emails.html:1982
+msgid "Sent"
+msgstr ""
+
+#: app/templates/admin/emails.html:1880
+msgid "Created"
+msgstr ""
+
+#: app/templates/admin/emails.html:1881 app/templates/admin/emails.html:1964
+msgid "Recipient"
+msgstr ""
+
+#: app/templates/admin/emails.html:1882
+msgid "Category"
+msgstr ""
+
+#: app/templates/admin/emails.html:1883
+msgid "Subject / Template"
+msgstr ""
+
+#: app/templates/admin/emails.html:1885 app/templates/admin/stats.html:131
+#: app/templates/admin/stats.html:154
+#: app/templates/analytics/_stats_macros.html:123
+#: app/templates/analytics/_stats_macros.html:252
+#: app/templates/analytics/_stats_macros.html:274
+#: app/templates/teacher/stats.html:117
+msgid "Attempts"
+msgstr ""
+
+#: app/templates/admin/emails.html:1886
+msgid "Next Attempt / Error"
+msgstr ""
+
+#: app/templates/admin/emails.html:1898
+msgid "Essential"
+msgstr ""
+
+#: app/templates/admin/emails.html:1900
+msgid "Notification"
+msgstr ""
+
+#: app/templates/admin/emails.html:1933
+msgid "No email jobs in this queue view."
+msgstr ""
+
+#: app/templates/admin/emails.html:1940
+msgid "Worker CLI:"
+msgstr ""
+
+#: app/templates/admin/emails.html:1941
+msgid "Cron Endpoint:"
+msgstr ""
+
+#: app/templates/admin/emails.html:1948
 msgid "Recent Outbound Emails"
 msgstr ""
 
-#: app/templates/admin/emails.html:1429
+#: app/templates/admin/emails.html:1951
 msgid "Clear all email logs?"
 msgstr ""
 
-#: app/templates/admin/emails.html:1432 app/templates/admin/security.html:19
+#: app/templates/admin/emails.html:1954 app/templates/admin/security.html:19
 msgid "Clear Logs"
 msgstr ""
 
-#: app/templates/admin/emails.html:1441 app/templates/admin/stats.html:185
+#: app/templates/admin/emails.html:1963 app/templates/admin/stats.html:185
 #: app/templates/portal/dashboard.html:316 app/templates/teacher/stats.html:147
 msgid "Date"
 msgstr ""
 
-#: app/templates/admin/emails.html:1442
-msgid "Recipient"
-msgstr ""
-
-#: app/templates/admin/emails.html:1443
+#: app/templates/admin/emails.html:1965
 msgid "Sender"
 msgstr ""
 
-#: app/templates/admin/emails.html:1444
+#: app/templates/admin/emails.html:1966
 msgid "Template"
 msgstr ""
 
-#: app/templates/admin/emails.html:1447
+#: app/templates/admin/emails.html:1969
 msgid "Subject / Details"
 msgstr ""
 
-#: app/templates/admin/emails.html:1460
-msgid "Sent"
-msgstr ""
-
-#: app/templates/admin/emails.html:1462
+#: app/templates/admin/emails.html:1984
 msgid "Simulated"
 msgstr ""
 
-#: app/templates/admin/emails.html:1464
+#: app/templates/admin/emails.html:1986
 msgid "Paused (Quota Guard)"
 msgstr ""
 
-#: app/templates/admin/emails.html:1466 app/templates/teacher/stats.html:294
+#: app/templates/admin/emails.html:1988 app/templates/teacher/stats.html:294
 msgid "Failed"
 msgstr ""
 
-#: app/templates/admin/emails.html:1477
+#: app/templates/admin/emails.html:1999
 msgid "No emails logged yet."
 msgstr ""
 
@@ -5376,10 +5567,6 @@ msgstr ""
 
 #: app/templates/admin/guests.html:128
 msgid "Emails ON"
-msgstr ""
-
-#: app/templates/admin/guests.html:130
-msgid "Muted"
 msgstr ""
 
 #: app/templates/admin/guests.html:136
@@ -6097,14 +6284,6 @@ msgstr ""
 
 #: app/templates/admin/stats.html:128
 msgid "Department Breakdown"
-msgstr ""
-
-#: app/templates/admin/stats.html:131 app/templates/admin/stats.html:154
-#: app/templates/analytics/_stats_macros.html:123
-#: app/templates/analytics/_stats_macros.html:252
-#: app/templates/analytics/_stats_macros.html:274
-#: app/templates/teacher/stats.html:117
-msgid "Attempts"
 msgstr ""
 
 #: app/templates/admin/stats.html:144
@@ -7143,12 +7322,6 @@ msgstr ""
 #: app/templates/teacher/builder.html:446
 #: app/templates/teacher/builder.html:904
 msgid "Video Preview"
-msgstr ""
-
-#: app/templates/teacher/builder.html:453
-#: app/templates/teacher/builder.html:480
-#: app/templates/teacher/private_builder.html:315
-msgid "Close"
 msgstr ""
 
 #: app/templates/teacher/builder.html:467

@@ -421,7 +421,7 @@ def test_admin_guests_inspectors_kurdish_and_31csv_backup_restore(app, client, d
         assert '32_automation_rules.csv' in names
         assert '33_private_exam_students.csv' in names
         assert '34_footer_contacts.csv' in names
-        assert len(names) == 38
+        assert len(names) == 39
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)
     assert UserFeedback.query.count() == 0

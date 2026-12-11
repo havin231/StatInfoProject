@@ -30,7 +30,7 @@ from app.routes.helpers import (
     log_admin_audit, collect_system_health
 )
 from app.email_service import (
-    validate_real_email, verify_email_otp, send_templated_email,
+    validate_real_email, verify_email_otp, send_templated_email, enqueue_templated_email,
     mirror_admin_notification_emails, dispatch_portal_notification
 )
 
@@ -2141,7 +2141,7 @@ def confirm_student_import():
 
                 created_cnt += 1
                 if send_welcome_emails:
-                    send_templated_email(
+                    enqueue_templated_email(
                         'student_account_welcome',
                         clean_email,
                         context={
@@ -2153,6 +2153,7 @@ def confirm_student_import():
                             'portal_url': url_for('portal.portal_access', tab='signin', email=clean_email, _external=True),
                         },
                         category='essential',
+                        bypass_quota=True,
                     )
                 slips.append({
                     'name_en': new_stu.name_en,

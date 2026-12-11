@@ -336,7 +336,7 @@ def test_backup_restore_includes_help_guides_faqs_and_feedback_22_csvs(client, d
         names = set(zf.namelist())
         assert '22_faqs.csv' in names
         assert '34_footer_contacts.csv' in names
-        assert len(names) == 38
+        assert len(names) == 39
 
     # Wipe & re-setup temp admin & restore
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

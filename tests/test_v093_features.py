@@ -497,7 +497,7 @@ def test_26csv_backup_and_restore_preserves_guest_accounts_and_email_center(app,
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
-        assert len(names) == 38
+        assert len(names) == 39
         for expected in ('23_guest_accounts.csv', '24_email_settings.csv', '25_email_templates.csv', '26_email_logs.csv', '27_email_senders.csv', '28_error_reports.csv', '29_security_logs.csv', '30_user_feedback.csv', '31_portal_notifications.csv', '32_automation_rules.csv', '33_private_exam_students.csv', '34_footer_contacts.csv'):
             assert expected in names
 

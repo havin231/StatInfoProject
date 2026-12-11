@@ -27,14 +27,15 @@ from app.models import (
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
     PortalAccessToken, PortalNotification, UserFeedback, AutomationRule,
-    AdminAuditLog, ExamAttemptAnswer, WeakTopicMastery, LectureProgress
+    AdminAuditLog, ExamAttemptAnswer, WeakTopicMastery, LectureProgress, EmailQueueJob
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
 )
 from app.email_service import (
     get_email_settings, get_email_pool_status, send_templated_email,
-    validate_real_email, log_security_event, send_daily_digests
+    validate_real_email, log_security_event, send_daily_digests,
+    process_email_queue
 )
 from app.routes.helpers import (
     CONTACT_TYPE_DEFAULTS, normalize_contact_url,
@@ -1440,6 +1441,23 @@ def build_full_backup_zip_bytes():
              for lp in LectureProgress.query.order_by(LectureProgress.id.asc()).all()]
         )
 
+        # 39. EmailQueueJob (v0.9.14 Async Email Queue)
+        write_csv(
+            '39_email_queue_jobs.csv',
+            ['ID', 'Recipient_Email', 'Subject', 'Text_Body', 'HTML_Body', 'Template_Key',
+             'Email_Category', 'Unsubscribe_Token', 'Lang', 'Bypass_Quota', 'Status',
+             'Attempts', 'Max_Retries', 'Next_Attempt_At', 'Last_Error', 'Sent_At', 'Created_At'],
+            [[jq.id, jq.recipient_email, jq.subject, jq.text_body, jq.html_body or '',
+              jq.template_key or '', jq.email_category or 'notification', jq.unsubscribe_token or '',
+              jq.lang or 'en', bool(jq.bypass_quota), jq.status or 'pending',
+              int(jq.attempts or 0), int(jq.max_retries or 3),
+              jq.next_attempt_at.isoformat(sep=' ') if jq.next_attempt_at else '',
+              jq.last_error or '',
+              jq.sent_at.isoformat(sep=' ') if jq.sent_at else '',
+              jq.created_at.isoformat(sep=' ') if jq.created_at else '']
+             for jq in EmailQueueJob.query.order_by(EmailQueueJob.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.utcnow().strftime("%Y_%m_%d_%H%M%S")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -1596,6 +1614,7 @@ def _wipe_all_non_user_tables():
     db.session.query(UserFeedback).delete()
     db.session.query(EmailVerification).delete()
     db.session.query(PasswordResetToken).delete()
+    db.session.query(EmailQueueJob).delete()
     db.session.query(EmailLog).delete()
     db.session.query(EmailSenderAccount).delete()
     db.session.query(EmailTemplate).delete()
@@ -1670,6 +1689,7 @@ _RESTORE_INSPECT_SPECS = [
     ('36_exam_attempt_answers.csv', 'Exam Attempt Answers', lambda: ExamAttemptAnswer.query.count()),
     ('37_weak_topic_mastery.csv', 'Weak Topic Mastery', lambda: WeakTopicMastery.query.count()),
     ('38_lecture_progress.csv', 'Lecture Reading Progress', lambda: LectureProgress.query.count()),
+    ('39_email_queue_jobs.csv', 'Email Queue Jobs', lambda: EmailQueueJob.query.count()),
 ]
 
 
@@ -1709,8 +1729,10 @@ def _inspect_backup_zip(zip_bytes):
                     errors.append(_('Missing required archive file: %(name)s', name=req))
 
             csv_count = sum(1 for n in file_list if n.lower().endswith('.csv'))
-            if '38_lecture_progress.csv' in file_list:
-                archive_version = '38-CSV (v0.9.12+)'
+            if '39_email_queue_jobs.csv' in file_list:
+                archive_version = '39-CSV (v0.9.14+)'
+            elif '38_lecture_progress.csv' in file_list:
+                archive_version = '38-CSV (v0.9.12–v0.9.13)'
             elif '35_admin_audit_logs.csv' in file_list:
                 archive_version = '35-CSV (v0.9.11)'
             elif '34_footer_contacts.csv' in file_list:
@@ -2525,11 +2547,32 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         updated_at=_parse_dt(row.get('Updated_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('39_email_queue_jobs.csv'):
+                    db.session.add(EmailQueueJob(
+                        id=int(row['ID']),
+                        recipient_email=row['Recipient_Email'],
+                        subject=row['Subject'],
+                        text_body=clean_newlines(row['Text_Body']),
+                        html_body=clean_newlines(row.get('HTML_Body', '')) or None,
+                        template_key=row.get('Template_Key') or None,
+                        email_category=row.get('Email_Category') or 'notification',
+                        unsubscribe_token=row.get('Unsubscribe_Token') or None,
+                        lang=row.get('Lang') or 'en',
+                        bypass_quota=(row.get('Bypass_Quota') == 'True'),
+                        status=row.get('Status') or 'pending',
+                        attempts=int(row['Attempts']) if row.get('Attempts') else 0,
+                        max_retries=int(row['Max_Retries']) if row.get('Max_Retries') else 3,
+                        next_attempt_at=_parse_dt(row.get('Next_Attempt_At', ''), default_now=True),
+                        last_error=row.get('Last_Error') or None,
+                        sent_at=_parse_dt(row.get('Sent_At', '')),
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.flush()
                 db.session.commit()
                 from app import migrate_legacy_guests_to_unified_records
                 migrate_legacy_guests_to_unified_records()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 38-CSV backup archive.')
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 39-CSV backup archive.')
                 log_admin_audit(
                     audit_action,
                     target_type='system',
@@ -2734,6 +2777,21 @@ def cron_daily_digest():
 
     count = send_daily_digests()
     return jsonify(status='ok', digests_sent=count), 200
+
+
+@analytics.route('/cron/process-email-queue', methods=['GET', 'POST'])
+@csrf.exempt
+def cron_process_email_queue():
+    """External cron endpoint draining due asynchronous EmailQueueJob rows."""
+    es = get_email_settings()
+    token = _extract_cron_token()
+    if not token or not es.backup_cron_token or not hmac.compare_digest(token, es.backup_cron_token):
+        return jsonify(status='forbidden', message='Invalid cron token'), 403
+
+    batch_size = request.args.get('batch', type=int) or 50
+    batch_size = max(1, min(200, batch_size))
+    stats = process_email_queue(batch_size=batch_size)
+    return jsonify(status='ok', **stats), 200
 
 
 @analytics.route('/admin/system/wipe_clean', methods=['POST'])

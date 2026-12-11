@@ -1406,3 +1406,33 @@ class LectureProgress(db.Model):
 
     def __repr__(self):
         return f"LectureProgress(Stu:{self.student_record_id}, Page:{self.page_id}, Done:{self.is_completed}, Star:{self.is_bookmarked})"
+
+
+# ==========================================
+# 28. ASYNC EMAIL QUEUE JOBS (v0.9.14)
+# ==========================================
+class EmailQueueJob(db.Model):
+    """Persistent DB queue for asynchronous background email delivery and exponential retries."""
+    __tablename__ = 'email_queue_job'
+
+    id = db.Column(db.Integer, primary_key=True)
+    recipient_email = db.Column(db.String(255), nullable=False, index=True)
+    subject = db.Column(db.String(255), nullable=False)
+    text_body = db.Column(db.Text, nullable=False)
+    html_body = db.Column(db.Text, nullable=True)
+    template_key = db.Column(db.String(80), nullable=True, index=True)
+    email_category = db.Column(db.String(20), nullable=False, default='notification')
+    unsubscribe_token = db.Column(db.String(255), nullable=True)
+    lang = db.Column(db.String(10), nullable=False, default='en')
+    bypass_quota = db.Column(db.Boolean, nullable=False, default=False)
+    status = db.Column(db.String(20), nullable=False, default='pending', index=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    max_retries = db.Column(db.Integer, nullable=False, default=3)
+    next_attempt_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    last_error = db.Column(db.Text, nullable=True)
+    sent_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def __repr__(self):
+        return f"EmailQueueJob({self.id}, To:{self.recipient_email}, Status:{self.status}, Att:{self.attempts})"

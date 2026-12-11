@@ -10,11 +10,17 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.13 (2026-12-11)
+- **Current Version:** 0.9.14 (2026-12-11)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.14)
+- **Phase 4 — Scale, Async Queues & Automation Testing (`5078d2ca29ef_phase4_v0914_email_queue.py`, 42 SQLAlchemy Models, 39 CSVs)**:
+  - **#12 Asynchronous Email Queue (Background Worker) (`EmailQueueJob`, `app/email_service.py`, `run_email_worker.py`, `app/routes/analytics.py`, `app/routes/admin.py`, `app/routes/helpers.py`, `admin/emails.html`)**: Added persistent DB job queue (`email_queue_job`), `enqueue_email()` / `enqueue_templated_email()` (delivering inline during normal tests unless `EMAIL_QUEUE_DEFER=True`), `process_email_queue()` with exponential backoff (`2m -> 10m -> 30m -> dead_letter`), and standalone CLI worker `run_email_worker.py` (single batch pass or `--loop --interval SEC`). Queued non-blocking portal notifications, admin notification mirrors, daily digests, automation dispatches, and bulk student welcomes while keeping OTPs & password resets synchronous with a `+2m` fallback retry job on transient failure. Added token-protected `/cron/process-email-queue`, Admin Queue Status Strip (`Pending`/`Retrying`/`Dead Letter`/`Sent` filters + `Process Now` & `Retry Failed` buttons with audit logs) inside `Delivery Logs` tab, live queue & dead-letter alerts in `/admin/health`, and expanded full backup/wipe/inspect/restore to **39 CSVs** (`39_email_queue_jobs.csv`).
+  - **#13 Visual Automation Rule Tester ("Dry-Run") (`app/automation_engine.py`, `app/routes/admin.py`, `app/templates/admin/emails.html`)**: Upgraded "Dry-Run Test" into interactive modal `#ruleTesterModal` with dynamically generated editable payload fields pre-filled from `sample_payload`, displaying `WOULD FIRE` / `WOULD NOT FIRE`, Cooldown/Critical badges, condition-by-condition PASS/FAIL breakdown, resolved recipient list (with mute indicators), and side-by-side EN/KU previews without touching real notifications or `trigger_count`. Added **Test This Rule** inside Step 3 of the Create Builder (`POST /admin/emails/rules/simulate-draft`) and **Send Preview to My Email** (`POST /admin/emails/rules/send-test-email`) dispatching exclusively to `current_user.email` with zero side effects.
+  - **Kurdish Localization & Verification (`app/translations/ku/`, `tests/test_v0914_phase4.py`)**: Translated all 43 new/fuzzy Sorani Kurdish entries (0 missing, 0 fuzzy, compiled `messages.mo`) and added `tests/test_v0914_phase4.py` (**97/97 tests passing**).
 
 ## RECENT CHANGES (v0.9.13)
 - **Phase 3 — Teacher Productivity & Deep Analytics (Zero DB Migration Required, 41 Models, 38 CSVs)**:
@@ -334,6 +340,7 @@ StatInfoProject_PlayGround (Project Root)
 ├── requirements.txt          # Deps: Pandas, OpenPyXL, PyMySQL, Flask-Login
 ├── run.py                    # WSGI Entry Point
 ├── run_auto_backup.py        # CLI Runner for Scheduled Auto-Backups
+├── run_email_worker.py       # CLI Worker for Asynchronous Email Queue (Batch & Loop)
 ├── Elite-Prompter-Agent.md   # AI Prompt Engineering Guide
 └── app/
     ├── __init__.py           # App Factory, Blueprints, Extensions (DB, Bcrypt, CSRF)
@@ -415,7 +422,7 @@ StatInfoProject_PlayGround (Project Root)
 Database Engine: MySQL (Production) / SQLite (Dev).
 Constraint: InnoDB Engine (Enforces Foreign Keys).
 
-Models & Fields (41 SQLAlchemy Models)
+Models & Fields (42 SQLAlchemy Models)
 
 - User: id, username (String 100), username_kurdish (String 100, nullable), email, email_verified (Bool, default=True), email_notifications_enabled (Bool, default=True), accept_student_messages (Bool, default=True), admin_email_notif_types (Text, nullable CSV list), email_digest_mode (String 20, 'instant'|'daily'), password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
 - TeacherRequest (`teacher_request`): id, name_en, name_ku, email, password_hash, gender, birth_date, bio (nullable), reason, status ('pending' | 'approved' | 'rejected'), reviewed_by_id (FK user.id), reviewed_at, admin_note, created_at.
@@ -456,6 +463,7 @@ Models & Fields (41 SQLAlchemy Models)
 - ExamAttemptAnswer (`exam_attempt_answer`): id, exam_result_id (FK exam_result.id), question_id (FK question.id, nullable), private_question_id (FK private_question.id, nullable), selected_option, correct_option, is_correct, created_at.
 - WeakTopicMastery (`weak_topic_mastery`): id, student_record_id (FK student_record.id), question_id (FK question.id), subject_id (FK subject.id), miss_count, practice_correct_streak, is_mastered, last_missed_at, last_practiced_at. Unique (student_record_id, question_id).
 - LectureProgress (`lecture_progress`): id, student_record_id (FK student_record.id), page_id (FK page.id), subject_id (FK subject.id), is_completed, is_bookmarked, completed_at, updated_at. Unique (student_record_id, page_id).
+- EmailQueueJob (`email_queue_job`): id, recipient_email, subject, text_body, html_body, template_key, email_category ('essential' | 'notification'), unsubscribe_token, lang, bypass_quota (Bool), status ('pending' | 'processing' | 'retry' | 'sent' | 'dead_letter'), attempts (Int), max_retries (Int), next_attempt_at, last_error, sent_at, created_at, updated_at.
 - SystemCommand: id, title, title_kurdish (VARCHAR 100, nullable), command_text, description, description_kurdish (TEXT, nullable). Bulk Import Supported via `/admin/system/commands/import`.
 - Tool: id, title, title_kurdish (VARCHAR 100, nullable), link, description, description_kurdish (TEXT, nullable), created_at.
 
@@ -522,10 +530,10 @@ Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI
 Logic:
 1. Wipe: `_wipe_all_non_user_tables()` deletes rows in strict InnoDB bottom-up FK order, then `1_users.csv` upserts/syncs users safely.
 2. Rehydrate: Streams UTF-8-SIG CSVs from the backup ZIP, normalizing line endings cleanly (`\r\n`/`\r` -> `\n` without touching `rn` substrings).
-3. Strict Dependency Order (38 CSVs):
-   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `33_private_exam_students.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `34_footer_contacts.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv` -> `32_automation_rules.csv` -> `35_admin_audit_logs.csv` -> `36_exam_attempt_answers.csv` -> `37_weak_topic_mastery.csv` -> `38_lecture_progress.csv`.
+3. Strict Dependency Order (39 CSVs):
+   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `33_private_exam_students.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `34_footer_contacts.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv` -> `32_automation_rules.csv` -> `35_admin_audit_logs.csv` -> `36_exam_attempt_answers.csv` -> `37_weak_topic_mastery.csv` -> `38_lecture_progress.csv` -> `39_email_queue_jobs.csv`.
 
-Backup Compatibility: Backwards compatible with v0.6–v0.9.11 backup ZIPs while preserving 100% of v0.9.12 fields and foreign keys.
+Backup Compatibility: Backwards compatible with v0.6–v0.9.13 backup ZIPs while preserving 100% of v0.9.14 fields and foreign keys.
 
 G. The Translation Toggle Fix (v2.x)
 

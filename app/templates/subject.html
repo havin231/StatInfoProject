@@ -89,6 +89,11 @@
                             <i class="fas fa-lock me-1"></i>{{ _('Quiz: Student-Only') }}
                         </span>
                         {% endif %}
+                        {% if can_edit and (not (page.title_kurdish or '')|trim or not (page.content_body_kurdish or '')|trim) %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                            <i class="fas fa-language me-1"></i>{{ _('Missing KU') }}
+                        </span>
+                        {% endif %}
                     </div>
                 </div>
                 <div>

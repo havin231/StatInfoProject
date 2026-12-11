@@ -1,0 +1,373 @@
+{# Shared Analytics Macros for Phase 3 (#5 Question Insights & #14 Trend/Cohort Charts) #}
+
+{% macro render_stats_tab_bar(active_tab, question_count, overview_href, questions_href) %}
+<ul class="nav nav-tabs mb-4" id="statsMainTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <a class="nav-link fw-bold {{ 'active' if active_tab != 'questions' else '' }}"
+            href="{{ overview_href }}" onclick="return switchStatsTab(event, 'overview');">
+            <i class="fas fa-chart-line me-1"></i>{{ _('Overview & Trends') }}
+        </a>
+    </li>
+    <li class="nav-item" role="presentation">
+        <a class="nav-link fw-bold {{ 'active' if active_tab == 'questions' else '' }}"
+            href="{{ questions_href }}" onclick="return switchStatsTab(event, 'questions');">
+            <i class="fas fa-bullseye me-1"></i>{{ _('Question Insights') }}
+            <span class="badge bg-primary-subtle text-primary-emphasis border ms-1">{{ question_count }}</span>
+        </a>
+    </li>
+</ul>
+{% endmacro %}
+
+
+{% macro render_trends_and_cohorts(granularity, trend_labels, trend_avg_scores, trend_pass_rates, trend_volumes, score_dist_labels, score_dist_values, cohort_labels, cohort_avg_scores, cohort_attempts, cohort_mode, dept_chart_labels, dept_chart_avgs, is_admin_view=false) %}
+<!-- TIME-SERIES TRENDS, HISTOGRAM & COHORT COMPARISON (v0.9.13) -->
+<div class="card shadow-sm mb-4 card-accent">
+    <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <span class="fw-bold"><i class="fas fa-chart-area me-2 text-primary"></i>{{ _('Score Trends, Volume & Cohorts') }}</span>
+        <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Time Grouping') }}">
+            {% for g_key, g_lbl in [('daily', _('Daily (30d)')), ('weekly', _('Weekly (12w)')), ('monthly', _('Monthly (12m)')), ('all', _('All Time'))] %}
+            <button type="button" class="btn {{ 'btn-primary' if granularity == g_key else 'btn-outline-secondary' }}"
+                onclick="setStatsQueryParam('granularity', '{{ g_key }}')">
+                {{ g_lbl }}
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">{{ _('Average Score & Pass Rate Over Time') }}</h6>
+                <div style="height: 240px;"><canvas id="trendScorePassChart"></canvas></div>
+            </div>
+            <div class="col-lg-6">
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">{{ _('Exam & Quiz Activity Volume') }}</h6>
+                <div style="height: 240px;"><canvas id="trendVolumeChart"></canvas></div>
+            </div>
+            <div class="col-lg-4">
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">{{ _('Score Distribution Histogram') }}</h6>
+                <div style="height: 230px;"><canvas id="scoreDistHistChart"></canvas></div>
+            </div>
+            <div class="{{ 'col-lg-4' if is_admin_view else 'col-lg-8' }}">
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">
+                    {{ (_('Teacher Roster Cohorts') if cohort_mode == 'teacher' else _('Department Cohort Comparison')) }} ({{ _('Avg Score') }} %)
+                </h6>
+                <div style="height: 230px;"><canvas id="cohortCompareChart"></canvas></div>
+            </div>
+            {% if is_admin_view %}
+            <div class="col-lg-4">
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">{{ _('Department Cohorts') }} ({{ _('Avg Score') }} %)</h6>
+                <div style="height: 230px;"><canvas id="deptCompareChart"></canvas></div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+
+{% macro render_question_insights(question_insights, all_subjects, qi_pages, qi_private_exams, q_subject_id, q_page_id, q_private_exam_id, action_url, export_url=none, inspected_teacher=none, cur_lang='en') %}
+<div class="card shadow-sm mb-4 card-accent">
+    <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="fas fa-bullseye me-2 text-primary"></i>{{ _('Question Difficulty & Distractor Analytics') }}</h5>
+            <small class="text-muted">{{ _('Sorted hardest first across public exams, lecture quizzes, and hidden exams.') }}</small>
+        </div>
+        {% if export_url %}
+        <a href="{{ export_url }}" class="btn btn-sm btn-outline-success">
+            <i class="fas fa-file-csv me-1"></i>{{ _('Export Question Insights CSV') }}
+        </a>
+        {% endif %}
+    </div>
+    <div class="card-body border-bottom bg-body-tertiary py-3">
+        <form method="GET" action="{{ action_url }}" class="row g-2 align-items-end">
+            <input type="hidden" name="tab" value="questions">
+            {% if inspected_teacher %}<input type="hidden" name="teacher_id" value="{{ inspected_teacher.id }}">{% endif %}
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">{{ _('Subject') }}</label>
+                <select name="q_subject_id" class="form-select form-select-sm">
+                    <option value="">{{ _('All Selected Subjects') }}</option>
+                    {% for sub in all_subjects %}
+                    <option value="{{ sub.id }}" {% if q_subject_id == sub.id %}selected{% endif %}>{{ sub.display_name(cur_lang) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">{{ _('Lecture') }}</label>
+                <select name="q_page_id" class="form-select form-select-sm">
+                    <option value="">{{ _('All Lectures & Final Exams') }}</option>
+                    {% for p in qi_pages %}
+                    <option value="{{ p.id }}" {% if q_page_id == p.id %}selected{% endif %}>{{ p.subject.display_name(cur_lang) }} — {{ p.display_title(cur_lang) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">{{ _('Hidden Exam') }}</label>
+                <select name="q_private_exam_id" class="form-select form-select-sm">
+                    <option value="">{{ _('All / Include Public') }}</option>
+                    {% for pe in qi_private_exams %}
+                    <option value="{{ pe.id }}" {% if q_private_exam_id == pe.id %}selected{% endif %}>{{ pe.display_title(cur_lang) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-sm btn-primary">{{ _('Filter Questions') }}</button>
+            </div>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 table-sm">
+            <thead class="bg-body-secondary">
+                <tr>
+                    <th class="ps-3">{{ _('Question') }}</th>
+                    <th>{{ _('Context') }}</th>
+                    <th class="text-center">{{ _('Attempts') }}</th>
+                    <th class="text-center">{{ _('Difficulty') }}</th>
+                    <th style="min-width: 280px;">{{ _('Option Selection Breakdown (A / B / C / D)') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for qi in question_insights %}
+                {% set q_obj = qi.question %}
+                <tr>
+                    <td class="ps-3">
+                        <div class="fw-semibold small text-body-emphasis">{{ q_obj.get_text(cur_lang) | truncate(95) }}</div>
+                        <span class="badge {{ 'bg-warning text-dark' if qi.source_type == 'private' else 'bg-secondary-subtle text-secondary-emphasis border' }}" style="font-size: 0.65rem;">
+                            {{ _('Hidden') if qi.source_type == 'private' else _('Public') }}
+                        </span>
+                    </td>
+                    <td class="small">
+                        <div class="fw-bold">{{ qi.subject_name }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ qi.context_label }}</div>
+                    </td>
+                    <td class="text-center font-monospace small fw-bold">{{ qi.attempts }}</td>
+                    <td class="text-center">
+                        <div class="fw-bold small {{ 'text-success' if qi.difficulty == 'easy' else ('text-warning' if qi.difficulty == 'medium' else 'text-danger') }}">{{ qi.correct_pct }}%</div>
+                        <span class="badge {{ 'bg-success' if qi.difficulty == 'easy' else ('bg-warning text-dark' if qi.difficulty == 'medium' else 'bg-danger') }}">
+                            {{ qi.difficulty_label }}
+                        </span>
+                    </td>
+                    <td class="pe-3">
+                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                            {% for opt in ['A', 'B', 'C', 'D'] %}
+                            {% set is_corr = (opt == q_obj.correct_answer) %}
+                            {% set is_dist = (opt == qi.top_distractor) %}
+                            <span class="badge border font-monospace {% if is_corr %}bg-success text-white border-success{% elif is_dist %}bg-danger-subtle text-danger-emphasis border-danger fw-bold{% else %}bg-body-tertiary text-body-secondary{% endif %}"
+                                title="{{ q_obj.get_option(opt, cur_lang) }}">
+                                {{ opt }}: {{ qi.opt_pcts[opt] }}%{% if is_corr %} &#10003;{% elif is_dist %} ({{ _('Top Wrong') }}){% endif %}
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">
+                        <i class="fas fa-info-circle me-1"></i>{{ _('No recorded question answers match these filters yet.') }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endmacro %}
+
+
+{% macro render_stats_charts_script(trend_labels, trend_avg_scores, trend_pass_rates, trend_volumes, score_dist_labels, score_dist_values, cohort_labels, cohort_avg_scores, dept_chart_labels, dept_chart_avgs, is_admin_view=false, extra_chart_configs='') %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const isRtl = document.documentElement.dir === 'rtl';
+    function getThemeColors() {
+        const cs = getComputedStyle(document.documentElement);
+        const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        return {
+            text: cs.getPropertyValue('--text-main').trim() || (dark ? '#e2e8f0' : '#1e293b'),
+            grid: dark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.10)',
+        };
+    }
+
+    const chartInstances = [];
+    function registerChart(id, cfgFn) {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        const ch = new Chart(el, cfgFn(getThemeColors()));
+        chartInstances.push({ chart: ch, cfgFn: cfgFn });
+        return ch;
+    }
+
+    function applyTheme(entry, colors) {
+        const sc = entry.chart.options.scales || {};
+        Object.values(sc).forEach(axis => {
+            if (axis.ticks) axis.ticks.color = colors.text;
+            if (axis.grid) axis.grid.color = colors.grid;
+        });
+        if (entry.chart.options.plugins && entry.chart.options.plugins.legend && entry.chart.options.plugins.legend.labels) {
+            entry.chart.options.plugins.legend.labels.color = colors.text;
+        }
+        entry.chart.update('none');
+    }
+
+    registerChart('trendScorePassChart', (c) => ({
+        type: 'line',
+        data: {
+            labels: {{ trend_labels | tojson }},
+            datasets: [
+                {
+                    label: ({{ _('Avg Score') | tojson }} + ' (%)'),
+                    data: {{ trend_avg_scores | tojson }},
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13, 110, 253, 0.15)',
+                    tension: 0.3,
+                    spanGaps: true,
+                    fill: true,
+                },
+                {
+                    label: ({{ _('Pass Rate') | tojson }} + ' (%)'),
+                    data: {{ trend_pass_rates | tojson }},
+                    borderColor: '#198754',
+                    backgroundColor: 'rgba(25, 135, 84, 0.10)',
+                    tension: 0.3,
+                    spanGaps: true,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            rtl: isRtl,
+            plugins: { legend: { labels: { color: c.text } } },
+            scales: {
+                x: { ticks: { color: c.text }, grid: { color: c.grid } },
+                y: { beginAtZero: true, max: 100, ticks: { color: c.text }, grid: { color: c.grid } }
+            }
+        }
+    }));
+
+    registerChart('trendVolumeChart', (c) => ({
+        type: 'bar',
+        data: {
+            labels: {{ trend_labels | tojson }},
+            datasets: [{
+                label: {{ _('Attempts') | tojson }},
+                data: {{ trend_volumes | tojson }},
+                backgroundColor: 'rgba(111, 66, 193, 0.72)'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            rtl: isRtl,
+            plugins: { legend: { labels: { color: c.text } } },
+            scales: {
+                x: { ticks: { color: c.text }, grid: { color: c.grid } },
+                y: { beginAtZero: true, ticks: { precision: 0, color: c.text }, grid: { color: c.grid } }
+            }
+        }
+    }));
+
+    registerChart('scoreDistHistChart', (c) => ({
+        type: 'bar',
+        data: {
+            labels: {{ score_dist_labels | tojson }},
+            datasets: [{
+                label: {{ _('Attempts') | tojson }},
+                data: {{ score_dist_values | tojson }},
+                backgroundColor: ['#dc3545', '#fd7e14', '#0dcaf0', '#198754']
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            rtl: isRtl,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: c.text }, grid: { color: c.grid } },
+                y: { beginAtZero: true, ticks: { precision: 0, color: c.text }, grid: { color: c.grid } }
+            }
+        }
+    }));
+
+    registerChart('cohortCompareChart', (c) => ({
+        type: 'bar',
+        data: {
+            labels: {{ cohort_labels | tojson }},
+            datasets: [{
+                label: ({{ _('Average Score') | tojson }} + ' (%)'),
+                data: {{ cohort_avg_scores | tojson }},
+                backgroundColor: 'rgba(32, 201, 151, 0.75)'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            rtl: isRtl,
+            plugins: { legend: { labels: { color: c.text } } },
+            scales: {
+                x: { ticks: { color: c.text }, grid: { color: c.grid } },
+                y: { beginAtZero: true, max: 100, ticks: { color: c.text }, grid: { color: c.grid } }
+            }
+        }
+    }));
+
+    {% if is_admin_view %}
+    registerChart('deptCompareChart', (c) => ({
+        type: 'bar',
+        data: {
+            labels: {{ dept_chart_labels | tojson }},
+            datasets: [{
+                label: ({{ _('Department Avg') | tojson }} + ' (%)'),
+                data: {{ dept_chart_avgs | tojson }},
+                backgroundColor: 'rgba(255, 193, 7, 0.78)'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            rtl: isRtl,
+            plugins: { legend: { labels: { color: c.text } } },
+            scales: {
+                x: { ticks: { color: c.text }, grid: { color: c.grid } },
+                y: { beginAtZero: true, max: 100, ticks: { color: c.text }, grid: { color: c.grid } }
+            }
+        }
+    }));
+    {% endif %}
+
+    window._registerStatsChart = registerChart;
+
+    const obs = new MutationObserver(() => {
+        const c = getThemeColors();
+        chartInstances.forEach(entry => applyTheme(entry, c));
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+})();
+
+function setStatsQueryParam(key, val) {
+    const url = new URL(window.location.href);
+    url.searchParams.set(key, val);
+    window.location.href = url.toString();
+}
+
+function switchStatsTab(evt, tabName) {
+    if (evt) evt.preventDefault();
+    const ov = document.getElementById('statsOverviewPane');
+    const qi = document.getElementById('statsQuestionsPane');
+    if (ov && qi) {
+        ov.classList.toggle('d-none', tabName === 'questions');
+        qi.classList.toggle('d-none', tabName !== 'questions');
+        const links = document.querySelectorAll('#statsMainTabs .nav-link');
+        if (links.length >= 2) {
+            links[0].classList.toggle('active', tabName !== 'questions');
+            links[1].classList.toggle('active', tabName === 'questions');
+        }
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tabName);
+        window.history.replaceState({}, '', url.toString());
+        return false;
+    }
+    setStatsQueryParam('tab', tabName);
+    return false;
+}
+</script>
+{% endmacro %}

@@ -347,13 +347,29 @@
             </div>
 
             <div class="col-lg-8">
-                <div class="row g-3">
+                {% if missing_ku_subject_ids is defined and missing_ku_subject_ids %}
+                <div class="d-flex justify-content-end mb-2">
+                    <button type="button" id="adminNeedsTransBtn" class="btn btn-sm btn-outline-warning fw-bold"
+                        onclick="toggleSubjectTransFilter('adminSubjectsGrid', this)">
+                        <i class="fas fa-language me-1"></i>{{ _('Needs Translation') }} ({{ missing_ku_subject_ids|length }})
+                    </button>
+                </div>
+                {% endif %}
+                <div class="row g-3" id="adminSubjectsGrid">
                     {% for sub in subjects %}
-                    <div class="col-md-6">
+                    {% set sub_missing_ku = (missing_ku_subject_ids is defined and sub.id in missing_ku_subject_ids) %}
+                    <div class="col-md-6 subject-card-col" data-missing-ku="{{ '1' if sub_missing_ku else '0' }}">
                         <div class="card h-100 shadow-sm">
                             <div class="card-body d-flex flex-column">
                                 <div class="d-flex justify-content-between align-items-start mb-2 gap-1 flex-wrap">
-                                    <h5 class="card-title text-truncate mb-0" title="{{ sub.display_name(cur_lang) }}">{{ sub.display_name(cur_lang) }}</h5>
+                                    <div>
+                                        <h5 class="card-title text-truncate mb-0" title="{{ sub.display_name(cur_lang) }}">{{ sub.display_name(cur_lang) }}</h5>
+                                        {% if sub_missing_ku %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle mt-1" style="font-size: 0.68rem;">
+                                            <i class="fas fa-language me-1"></i>{{ _('Missing KU') }}
+                                        </span>
+                                        {% endif %}
+                                    </div>
                                     <div class="d-flex flex-wrap gap-1">
                                         {% if sub.teacher_assignments %}
                                             {% for assign in sub.teacher_assignments %}
@@ -841,6 +857,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 });
+function toggleSubjectTransFilter(gridId, btnEl) {
+    const active = btnEl.dataset.filtering === '1';
+    btnEl.dataset.filtering = active ? '0' : '1';
+    btnEl.classList.toggle('btn-warning', !active);
+    btnEl.classList.toggle('btn-outline-warning', active);
+    document.querySelectorAll(`#${gridId} .subject-card-col`).forEach(col => {
+        col.classList.toggle('d-none', !active && col.dataset.missingKu !== '1');
+    });
+}
 </script>
 
 <style>

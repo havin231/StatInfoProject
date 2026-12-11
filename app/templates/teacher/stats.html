@@ -4,6 +4,7 @@
 
 {% block content %}
 {% set cur_lang = get_locale().language %}
+{% from 'analytics/_stats_macros.html' import render_stats_tab_bar, render_trends_and_cohorts, render_question_insights, render_stats_charts_script %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
         <h1 class="h3 fw-bold mb-1">
@@ -19,8 +20,17 @@
     </a>
 </div>
 
+{{ render_stats_tab_bar(
+    active_tab,
+    question_insights|length,
+    url_for('analytics.teacher_stats', tab='overview', teacher_id=inspected_teacher.id if inspected_teacher else None),
+    url_for('analytics.teacher_stats', tab='questions', teacher_id=inspected_teacher.id if inspected_teacher else None)
+) }}
+
+<div id="statsOverviewPane" class="{{ 'd-none' if active_tab == 'questions' else '' }}">
 <!-- SUBJECT VIEW ORGANIZER BAR (Teacher's own view only) -->
 <form method="GET" action="{{ url_for('analytics.teacher_stats') }}" class="card shadow-sm mb-4 card-accent">
+    <input type="hidden" name="granularity" value="{{ granularity }}">
     {% if inspected_teacher %}<input type="hidden" name="teacher_id" value="{{ inspected_teacher.id }}">{% endif %}
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -251,17 +261,39 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{{ render_trends_and_cohorts(
+    granularity, trend_labels, trend_avg_scores, trend_pass_rates, trend_volumes,
+    score_dist_labels, score_dist_values, cohort_labels, cohort_avg_scores,
+    cohort_attempts, cohort_mode, dept_chart_labels, dept_chart_avgs, is_admin_view=false
+) }}
+</div>
+
+<div id="statsQuestionsPane" class="{{ '' if active_tab == 'questions' else 'd-none' }}">
+{{ render_question_insights(
+    question_insights, all_subjects, qi_pages, qi_private_exams,
+    q_subject_id, q_page_id, q_private_exam_id,
+    url_for('analytics.teacher_stats'), export_url=none,
+    inspected_teacher=inspected_teacher, cur_lang=cur_lang
+) }}
+</div>
+
+{{ render_stats_charts_script(
+    trend_labels, trend_avg_scores, trend_pass_rates, trend_volumes,
+    score_dist_labels, score_dist_values, cohort_labels, cohort_avg_scores,
+    dept_chart_labels, dept_chart_avgs, is_admin_view=false
+) }}
 <script>
-    new Chart(document.getElementById('tBarChart'), {
-        type: 'bar',
-        data: { labels: {{ chart_labels | tojson }}, datasets: [{ label: '{{ _("Average Score") }} (%)', data: {{ chart_values | tojson }}, backgroundColor: 'rgba(13, 110, 253, 0.7)' }] },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
-    });
-    new Chart(document.getElementById('tPieChart'), {
-        type: 'doughnut',
-        data: { labels: ['{{ _("Passed") }}', '{{ _("Failed") }}'], datasets: [{ data: [{{ pass_count }}, {{ fail_count }}], backgroundColor: ['#198754', '#dc3545'] }] },
-        options: { responsive: true, maintainAspectRatio: false }
-    });
+    if (window._registerStatsChart) {
+        window._registerStatsChart('tBarChart', (c) => ({
+            type: 'bar',
+            data: { labels: {{ chart_labels | tojson }}, datasets: [{ label: '{{ _("Average Score") }} (%)', data: {{ chart_values | tojson }}, backgroundColor: 'rgba(13, 110, 253, 0.7)' }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { color: c.grid } }, y: { beginAtZero: true, max: 100, ticks: { color: c.text }, grid: { color: c.grid } } } }
+        }));
+        window._registerStatsChart('tPieChart', (c) => ({
+            type: 'doughnut',
+            data: { labels: ['{{ _("Passed") }}', '{{ _("Failed") }}'], datasets: [{ data: [{{ pass_count }}, {{ fail_count }}], backgroundColor: ['#198754', '#dc3545'] }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } } }
+        }));
+    }
 </script>
 {% endblock %}

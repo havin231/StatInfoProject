@@ -280,6 +280,325 @@ def _compute_learning_and_weak_stats(subject_ids, lang='en', include_student_det
     }
 
 
+def _compute_question_insights(subject_ids, lang='en', q_subject_id=None, q_page_id=None, q_private_exam_id=None):
+    """Compute per-question difficulty (Easy/Medium/Hard from 1+ attempt) & A/B/C/D distractor stats."""
+    if not subject_ids:
+        return {
+            'question_insights': [],
+            'qi_pages': [],
+            'qi_private_exams': [],
+            'q_subject_id': q_subject_id,
+            'q_page_id': q_page_id,
+            'q_private_exam_id': q_private_exam_id,
+        }
+
+    qi_pages = (
+        Page.query.options(joinedload(Page.subject))
+        .filter(Page.subject_id.in_(subject_ids))
+        .order_by(Page.title.asc())
+        .all()
+    )
+    qi_private_exams = (
+        PrivateExam.query.options(joinedload(PrivateExam.subject))
+        .filter(PrivateExam.subject_id.in_(subject_ids))
+        .order_by(PrivateExam.title.asc())
+        .all()
+    )
+
+    target_sids = [q_subject_id] if (q_subject_id and q_subject_id in subject_ids) else subject_ids
+    ans_query = (
+        db.session.query(ExamAttemptAnswer, ExamResult)
+        .join(ExamResult, ExamAttemptAnswer.exam_result_id == ExamResult.id)
+        .filter(ExamResult.subject_id.in_(target_sids))
+    )
+    if q_private_exam_id:
+        ans_query = ans_query.filter(ExamResult.private_exam_id == q_private_exam_id)
+
+    pairs = ans_query.all()
+    pub_qids = {ans.question_id for ans, _res in pairs if ans.question_id}
+    priv_qids = {ans.private_question_id for ans, _res in pairs if ans.private_question_id}
+
+    pub_map = (
+        {
+            q.id: q
+            for q in Question.query.options(joinedload(Question.subject), joinedload(Question.page))
+            .filter(Question.id.in_(list(pub_qids)))
+            .all()
+        }
+        if pub_qids else {}
+    )
+    priv_map = (
+        {
+            pq.id: pq
+            for pq in PrivateQuestion.query.options(joinedload(PrivateQuestion.subject))
+            .filter(PrivateQuestion.id.in_(list(priv_qids)))
+            .all()
+        }
+        if priv_qids else {}
+    )
+    priv_exam_map = {pe.id: pe for pe in qi_private_exams}
+
+    buckets = {}
+    for ans, res in pairs:
+        if ans.question_id and ans.question_id in pub_map:
+            q_obj = pub_map[ans.question_id]
+            if q_page_id and q_obj.page_id != q_page_id and res.page_id != q_page_id:
+                continue
+            key = ('public', q_obj.id)
+            source_type = 'public'
+            context_label = q_obj.page.display_title(lang) if q_obj.page else _('Final Exam')
+        elif ans.private_question_id and ans.private_question_id in priv_map:
+            if q_page_id:
+                continue
+            q_obj = priv_map[ans.private_question_id]
+            key = ('private', q_obj.id)
+            source_type = 'private'
+            pe_obj = priv_exam_map.get(res.private_exam_id) if res.private_exam_id else None
+            context_label = pe_obj.display_title(lang) if pe_obj else _('Hidden Exam')
+        else:
+            continue
+
+        b = buckets.setdefault(key, {
+            'question': q_obj,
+            'source_type': source_type,
+            'subject_name': q_obj.subject.display_name(lang) if q_obj.subject else '',
+            'context_label': context_label,
+            'attempts': 0,
+            'correct': 0,
+            'opt_counts': {'A': 0, 'B': 0, 'C': 0, 'D': 0, 'blank': 0},
+        })
+        b['attempts'] += 1
+        if ans.is_correct:
+            b['correct'] += 1
+        sel = (ans.selected_option or '').strip().upper()
+        if sel in ('A', 'B', 'C', 'D'):
+            b['opt_counts'][sel] += 1
+        else:
+            b['opt_counts']['blank'] += 1
+
+    insights = []
+    for _key, b in buckets.items():
+        att = b['attempts']
+        if att < 1:
+            continue
+        q_obj = b['question']
+        correct_pct = round((b['correct'] / att) * 100, 1)
+        if correct_pct >= 70.0:
+            diff_level = 'easy'
+            diff_label = _('Easy')
+        elif correct_pct >= 40.0:
+            diff_level = 'medium'
+            diff_label = _('Medium')
+        else:
+            diff_level = 'hard'
+            diff_label = _('Hard')
+
+        opt_pcts = {
+            opt: round((b['opt_counts'][opt] / att) * 100, 1)
+            for opt in ('A', 'B', 'C', 'D')
+        }
+        wrong_opts = [
+            (opt, b['opt_counts'][opt], opt_pcts[opt])
+            for opt in ('A', 'B', 'C', 'D')
+            if opt != q_obj.correct_answer and b['opt_counts'][opt] > 0
+        ]
+        wrong_opts.sort(key=lambda t: (-t[1], t[0]))
+        top_distractor = wrong_opts[0][0] if wrong_opts else None
+        top_distractor_pct = wrong_opts[0][2] if wrong_opts else 0.0
+
+        insights.append({
+            'id': q_obj.id,
+            'question': q_obj,
+            'source_type': b['source_type'],
+            'subject_name': b['subject_name'],
+            'context_label': b['context_label'],
+            'attempts': att,
+            'correct_count': b['correct'],
+            'correct_pct': correct_pct,
+            'difficulty': diff_level,
+            'difficulty_label': diff_label,
+            'opt_counts': b['opt_counts'],
+            'opt_pcts': opt_pcts,
+            'top_distractor': top_distractor,
+            'top_distractor_pct': top_distractor_pct,
+        })
+
+    insights.sort(key=lambda x: (x['correct_pct'], -x['attempts']))
+    return {
+        'question_insights': insights,
+        'qi_pages': qi_pages,
+        'qi_private_exams': qi_private_exams,
+        'q_subject_id': q_subject_id,
+        'q_page_id': q_page_id,
+        'q_private_exam_id': q_private_exam_id,
+    }
+
+
+def _compute_trend_and_cohort_charts(results, lang='en', granularity='weekly', include_teacher_cohorts=False):
+    """Build Daily/Weekly/Monthly/All-Time trend datasets, score histogram, and cohort comparison charts."""
+    gran = (granularity or 'weekly').strip().lower()
+    if gran not in ('daily', 'weekly', 'monthly', 'all'):
+        gran = 'weekly'
+
+    now_d = datetime.utcnow().date()
+    bucket_keys = []
+    bucket_labels = []
+
+    def _add_months(ym_year, ym_month, delta):
+        idx = ym_year * 12 + (ym_month - 1) + delta
+        return idx // 12, (idx % 12) + 1
+
+    if gran == 'daily':
+        for offset in range(29, -1, -1):
+            d = now_d - timedelta(days=offset)
+            bucket_keys.append(d.strftime('%Y-%m-%d'))
+            bucket_labels.append(d.strftime('%m-%d'))
+        def _key_fn(dt):
+            return dt.date().strftime('%Y-%m-%d')
+    elif gran == 'weekly':
+        cur_mon = now_d - timedelta(days=now_d.weekday())
+        for w_off in range(11, -1, -1):
+            wk = cur_mon - timedelta(weeks=w_off)
+            iso = wk.isocalendar()
+            bucket_keys.append(f"{iso[0]}-W{iso[1]:02d}")
+            bucket_labels.append(wk.strftime('%m/%d'))
+        def _key_fn(dt):
+            d = dt.date()
+            mon = d - timedelta(days=d.weekday())
+            iso = mon.isocalendar()
+            return f"{iso[0]}-W{iso[1]:02d}"
+    else:
+        # monthly (last 12m) OR all (every month spanned by results)
+        if gran == 'all':
+            dated = [r.date_submitted for r in results if r.date_submitted]
+            if dated:
+                min_dt = min(dated)
+                max_dt = max(max(dated), datetime.utcnow())
+                cur_y, cur_m = min_dt.year, min_dt.month
+                end_idx = max_dt.year * 12 + (max_dt.month - 1)
+                while (cur_y * 12 + (cur_m - 1)) <= end_idx:
+                    ym = f"{cur_y:04d}-{cur_m:02d}"
+                    bucket_keys.append(ym)
+                    bucket_labels.append(ym)
+                    cur_y, cur_m = _add_months(cur_y, cur_m, 1)
+            else:
+                for offset in range(5, -1, -1):
+                    y, m = _add_months(now_d.year, now_d.month, -offset)
+                    ym = f"{y:04d}-{m:02d}"
+                    bucket_keys.append(ym)
+                    bucket_labels.append(ym)
+        else:
+            for offset in range(11, -1, -1):
+                y, m = _add_months(now_d.year, now_d.month, -offset)
+                ym = f"{y:04d}-{m:02d}"
+                bucket_keys.append(ym)
+                bucket_labels.append(ym)
+        def _key_fn(dt):
+            return dt.strftime('%Y-%m')
+
+    buckets = {k: [] for k in bucket_keys}
+    dist_bins = [0, 0, 0, 0]  # 0-49, 50-69, 70-89, 90-100
+    for r in results:
+        sc = int(r.score or 0)
+        if sc < 50:
+            dist_bins[0] += 1
+        elif sc < 70:
+            dist_bins[1] += 1
+        elif sc < 90:
+            dist_bins[2] += 1
+        else:
+            dist_bins[3] += 1
+        if r.date_submitted:
+            k = _key_fn(r.date_submitted)
+            if k in buckets:
+                buckets[k].append(sc)
+
+    trend_avg_scores = []
+    trend_pass_rates = []
+    trend_volumes = []
+    for k in bucket_keys:
+        vals = buckets[k]
+        if vals:
+            trend_avg_scores.append(round(sum(vals) / len(vals), 1))
+            trend_pass_rates.append(round((sum(1 for v in vals if v >= 50) / len(vals)) * 100, 1))
+            trend_volumes.append(len(vals))
+        else:
+            trend_avg_scores.append(None)
+            trend_pass_rates.append(None)
+            trend_volumes.append(0)
+
+    # Cohort Comparison: Departments across student attempts + optional Teacher Roster Cohorts (Admin only)
+    dept_map = {}
+    for r in results:
+        if r.student_record:
+            d_lbl = r.student_record.display_department(lang) or _('Unspecified')
+            dept_map.setdefault(d_lbl, []).append(int(r.score or 0))
+    dept_sorted = sorted(dept_map.items(), key=lambda kv: (-round(sum(kv[1]) / len(kv[1]), 1), kv[0]))
+    dept_chart_labels = [kv[0] for kv in dept_sorted]
+    dept_chart_avgs = [round(sum(kv[1]) / len(kv[1]), 1) for kv in dept_sorted]
+    dept_chart_attempts = [len(kv[1]) for kv in dept_sorted]
+
+    cohort_labels = list(dept_chart_labels)
+    cohort_avg_scores = list(dept_chart_avgs)
+    cohort_attempts = list(dept_chart_attempts)
+    cohort_mode = 'department'
+
+    if include_teacher_cohorts:
+        cohort_mode = 'teacher'
+        st_links = (
+            StudentTeacher.query
+            .options(joinedload(StudentTeacher.teacher), joinedload(StudentTeacher.student))
+            .all()
+        )
+        t_names = {}
+        stu_to_teachers = {}
+        guest_to_teachers = {}
+        for lk in st_links:
+            if not lk.teacher:
+                continue
+            t_names[lk.teacher_id] = lk.teacher.display_name(lang)
+            stu_to_teachers.setdefault(lk.student_id, set()).add(lk.teacher_id)
+            if lk.student and lk.student.linked_guest_account_id:
+                guest_to_teachers.setdefault(lk.student.linked_guest_account_id, set()).add(lk.teacher_id)
+
+        t_scores = {tid: [] for tid in t_names}
+        for r in results:
+            matched_tids = set()
+            if r.student_record_id and r.student_record_id in stu_to_teachers:
+                matched_tids.update(stu_to_teachers[r.student_record_id])
+            elif r.guest_account_id and r.guest_account_id in guest_to_teachers:
+                matched_tids.update(guest_to_teachers[r.guest_account_id])
+            for tid in matched_tids:
+                t_scores[tid].append(int(r.score or 0))
+
+        t_rows = [
+            (t_names[tid], round(sum(scs) / len(scs), 1), len(scs))
+            for tid, scs in t_scores.items()
+            if scs
+        ]
+        t_rows.sort(key=lambda x: (-x[1], -x[2]))
+        cohort_labels = [x[0] for x in t_rows]
+        cohort_avg_scores = [x[1] for x in t_rows]
+        cohort_attempts = [x[2] for x in t_rows]
+
+    return {
+        'granularity': gran,
+        'trend_labels': bucket_labels,
+        'trend_avg_scores': trend_avg_scores,
+        'trend_pass_rates': trend_pass_rates,
+        'trend_volumes': trend_volumes,
+        'score_dist_labels': ['0–49%', '50–69%', '70–89%', '90–100%'],
+        'score_dist_values': dist_bins,
+        'cohort_mode': cohort_mode,
+        'cohort_labels': cohort_labels,
+        'cohort_avg_scores': cohort_avg_scores,
+        'cohort_attempts': cohort_attempts,
+        'dept_chart_labels': dept_chart_labels,
+        'dept_chart_avgs': dept_chart_avgs,
+        'dept_chart_attempts': dept_chart_attempts,
+    }
+
+
 @analytics.route('/teacher/stats')
 @login_required
 def teacher_stats():
@@ -318,6 +637,21 @@ def teacher_stats():
     student_rows = _student_stats_rows(my_students, results)
     learning_stats = _compute_learning_and_weak_stats(active_ids, lang, include_student_details=False)
 
+    active_tab = (request.args.get('tab') or 'overview').strip().lower()
+    if active_tab not in ('overview', 'questions'):
+        active_tab = 'overview'
+    granularity = request.args.get('granularity', 'weekly')
+    q_subject_id = request.args.get('q_subject_id', type=int)
+    q_page_id = request.args.get('q_page_id', type=int)
+    q_private_exam_id = request.args.get('q_private_exam_id', type=int)
+
+    trend_cohort = _compute_trend_and_cohort_charts(
+        results, lang=lang, granularity=granularity, include_teacher_cohorts=False
+    )
+    question_analytics = _compute_question_insights(
+        active_ids, lang=lang, q_subject_id=q_subject_id, q_page_id=q_page_id, q_private_exam_id=q_private_exam_id
+    )
+
     return render_template(
         'teacher/stats.html',
         all_subjects=teacher_subjects,
@@ -325,8 +659,11 @@ def teacher_stats():
         results=results,
         student_rows=student_rows,
         inspected_teacher=target_teacher if target_teacher.id != current_user.id else None,
+        active_tab=active_tab,
         **payload,
-        **learning_stats
+        **learning_stats,
+        **trend_cohort,
+        **question_analytics,
     )
 
 
@@ -401,6 +738,21 @@ def _filtered_admin_results_and_context():
     student_rows = _student_stats_rows(all_students, filtered_results)
     learning_stats = _compute_learning_and_weak_stats(active_ids, lang, include_student_details=True)
 
+    active_tab = (request.args.get('tab') or 'overview').strip().lower()
+    if active_tab not in ('overview', 'questions'):
+        active_tab = 'overview'
+    granularity = request.args.get('granularity', 'weekly')
+    q_subject_id = request.args.get('q_subject_id', type=int)
+    q_page_id = request.args.get('q_page_id', type=int)
+    q_private_exam_id = request.args.get('q_private_exam_id', type=int)
+
+    trend_cohort = _compute_trend_and_cohort_charts(
+        filtered_results, lang=lang, granularity=granularity, include_teacher_cohorts=True
+    )
+    question_analytics = _compute_question_insights(
+        active_ids, lang=lang, q_subject_id=q_subject_id, q_page_id=q_page_id, q_private_exam_id=q_private_exam_id
+    )
+
     # Department averages across student attempts
     dept_buckets = {}
     for r in filtered_results:
@@ -424,8 +776,11 @@ def _filtered_admin_results_and_context():
         'results': filtered_results,
         'student_rows': student_rows,
         'dept_stats': dept_stats,
+        'active_tab': active_tab,
         **payload,
-        **learning_stats
+        **learning_stats,
+        **trend_cohort,
+        **question_analytics,
     }
 
 
@@ -489,6 +844,51 @@ def export_admin_stats():
         s_obj.getvalue(),
         mimetype='text/csv',
         headers={'Content-Disposition': f'attachment;filename=StatInfo_Stats_{ts}.csv'}
+    )
+
+
+@analytics.route('/admin/stats/questions/export')
+@login_required
+def export_admin_question_insights():
+    """Export Admin Question Difficulty & Distractor Analytics as UTF-8 BOM CSV (Admin only)."""
+    if not current_user.is_admin:
+        abort(403)
+    ctx = _filtered_admin_results_and_context()
+    lang = get_locale().language
+
+    s_obj = io.StringIO()
+    s_obj.write('\ufeff')
+    w = csv.writer(s_obj, quoting=csv.QUOTE_ALL)
+    w.writerow([
+        'Source', 'Question_ID', 'Subject', 'Lecture_Or_Exam', 'Question_Text',
+        'Correct_Option', 'Attempts', 'Correct_Count', 'Correct_Pct', 'Difficulty',
+        'Pct_A', 'Pct_B', 'Pct_C', 'Pct_D', 'Top_Distractor', 'Top_Distractor_Pct'
+    ])
+    for item in ctx['question_insights']:
+        q_obj = item['question']
+        w.writerow([
+            'Private' if item['source_type'] == 'private' else 'Public',
+            item['id'],
+            item['subject_name'],
+            item['context_label'],
+            q_obj.get_text(lang) if q_obj else '',
+            q_obj.correct_answer if q_obj else '',
+            item['attempts'],
+            item['correct_count'],
+            item['correct_pct'],
+            item['difficulty'].capitalize(),
+            item['opt_pcts']['A'],
+            item['opt_pcts']['B'],
+            item['opt_pcts']['C'],
+            item['opt_pcts']['D'],
+            item['top_distractor'] or '',
+            item['top_distractor_pct'] if item['top_distractor'] else '',
+        ])
+    ts = datetime.now().strftime('%Y_%m_%d_%H%M')
+    return Response(
+        s_obj.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': f'attachment;filename=StatInfo_Question_Insights_{ts}.csv'}
     )
 
 

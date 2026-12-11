@@ -10,11 +10,19 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.12 (2026-12-11)
+- **Current Version:** 0.9.13 (2026-12-11)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.13)
+- **Phase 3 — Teacher Productivity & Deep Analytics (Zero DB Migration Required, 41 Models, 38 CSVs)**:
+  - **#5 Question Difficulty & Distractor Analytics (`app/routes/analytics.py`, `app/templates/analytics/_stats_macros.html`, `teacher/stats.html`, `admin/stats.html`)**: Added `_compute_question_insights()` aggregating `ExamAttemptAnswer` across public exams, lecture quizzes, and private exams; computes Attempts, `% Correct`, Difficulty (`Easy` >=70%, `Medium` 40–69%, `Hard` <40%, shown immediately from 1+ attempt), A/B/C/D option selection breakdown highlighting Top Distractor (`Top Wrong`), and Question Insights tab filters (`q_subject_id`, `q_page_id`, `q_private_exam_id`) plus Admin-only UTF-8-SIG export `GET /admin/stats/questions/export`.
+  - **#14 Cohort & Score-Trend Analytics Charts (`app/routes/analytics.py`, `app/templates/analytics/_stats_macros.html`)**: Added `_compute_trend_and_cohort_charts()` supporting `Daily (30d)` | `Weekly (12w)` | `Monthly (12m)` | `All Time` toggle with Average Score & Pass Rate trend, Activity Volume, 4-bin Score Distribution Histogram (`0–49%`, `50–69%`, `70–89%`, `90–100%`), Department Cohort comparison, and Admin-only Teacher Roster Cohort comparison, with CSS-variable dark-mode auto-retheming and RTL Chart.js labels.
+  - **#6 Side-by-Side EN/KU Translation Editor (`app/static/js/bilingual_editor.js`, `components.css`, `teacher/builder.html`, `admin/edit_about.html`, `teacher/dashboard.html`, `admin_dashboard.html`, `subject.html`)**: Added desktop Tabbed/Side-by-Side layout toggles (<992px auto-tabbed), proportional TinyMCE `Sync Scroll`, **Copy EN → KU** / **Copy KU → EN** helpers (with overwrite confirm), Question Bank Side-by-Side EN/KU view + **Needs Translation** filter, `_compute_missing_ku_subject_ids()`, and **Missing KU** badges across dashboards & lectures.
+  - **#7 Bulk Student Import via CSV/Excel & Printable Login Slips (`app/routes/teacher.py`, `teacher/students.html`, `student_import_preview.html`, `student_login_slips.html`)**: Added memory-only `.csv`/`.xlsx` parsing (`GET /staff/students/import/template`, `POST /staff/students/import/preview`, `POST /staff/students/import/confirm`), duplicate/error validation, automatic Guest promotion (preserving 8-char code & exam history) and existing Student linking, optional welcome emails (unchecked by default when >50 rows), `students_bulk_imported` audit log, cuttable A4 Printable Login Slips (`/staff/students/import/slips/<token>`), and CSV code download (`/csv`).
+  - **Kurdish Localization & Verification (`app/translations/ku/`, `tests/test_v0913_phase3.py`)**: Translated all new Sorani Kurdish strings (0 missing, 0 fuzzy, compiled `messages.mo`) and added `tests/test_v0913_phase3.py` (**93/93 tests passing**).
 
 ## RECENT CHANGES (v0.9.12)
 - **Phase 2 — Assessment & Learning Loop (`6c9ff44420fd_phase2_v0912_learning_loop.py`, 41 SQLAlchemy Models, 38 CSVs)**:

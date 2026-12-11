@@ -105,31 +105,75 @@
                 <form method="POST" action="{{ url_for('analytics.edit_about', section=section) }}" id="siteInfoForm" novalidate>
                     {{ form.hidden_tag() }}
                     <input type="hidden" name="section" value="{{ section }}">
+                    {% set cur_lang = get_locale().language %}
 
-                    <!-- Title Field -->
-                    <div class="mb-3">
-                        {{ form.title.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.title(class="form-control form-control-lg") }}
+                    <!-- BILINGUAL TRANSLATION TOOLBAR -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span id="cmsMissingKuBadge" class="badge bg-warning text-dark {{ '' if (not (form.title_kurdish.data or '')|trim or not (form.content_kurdish.data or '')|trim) else 'd-none' }}">
+                                <i class="fas fa-language me-1"></i>{{ _('Missing KU Translation') }}
+                            </span>
+                            <div class="btn-group btn-group-sm d-none d-lg-inline-flex" role="group">
+                                <button type="button" class="btn btn-primary" id="cmsLayoutTabbedBtn">
+                                    <i class="fas fa-folder me-1"></i>{{ _('Tabbed') }}
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" id="cmsLayoutSideBtn">
+                                    <i class="fas fa-columns me-1"></i>{{ _('Side-by-Side') }}
+                                </button>
+                            </div>
+                            <label id="cmsSyncScrollWrap" class="form-check form-switch small mb-0 d-none ms-1">
+                                <input class="form-check-input" type="checkbox" id="cmsSyncScrollCheck" checked>
+                                <span class="form-check-label text-muted">{{ _('Sync Scroll') }}</span>
+                            </label>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window._cmsCopyDir('en2ku')">
+                                <i class="fas fa-arrow-right me-1"></i>{{ _('Copy EN → KU') }}
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window._cmsCopyDir('ku2en')">
+                                <i class="fas fa-arrow-left me-1"></i>{{ _('Copy KU → EN') }}
+                            </button>
+                        </div>
                     </div>
 
-                    <!-- Title Field (Kurdish) -->
-                    <div class="mb-3">
-                        {{ form.title_kurdish.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.title_kurdish(class="form-control form-control-lg", dir="rtl") }}
-                    </div>
+                    <ul class="nav nav-pills nav-fill mb-3 p-1 rounded border bg-body-tertiary" id="cmsTabNav" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link {{ 'active' if cur_lang != 'ku' else '' }} fw-bold" id="cmsTabEnBtn"
+                                data-bs-toggle="pill" data-bs-target="#cmsPaneEn" type="button" role="tab">
+                                <i class="fas fa-language me-1"></i>{{ _('English Content') }}
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link {{ 'active' if cur_lang == 'ku' else '' }} fw-bold" id="cmsTabKuBtn"
+                                data-bs-toggle="pill" data-bs-target="#cmsPaneKu" type="button" role="tab">
+                                <i class="fas fa-language me-1"></i>{{ _('Kurdish Content (کوردی)') }}
+                            </button>
+                        </li>
+                    </ul>
 
-                    <!-- Content Editor (English) -->
-                    <div class="mb-4">
-                        {{ form.content.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.content(id="content", class="form-control", rows="12") }}
-                    </div>
-
-                    <!-- Content Editor (Kurdish) -->
-                    <div class="mb-4">
-                        {{ form.content_kurdish.label(class="form-label fw-bold text-muted small text-uppercase") }}
-                        {{ form.content_kurdish(id="content_kurdish", class="form-control", rows="12") }}
-                        <div class="form-text small text-muted">
-                            <i class="fas fa-info-circle me-1"></i>{{ _('Leave empty if Kurdish translation is not available.') }}
+                    <div class="tab-content" id="cmsTabContent">
+                        <div class="tab-pane fade {{ 'show active' if cur_lang != 'ku' else '' }}" id="cmsPaneEn" role="tabpanel">
+                            <div class="mb-3">
+                                {{ form.title.label(class="form-label fw-bold text-muted small text-uppercase") }}
+                                {{ form.title(id="title", class="form-control form-control-lg") }}
+                            </div>
+                            <div class="mb-3">
+                                {{ form.content.label(class="form-label fw-bold text-muted small text-uppercase") }}
+                                {{ form.content(id="content", class="form-control", rows="12") }}
+                            </div>
+                        </div>
+                        <div class="tab-pane fade {{ 'show active' if cur_lang == 'ku' else '' }}" id="cmsPaneKu" role="tabpanel">
+                            <div class="mb-3">
+                                {{ form.title_kurdish.label(class="form-label fw-bold text-muted small text-uppercase") }}
+                                {{ form.title_kurdish(id="title_kurdish", class="form-control form-control-lg", dir="rtl") }}
+                            </div>
+                            <div class="mb-3">
+                                {{ form.content_kurdish.label(class="form-label fw-bold text-muted small text-uppercase") }}
+                                {{ form.content_kurdish(id="content_kurdish", class="form-control", rows="12") }}
+                                <div class="form-text small text-muted">
+                                    <i class="fas fa-info-circle me-1"></i>{{ _('Leave empty if Kurdish translation is not available.') }}
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -652,7 +696,35 @@
                 }
             });
         }
+        if (window.initBilingualEditorController) {
+            const cmsCtrl = window.initBilingualEditorController({
+                tabNavId: 'cmsTabNav',
+                tabContentId: 'cmsTabContent',
+                btnTabbedId: 'cmsLayoutTabbedBtn',
+                btnSideId: 'cmsLayoutSideBtn',
+                syncWrapId: 'cmsSyncScrollWrap',
+                syncCheckId: 'cmsSyncScrollCheck',
+                missingBadgeId: 'cmsMissingKuBadge',
+                enTitleId: 'title',
+                kuTitleId: 'title_kurdish',
+                enBodyId: 'content',
+                kuBodyId: 'content_kurdish',
+                storageKey: 'statinfo_cms_layout'
+            });
+            window._cmsCopyDir = function (dir) {
+                window.copyBilingualFields({
+                    direction: dir,
+                    enTitleId: 'title',
+                    kuTitleId: 'title_kurdish',
+                    enBodyId: 'content',
+                    kuBodyId: 'content_kurdish',
+                    confirmMsg: {{ _('The target language pane already has text. Overwrite it?') | tojson }},
+                    onUpdated: cmsCtrl.refreshMissingBadge
+                });
+            };
+        }
     });
 </script>
+<script src="{{ url_for('static', filename='js/bilingual_editor.js') }}"></script>
 {% endif %}
 {% endblock %}

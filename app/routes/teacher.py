@@ -1,4 +1,12 @@
-from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify
+import csv
+import io
+import json
+import os
+import re
+import secrets
+from datetime import datetime, date, timedelta
+
+from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify, Response, current_app
 from flask_babel import gettext as _
 from flask_login import login_required, current_user
 from sqlalchemy import or_
@@ -29,11 +37,56 @@ from app.email_service import (
 teacher = Blueprint('teacher', __name__)
 
 
+def _compute_missing_ku_subject_ids(subjects):
+    """Return set of subject IDs missing Kurdish fields on the Subject, any Lecture, or any Question."""
+    if not subjects:
+        return set()
+    sids = [s.id for s in subjects]
+    missing = {
+        s.id for s in subjects
+        if not (s.name_kurdish or '').strip() or not (s.description_kurdish or '').strip()
+    }
+    remaining = [sid for sid in sids if sid not in missing]
+    if remaining:
+        missing.update(
+            pid[0] for pid in db.session.query(Page.subject_id).filter(
+                Page.subject_id.in_(remaining),
+                or_(
+                    Page.title_kurdish == None,
+                    Page.title_kurdish == '',
+                    Page.content_body_kurdish == None,
+                    Page.content_body_kurdish == '',
+                ),
+            ).distinct().all()
+        )
+    remaining = [sid for sid in sids if sid not in missing]
+    if remaining:
+        missing.update(
+            qid[0] for qid in db.session.query(Question.subject_id).filter(
+                Question.subject_id.in_(remaining),
+                or_(
+                    Question.question_text_kurdish == None,
+                    Question.question_text_kurdish == '',
+                    Question.option_a_kurdish == None,
+                    Question.option_a_kurdish == '',
+                    Question.option_b_kurdish == None,
+                    Question.option_b_kurdish == '',
+                    Question.option_c_kurdish == None,
+                    Question.option_c_kurdish == '',
+                    Question.option_d_kurdish == None,
+                    Question.option_d_kurdish == '',
+                ),
+            ).distinct().all()
+        )
+    return missing
+
+
 def _build_teacher_dashboard_context(target_user, view_as_admin=False):
     """Build identical Teacher Dashboard context for both the teacher and Admin inspector."""
     assignments = SubjectTeacher.query.filter_by(teacher_id=target_user.id).all()
     assigned_subjects = [a.subject for a in assignments if a.subject]
     assignment_map = {a.subject_id: a for a in assignments}
+    missing_ku_subject_ids = _compute_missing_ku_subject_ids(assigned_subjects)
 
     # Dashboard small notification box shows ONLY unread notifications
     teacher_notifications = TeacherNotification.query.filter_by(
@@ -50,6 +103,7 @@ def _build_teacher_dashboard_context(target_user, view_as_admin=False):
 
     return dict(
         subjects=assigned_subjects,
+        missing_ku_subject_ids=missing_ku_subject_ids,
         assignment_map=assignment_map,
         teacher_notifications=teacher_notifications,
         total_notifications_count=total_notifications_count,
@@ -127,6 +181,7 @@ def teacher_dashboard():
         return render_template(
             'admin_dashboard.html',
             subjects=all_global_subjects,
+            missing_ku_subject_ids=_compute_missing_ku_subject_ids(all_global_subjects),
             teachers=all_staff_members,
             subject_form=subject_creation_form,
             teacher_form=new_teacher_form,
@@ -1111,7 +1166,7 @@ def _notify_student_new_teachers(student_obj, added_teachers, actor_user):
     })
 
 
-def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_ku='', bio_en=None, bio_ku=None):
+def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_ku='', bio_en=None, bio_ku=None, send_email=True):
     """Shared logic: attach an existing Student or promote a Guest to Student for target_teachers."""
     was_guest = not bool(account_obj.is_student)
     account_obj.is_student = True
@@ -1132,10 +1187,11 @@ def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_k
 
     db.session.commit()
 
-    if was_guest:
-        _notify_guest_promoted(account_obj, target_teachers, current_user)
-    elif added_teachers:
-        _notify_student_new_teachers(account_obj, added_teachers, current_user)
+    if send_email:
+        if was_guest:
+            _notify_guest_promoted(account_obj, target_teachers, current_user)
+        elif added_teachers:
+            _notify_student_new_teachers(account_obj, added_teachers, current_user)
 
     return was_guest, added_teachers
 
@@ -1713,4 +1769,487 @@ def assign_student_guest_link(student_id):
     db.session.commit()
     flash(_('Linked Guest history (%(email)s) to student "%(name)s".', email=guest.email, name=student.name_en), 'success')
     return redirect(url_for('teacher.manage_students'))
+
+
+# ==============================================================================
+# BULK STUDENT IMPORT VIA CSV/EXCEL & PRINTABLE LOGIN SLIPS (v0.9.13)
+# ==============================================================================
+
+_PENDING_IMPORTS_SUBDIR = 'pending_imports'
+
+
+def _get_pending_imports_dir():
+    return os.path.join(current_app.instance_path, _PENDING_IMPORTS_SUBDIR)
+
+
+def _prune_pending_imports(max_age_minutes=30):
+    pdir = _get_pending_imports_dir()
+    if not os.path.isdir(pdir):
+        return
+    cutoff = datetime.utcnow() - timedelta(minutes=max_age_minutes)
+    for fname in os.listdir(pdir):
+        fpath = os.path.join(pdir, fname)
+        try:
+            if os.path.isfile(fpath):
+                mtime = datetime.utcfromtimestamp(os.path.getmtime(fpath))
+                if mtime < cutoff:
+                    os.remove(fpath)
+        except OSError:
+            pass
+
+
+def _norm_import_header(h):
+    return re.sub(r'[^a-z0-9]+', '_', str(h or '').strip().lower()).strip('_')
+
+
+def _parse_import_birth_date(val):
+    if val is None:
+        return date(2002, 1, 1), True
+    if isinstance(val, datetime):
+        return val.date(), True
+    if isinstance(val, date):
+        return val, True
+    s = str(val).strip()
+    if not s:
+        return date(2002, 1, 1), True
+    for fmt in ('%Y-%m-%d', '%Y/%m/%d', '%d/%m/%Y', '%m/%d/%Y'):
+        try:
+            return datetime.strptime(s, fmt).date(), True
+        except ValueError:
+            continue
+    return None, False
+
+
+def _parse_import_gender(val):
+    s = str(val or '').strip().lower()
+    if s in ('m', 'male', 'نێر'):
+        return 'male'
+    if s in ('f', 'female', 'مێ'):
+        return 'female'
+    return 'other'
+
+
+def _extract_raw_student_rows(filename, raw_bytes):
+    lower = (filename or '').lower()
+    rows = []
+    if lower.endswith('.csv'):
+        text = None
+        for enc in ('utf-8-sig', 'utf-8', 'latin-1'):
+            try:
+                text = raw_bytes.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            raise ValueError(_('Unable to decode CSV file encoding.'))
+        reader = csv.DictReader(io.StringIO(text))
+        for raw_row in reader:
+            rows.append({_norm_import_header(k): v for k, v in (raw_row or {}).items() if k is not None})
+    elif lower.endswith('.xlsx') or lower.endswith('.xls'):
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), read_only=True, data_only=True)
+        ws = wb.active
+        it = ws.iter_rows(values_only=True)
+        try:
+            raw_headers = next(it)
+        except StopIteration:
+            return []
+        norm_headers = [_norm_import_header(h) for h in raw_headers]
+        for vals in it:
+            if not vals or all(v is None or str(v).strip() == '' for v in vals):
+                continue
+            row_dict = {}
+            for idx, hdr in enumerate(norm_headers):
+                if hdr and idx < len(vals):
+                    row_dict[hdr] = vals[idx]
+            rows.append(row_dict)
+    else:
+        raise ValueError(_('Unsupported file format. Please upload a .csv or .xlsx file.'))
+    return rows
+
+
+def _pick_alias(row_dict, *aliases):
+    for a in aliases:
+        v = row_dict.get(a)
+        if v is not None and str(v).strip() != '':
+            return str(v).strip()
+    return ''
+
+
+def _parse_and_classify_student_rows(filename, raw_bytes):
+    raw_rows = _extract_raw_student_rows(filename, raw_bytes)
+    preview_rows = []
+    staged_valid_rows = []
+    seen_emails = set()
+
+    for idx, r in enumerate(raw_rows, start=2):
+        raw_email = _pick_alias(r, 'email', 'email_address', 'e_mail')
+        name_en = _pick_alias(r, 'name_en', 'name', 'full_name', 'full_name_en', 'student_name')[:100]
+        name_ku = _pick_alias(r, 'name_ku', 'name_kurdish', 'full_name_ku')[:100]
+        dept_en = _pick_alias(r, 'department_en', 'dept_en', 'department', 'dept')[:100]
+        dept_ku = _pick_alias(r, 'department_ku', 'dept_ku', 'department_kurdish')[:100]
+        bio_en = _pick_alias(r, 'bio_en', 'bio')[:1000]
+        bio_ku = _pick_alias(r, 'bio_ku')[:1000]
+        gender = _parse_import_gender(_pick_alias(r, 'gender', 'sex'))
+        raw_dob = None
+        for dk in ('birth_date', 'birthdate', 'dob', 'date_of_birth'):
+            if dk in r and r[dk] is not None and str(r[dk]).strip() != '':
+                raw_dob = r[dk]
+                break
+        parsed_dob, dob_ok = _parse_import_birth_date(raw_dob)
+
+        if not name_en and name_ku:
+            name_en = name_ku
+        if not name_ku and name_en:
+            name_ku = name_en
+        if not dept_en and dept_ku:
+            dept_en = dept_ku
+        if not dept_ku and dept_en:
+            dept_ku = dept_en
+
+        ok_email, clean_email, email_err = validate_real_email(raw_email, check_mx=False)
+        err_msg = None
+        if not ok_email:
+            err_msg = email_err or _('Invalid email address.')
+        elif not name_en:
+            err_msg = _('Missing student name.')
+        elif not dob_ok:
+            err_msg = _('Invalid birth date (expected YYYY-MM-DD).')
+        elif clean_email in seen_emails:
+            err_msg = _('Duplicate email in uploaded file.')
+
+        existing = find_account_by_email(clean_email) if (ok_email and not err_msg) else None
+        if not err_msg and not existing and not dept_en:
+            err_msg = _('Missing department for new student.')
+
+        if err_msg:
+            preview_rows.append({
+                'row_num': idx,
+                'name_en': name_en or '—',
+                'name_ku': name_ku or '—',
+                'email': raw_email or '—',
+                'department_en': dept_en or '—',
+                'status': 'duplicate_in_file' if clean_email in seen_emails else 'invalid',
+                'existing_code': None,
+                'reason': err_msg,
+            })
+            continue
+
+        seen_emails.add(clean_email)
+        if existing:
+            status = 'attach_student' if existing.is_student else 'promote_guest'
+            existing_code = existing.student_code
+        else:
+            status = 'new'
+            existing_code = None
+
+        row_payload = {
+            'row_num': idx,
+            'name_en': name_en,
+            'name_ku': name_ku,
+            'email': clean_email,
+            'birth_date': parsed_dob.isoformat(),
+            'gender': gender,
+            'department_en': dept_en,
+            'department_ku': dept_ku,
+            'bio_en': bio_en,
+            'bio_ku': bio_ku,
+            'status': status,
+            'existing_code': existing_code,
+        }
+        staged_valid_rows.append(row_payload)
+        preview_rows.append({
+            **row_payload,
+            'reason': '',
+        })
+
+    return preview_rows, staged_valid_rows
+
+
+@teacher.route('/staff/students/import/template', methods=['GET'])
+@login_required
+def download_student_import_template():
+    """Download a UTF-8-SIG sample CSV template for Bulk Student Import."""
+    buf = io.StringIO()
+    buf.write('\ufeff')
+    w = csv.writer(buf, quoting=csv.QUOTE_ALL)
+    w.writerow(['Name_EN', 'Name_KU', 'Email', 'Birth_Date', 'Gender', 'Department_EN', 'Department_KU', 'Bio_EN', 'Bio_KU'])
+    w.writerow(['Zana Ali', 'زانا عەلی', 'zana.ali@example.com', '2003-04-15', 'male', 'Statistics & Informatics', 'ئامار و زانیاری', '', ''])
+    return Response(
+        buf.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': 'attachment;filename=StatInfo_Students_Import_Template.csv'}
+    )
+
+
+@teacher.route('/staff/students/import/preview', methods=['POST'])
+@login_required
+def preview_student_import():
+    """Step 1 of Bulk Student Import: Parse CSV/XLSX in memory, classify rows, and stage validated payload."""
+    _prune_pending_imports(30)
+    uploaded = request.files.get('import_file') or request.files.get('file')
+    if not uploaded or not uploaded.filename:
+        flash(_('Please choose a .csv or .xlsx student roster file.'), 'danger')
+        return redirect(url_for('teacher.manage_students'))
+
+    try:
+        raw_bytes = uploaded.read()
+        preview_rows, staged_valid_rows = _parse_and_classify_student_rows(uploaded.filename, raw_bytes)
+    except Exception as exc:
+        flash(_('Could not parse file: %(error)s', error=str(exc)), 'danger')
+        return redirect(url_for('teacher.manage_students'))
+
+    if not preview_rows:
+        flash(_('The uploaded file contained no data rows.'), 'warning')
+        return redirect(url_for('teacher.manage_students'))
+
+    preview_token = secrets.token_hex(16)
+    pdir = _get_pending_imports_dir()
+    os.makedirs(pdir, exist_ok=True)
+    with open(os.path.join(pdir, f'{preview_token}.json'), 'w', encoding='utf-8') as f:
+        json.dump({
+            'actor_user_id': current_user.id,
+            'filename': uploaded.filename,
+            'rows': staged_valid_rows,
+        }, f, ensure_ascii=False)
+
+    counts = {
+        'total': len(preview_rows),
+        'valid': len(staged_valid_rows),
+        'new': sum(1 for r in staged_valid_rows if r['status'] == 'new'),
+        'promote_guest': sum(1 for r in staged_valid_rows if r['status'] == 'promote_guest'),
+        'attach_student': sum(1 for r in staged_valid_rows if r['status'] == 'attach_student'),
+        'invalid': sum(1 for r in preview_rows if r['status'] in ('invalid', 'duplicate_in_file')),
+    }
+    all_teachers = User.query.order_by(User.username.asc()).all() if current_user.is_admin else [current_user]
+    default_send_emails = (0 < counts['valid'] <= 50)
+
+    return render_template(
+        'teacher/student_import_preview.html',
+        preview_token=preview_token,
+        filename=uploaded.filename,
+        preview_rows=preview_rows,
+        counts=counts,
+        all_teachers=all_teachers,
+        default_send_emails=default_send_emails,
+    )
+
+
+@teacher.route('/staff/students/import/confirm', methods=['POST'])
+@login_required
+def confirm_student_import():
+    """Step 2 of Bulk Student Import: Create/promote/attach students cleanly and show printable login slips."""
+    _prune_pending_imports(30)
+    token = (request.form.get('preview_token') or '').strip()
+    if not re.fullmatch(r'[a-f0-9]{32}', token):
+        flash(_('Invalid or expired import preview token. Please upload your file again.'), 'danger')
+        return redirect(url_for('teacher.manage_students'))
+
+    staged_path = os.path.join(_get_pending_imports_dir(), f'{token}.json')
+    if not os.path.isfile(staged_path):
+        flash(_('Import preview expired or not found. Please upload your file again.'), 'danger')
+        return redirect(url_for('teacher.manage_students'))
+
+    with open(staged_path, 'r', encoding='utf-8') as f:
+        staged_payload = json.load(f)
+
+    if staged_payload.get('actor_user_id') != current_user.id and not current_user.is_admin:
+        abort(403)
+
+    rows = staged_payload.get('rows') or []
+    if not rows:
+        flash(_('No valid student rows to import.'), 'warning')
+        return redirect(url_for('teacher.manage_students'))
+
+    if current_user.is_admin:
+        target_tids = []
+        for raw_tid in request.form.getlist('teacher_ids'):
+            try:
+                tid = int(raw_tid)
+                if tid not in target_tids:
+                    target_tids.append(tid)
+            except ValueError:
+                continue
+        if not target_tids:
+            target_tids = [current_user.id]
+        target_teachers = User.query.filter(User.id.in_(target_tids)).all()
+    else:
+        target_teachers = [current_user]
+
+    send_welcome_emails = bool(request.form.get('send_welcome_emails'))
+    slips = []
+    created_cnt = 0
+    promoted_cnt = 0
+    attached_cnt = 0
+
+    try:
+        for r in rows:
+            clean_email = r['email'].strip().lower()
+            existing = find_account_by_email(clean_email)
+            if existing:
+                was_guest, added_teachers = _attach_account_to_teachers(
+                    existing,
+                    target_teachers,
+                    dept_en=r.get('department_en', ''),
+                    dept_ku=r.get('department_ku', ''),
+                    bio_en=r.get('bio_en') or None,
+                    bio_ku=r.get('bio_ku') or None,
+                    send_email=send_welcome_emails,
+                )
+                if was_guest:
+                    promoted_cnt += 1
+                    action_lbl = 'Promoted Guest'
+                else:
+                    attached_cnt += 1
+                    action_lbl = 'Linked Student' if added_teachers else 'Already Linked'
+                slips.append({
+                    'name_en': existing.name_en,
+                    'name_ku': existing.name_ku,
+                    'email': existing.email or clean_email,
+                    'student_code': existing.student_code,
+                    'department_en': existing.department_en or r.get('department_en', ''),
+                    'department_ku': existing.department_ku or r.get('department_ku', ''),
+                    'action': action_lbl,
+                })
+            else:
+                code = generate_student_code(8)
+                matching_guest = GuestAccount.query.filter_by(email=clean_email).first()
+                parsed_dob = datetime.strptime(r['birth_date'], '%Y-%m-%d').date()
+                new_stu = Student(
+                    name_en=r['name_en'],
+                    name_ku=r['name_ku'],
+                    email=clean_email,
+                    email_verified=True,
+                    email_notifications_enabled=True,
+                    is_student=True,
+                    portal_code=None,
+                    birth_date=parsed_dob,
+                    gender=r.get('gender') or 'other',
+                    department_en=r.get('department_en') or 'General',
+                    department_ku=r.get('department_ku') or 'گشتی',
+                    bio_en=r.get('bio_en') or None,
+                    bio_ku=r.get('bio_ku') or None,
+                    student_code=code,
+                    linked_guest_account_id=matching_guest.id if matching_guest else None,
+                    created_by_id=current_user.id,
+                )
+                db.session.add(new_stu)
+                db.session.flush()
+                for t_obj in target_teachers:
+                    db.session.add(StudentTeacher(student_id=new_stu.id, teacher_id=t_obj.id))
+                db.session.commit()
+
+                created_cnt += 1
+                if send_welcome_emails:
+                    send_templated_email(
+                        'student_account_welcome',
+                        clean_email,
+                        context={
+                            'name_en': new_stu.name_en,
+                            'name_ku': new_stu.name_ku,
+                            'email': clean_email,
+                            'student_code': code,
+                            'department_en': new_stu.department_en or '-',
+                            'portal_url': url_for('portal.portal_access', tab='signin', email=clean_email, _external=True),
+                        },
+                        category='essential',
+                    )
+                slips.append({
+                    'name_en': new_stu.name_en,
+                    'name_ku': new_stu.name_ku,
+                    'email': clean_email,
+                    'student_code': code,
+                    'department_en': new_stu.department_en,
+                    'department_ku': new_stu.department_ku,
+                    'action': 'New Student',
+                })
+
+        log_admin_audit(
+            'students_bulk_imported',
+            target_type='student',
+            summary=f'Bulk imported {len(slips)} student(s): {created_cnt} new, {promoted_cnt} promoted, {attached_cnt} existing linked',
+            details={'created': created_cnt, 'promoted': promoted_cnt, 'attached': attached_cnt, 'emailed': send_welcome_emails},
+            commit=True,
+        )
+    except Exception as exc:
+        db.session.rollback()
+        flash(_('Bulk import failed: %(error)s', error=str(exc)), 'danger')
+        return redirect(url_for('teacher.manage_students'))
+
+    try:
+        os.remove(staged_path)
+    except OSError:
+        pass
+
+    result_token = secrets.token_hex(16)
+    pdir = _get_pending_imports_dir()
+    os.makedirs(pdir, exist_ok=True)
+    with open(os.path.join(pdir, f'result_{result_token}.json'), 'w', encoding='utf-8') as rf:
+        json.dump({
+            'actor_user_id': current_user.id,
+            'created': created_cnt,
+            'promoted': promoted_cnt,
+            'attached': attached_cnt,
+            'emailed': send_welcome_emails,
+            'slips': slips,
+        }, rf, ensure_ascii=False)
+
+    flash(
+        _('Bulk import finished: %(new)s new, %(prom)s guest(s) promoted, %(att)s existing linked.',
+          new=created_cnt, prom=promoted_cnt, att=attached_cnt),
+        'success'
+    )
+    return redirect(url_for('teacher.student_import_slips', token=result_token))
+
+
+def _load_import_slips_payload(token):
+    if not re.fullmatch(r'[a-f0-9]{32}', token or ''):
+        abort(404)
+    rpath = os.path.join(_get_pending_imports_dir(), f'result_{token}.json')
+    if not os.path.isfile(rpath):
+        abort(404)
+    with open(rpath, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    if data.get('actor_user_id') != current_user.id and not current_user.is_admin:
+        abort(403)
+    return data
+
+
+@teacher.route('/staff/students/import/slips/<token>', methods=['GET'])
+@login_required
+def student_import_slips(token):
+    """Render printable bilingual Student Login Slips (cuttable A4 cards) for an import batch."""
+    data = _load_import_slips_payload(token)
+    return render_template(
+        'teacher/student_login_slips.html',
+        result_token=token,
+        slips=data.get('slips') or [],
+        summary=data,
+    )
+
+
+@teacher.route('/staff/students/import/slips/<token>/csv', methods=['GET'])
+@login_required
+def download_student_import_slips_csv(token):
+    """Download UTF-8-SIG CSV containing Name, Email, 8-Char Code, and Action for imported students."""
+    data = _load_import_slips_payload(token)
+    buf = io.StringIO()
+    buf.write('\ufeff')
+    w = csv.writer(buf, quoting=csv.QUOTE_ALL)
+    w.writerow(['Name_EN', 'Name_KU', 'Email', 'Student_Code', 'Department_EN', 'Department_KU', 'Action'])
+    for s in (data.get('slips') or []):
+        w.writerow([
+            s.get('name_en', ''),
+            s.get('name_ku', ''),
+            s.get('email', ''),
+            s.get('student_code', ''),
+            s.get('department_en', ''),
+            s.get('department_ku', ''),
+            s.get('action', ''),
+        ])
+    return Response(
+        buf.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': f'attachment;filename=StatInfo_Student_Codes_{token[:8]}.csv'}
+    )
 

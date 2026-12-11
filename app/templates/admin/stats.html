@@ -4,6 +4,7 @@
 
 {% block content %}
 {% set cur_lang = get_locale().language %}
+{% from 'analytics/_stats_macros.html' import render_stats_tab_bar, render_trends_and_cohorts, render_question_insights, render_stats_charts_script %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
         <h1 class="h3 fw-bold mb-1"><i class="fas fa-chart-pie me-2 text-primary"></i>{{ _('Admin Detailed Statistics') }}</h1>
@@ -20,8 +21,17 @@
     </div>
 </div>
 
+{{ render_stats_tab_bar(
+    active_tab,
+    question_insights|length,
+    url_for('analytics.admin_stats', tab='overview'),
+    url_for('analytics.admin_stats', tab='questions')
+) }}
+
+<div id="statsOverviewPane" class="{{ 'd-none' if active_tab == 'questions' else '' }}">
 <!-- ORGANIZER & MULTI-FILTER PANEL -->
 <form method="GET" action="{{ url_for('analytics.admin_stats') }}" class="card shadow-sm mb-4 card-accent">
+    <input type="hidden" name="granularity" value="{{ granularity }}">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
             <span class="small fw-bold text-uppercase text-muted"><i class="fas fa-sliders-h me-1"></i>{{ _('Filter Subjects & Granular Details') }}</span>
@@ -335,25 +345,48 @@
 </div>
 {% endif %}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{{ render_trends_and_cohorts(
+    granularity, trend_labels, trend_avg_scores, trend_pass_rates, trend_volumes,
+    score_dist_labels, score_dist_values, cohort_labels, cohort_avg_scores,
+    cohort_attempts, cohort_mode, dept_chart_labels, dept_chart_avgs, is_admin_view=true
+) }}
+</div>
+
+<div id="statsQuestionsPane" class="{{ '' if active_tab == 'questions' else 'd-none' }}">
+{{ render_question_insights(
+    question_insights, all_subjects, qi_pages, qi_private_exams,
+    q_subject_id, q_page_id, q_private_exam_id,
+    url_for('analytics.admin_stats'),
+    export_url=url_for('analytics.export_admin_question_insights', subjects=selected_ids, teacher_id=teacher_id, q_subject_id=q_subject_id, q_page_id=q_page_id, q_private_exam_id=q_private_exam_id),
+    cur_lang=cur_lang
+) }}
+</div>
+
+{{ render_stats_charts_script(
+    trend_labels, trend_avg_scores, trend_pass_rates, trend_volumes,
+    score_dist_labels, score_dist_values, cohort_labels, cohort_avg_scores,
+    dept_chart_labels, dept_chart_avgs, is_admin_view=true
+) }}
 <script>
-    new Chart(document.getElementById('aBarChart'), {
-        type: 'bar',
-        data: { labels: {{ chart_labels | tojson }}, datasets: [{ label: '{{ _("Average Score") }} (%)', data: {{ chart_values | tojson }}, backgroundColor: 'rgba(13, 110, 253, 0.7)' }] },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
-    });
-    new Chart(document.getElementById('aGenderChart'), {
-        type: 'doughnut',
-        data: { labels: ['{{ _("Male") }}', '{{ _("Female") }}'], datasets: [{ data: [{{ gender_counts.male }}, {{ gender_counts.female }}], backgroundColor: ['#0d6efd', '#d63384'] }] },
-        options: { responsive: true, maintainAspectRatio: false }
-    });
-    new Chart(document.getElementById('aAgeChart'), {
-        type: 'bar',
-        data: {
-            labels: ['<18', '18-22', '23-30', '30+'],
-            datasets: [{ label: '{{ _("Participants") }}', data: [{{ age_groups['<18'] }}, {{ age_groups['18-22'] }}, {{ age_groups['23-30'] }}, {{ age_groups['30+'] }}], backgroundColor: '#198754' }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-    });
+    if (window._registerStatsChart) {
+        window._registerStatsChart('aBarChart', (c) => ({
+            type: 'bar',
+            data: { labels: {{ chart_labels | tojson }}, datasets: [{ label: '{{ _("Average Score") }} (%)', data: {{ chart_values | tojson }}, backgroundColor: 'rgba(13, 110, 253, 0.7)' }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { color: c.grid } }, y: { beginAtZero: true, max: 100, ticks: { color: c.text }, grid: { color: c.grid } } } }
+        }));
+        window._registerStatsChart('aGenderChart', (c) => ({
+            type: 'doughnut',
+            data: { labels: ['{{ _("Male") }}', '{{ _("Female") }}'], datasets: [{ data: [{{ gender_counts.male }}, {{ gender_counts.female }}], backgroundColor: ['#0d6efd', '#d63384'] }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } } }
+        }));
+        window._registerStatsChart('aAgeChart', (c) => ({
+            type: 'bar',
+            data: {
+                labels: ['<18', '18-22', '23-30', '30+'],
+                datasets: [{ label: '{{ _("Participants") }}', data: [{{ age_groups['<18'] }}, {{ age_groups['18-22'] }}, {{ age_groups['23-30'] }}, {{ age_groups['30+'] }}], backgroundColor: '#198754' }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { color: c.grid } }, y: { beginAtZero: true, ticks: { precision: 0, color: c.text }, grid: { color: c.grid } } } }
+        }));
+    }
 </script>
 {% endblock %}

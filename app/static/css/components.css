@@ -188,3 +188,22 @@ td {
     color: var(--bg-card);
     border-color: var(--text-main);
 }
+
+/* Desktop Side-by-Side Bilingual Editor (>= 992px only; < 992px stays Tabbed) */
+@media (min-width: 992px) {
+    .side-by-side-grid {
+        display: flex !important;
+        flex-wrap: nowrap;
+        gap: 1rem;
+    }
+    .side-by-side-grid > .tab-pane {
+        display: block !important;
+        opacity: 1 !important;
+        flex: 1 1 50%;
+        min-width: 0;
+        border: 1px solid var(--border-color);
+        border-radius: 0.5rem;
+        padding: 0.75rem;
+        background: var(--bg-card);
+    }
+}

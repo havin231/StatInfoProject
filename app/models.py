@@ -1249,6 +1249,7 @@ class AutomationRule(db.Model):
     is_critical = db.Column(db.Boolean, default=False)  # Overrides recipient email mute & quota guard
     cooldown_minutes = db.Column(db.Integer, nullable=False, default=0)
     is_enabled = db.Column(db.Boolean, default=True, index=True)
+    delivery_mode = db.Column(db.String(16), nullable=False, default='queue')  # 'queue' | 'immediate'
     is_preset = db.Column(db.Boolean, default=False)
     preset_key = db.Column(db.String(50), unique=True, nullable=True)
 
@@ -1446,3 +1447,29 @@ class EmailQueueJob(db.Model):
 
     def __repr__(self):
         return f"EmailQueueJob({self.id}, To:{self.recipient_email}, Status:{self.status}, Att:{self.attempts})"
+
+
+# ==========================================
+# 29. SUBJECT BOOKMARKS (v1.0.0)
+# ==========================================
+class SubjectBookmark(db.Model):
+    """Per-portal Student/Guest Subject bookmark; teacher-assigned ones are locked against removal."""
+    __tablename__ = 'subject_bookmark'
+
+    id = db.Column(db.Integer, primary_key=True)
+    student_record_id = db.Column(db.Integer, db.ForeignKey('student_record.id', ondelete='CASCADE'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subject.id', ondelete='CASCADE'), nullable=False, index=True)
+    is_locked = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    locked_by_teacher_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    student_record = db.relationship('Student', backref=db.backref('subject_bookmarks', lazy=True, cascade='all, delete-orphan'))
+    subject = db.relationship('Subject', backref=db.backref('student_bookmarks', lazy=True, cascade='all, delete-orphan'))
+    locked_by_teacher = db.relationship('User', foreign_keys=[locked_by_teacher_id])
+
+    __table_args__ = (
+        db.UniqueConstraint('student_record_id', 'subject_id', name='uq_subject_bookmark_student_subject'),
+    )
+
+    def __repr__(self):
+        return f"SubjectBookmark(Stu:{self.student_record_id}, Subj:{self.subject_id}, Locked:{self.is_locked})"

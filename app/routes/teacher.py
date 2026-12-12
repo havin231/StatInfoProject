@@ -18,7 +18,7 @@ from app.models import (
     Student, StudentTeacher, TeacherRequest, GuestAccount, ErrorReport,
     PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
     PortalNotification, PortalAccessToken, UserFeedback, AdminAuditLog,
-    ExamAttemptAnswer, WeakTopicMastery, LectureProgress
+    ExamAttemptAnswer, WeakTopicMastery, LectureProgress, SubjectBookmark
 )
 from app.forms import (
     SubjectForm, TeacherSignupForm, TeacherEditForm,
@@ -1171,6 +1171,96 @@ def _notify_student_new_teachers(student_obj, added_teachers, actor_user):
     })
 
 
+def _assignable_subjects_for_staff(staff_user):
+    """Return subjects the current teacher or admin can assign/lock onto students."""
+    all_subs = Subject.query.order_by(Subject.name.asc()).all()
+    if getattr(staff_user, 'is_admin', False):
+        return [s for s in all_subs if s.is_public]
+    return [s for s in all_subs if s.is_public and (s.teacher_id == staff_user.id or can_edit_subject(s, staff_user))]
+
+
+def _subjects_taught_by_teachers(teacher_objs):
+    """Return list of public Subject objects taught by any user in teacher_objs."""
+    tids = {t.id for t in (teacher_objs or []) if t}
+    if not tids:
+        return []
+    st_sids = {st.subject_id for st in SubjectTeacher.query.filter(SubjectTeacher.teacher_id.in_(tids)).all()}
+    return (
+        Subject.query
+        .filter(
+            Subject.is_public == True,
+            or_(Subject.teacher_id.in_(tids), Subject.id.in_(st_sids)) if st_sids else Subject.teacher_id.in_(tids),
+        )
+        .order_by(Subject.name.asc())
+        .all()
+    )
+
+
+def _sync_locked_subject_bookmarks(student_obj, actor_user, target_teachers=None, raw_subject_ids=None, explicit_form=False, replace_existing=False):
+    """
+    Create/update/unlock SubjectBookmark rows for a Student assigned to subjects.
+    - When explicit_form=True (submitted from UI checkboxes), locks strictly the chosen allowed subjects.
+    - When explicit_form=False (legacy/programmatic calls without checkboxes), locks all subjects taught by target_teachers.
+    """
+    if not student_obj or not student_obj.is_student:
+        return
+    editable_subjects = _assignable_subjects_for_staff(actor_user)
+    editable_by_id = {s.id: s for s in editable_subjects}
+
+    if explicit_form:
+        chosen_sids = set()
+        for raw in (raw_subject_ids or []):
+            try:
+                sid = int(raw)
+                if sid in editable_by_id:
+                    chosen_sids.add(sid)
+            except (ValueError, TypeError):
+                continue
+    else:
+        t_subjects = _subjects_taught_by_teachers(target_teachers or [actor_user])
+        chosen_sids = {s.id for s in t_subjects}
+        editable_by_id.update({s.id: s for s in t_subjects})
+
+    existing_bms = {
+        bm.subject_id: bm
+        for bm in SubjectBookmark.query.filter_by(student_record_id=student_obj.id).all()
+    }
+    target_tid_set = {t.id for t in (target_teachers or []) if t}
+
+    for sid in chosen_sids:
+        subj = editable_by_id.get(sid)
+        if not subj:
+            continue
+        locker_tid = actor_user.id
+        if getattr(actor_user, 'is_admin', False) and subj.teacher_id and subj.teacher_id in target_tid_set:
+            locker_tid = subj.teacher_id
+        bm = existing_bms.get(sid)
+        if bm:
+            bm.is_locked = True
+            bm.locked_by_teacher_id = bm.locked_by_teacher_id or locker_tid
+        else:
+            db.session.add(SubjectBookmark(
+                student_record_id=student_obj.id,
+                subject_id=sid,
+                is_locked=True,
+                locked_by_teacher_id=locker_tid,
+            ))
+
+    if replace_existing:
+        for sid, bm in existing_bms.items():
+            if bm.is_locked and sid in editable_by_id and sid not in chosen_sids:
+                has_lec_bm = LectureProgress.query.filter_by(
+                    student_record_id=student_obj.id,
+                    subject_id=sid,
+                    is_bookmarked=True,
+                ).first()
+                if has_lec_bm:
+                    bm.is_locked = False
+                    bm.locked_by_teacher_id = None
+                else:
+                    db.session.delete(bm)
+
+
 def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_ku='', bio_en=None, bio_ku=None, send_email=True):
     """Shared logic: attach an existing Student or promote a Guest to Student for target_teachers."""
     was_guest = not bool(account_obj.is_student)
@@ -1249,6 +1339,16 @@ def manage_students():
                     existing, target_teachers,
                     dept_en=dept_en, dept_ku=dept_ku, bio_en=bio_en, bio_ku=bio_ku,
                 )
+                if existing.is_student:
+                    _sync_locked_subject_bookmarks(
+                        existing,
+                        current_user,
+                        target_teachers=target_teachers,
+                        raw_subject_ids=request.form.getlist('locked_subject_ids'),
+                        explicit_form=(request.form.get('locked_subjects_present') == '1'),
+                        replace_existing=False,
+                    )
+                    db.session.commit()
                 if was_guest:
                     flash(
                         _('Promoted existing Guest "%(name)s" to Student (code preserved: %(code)s) and notified by email.',
@@ -1316,8 +1416,19 @@ def manage_students():
                         tids = [current_user.id]
                     for tid in tids:
                         db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=tid))
+                    chosen_t_objs = User.query.filter(User.id.in_(tids)).all()
                 else:
                     db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=current_user.id))
+                    chosen_t_objs = [current_user]
+
+                _sync_locked_subject_bookmarks(
+                    new_student,
+                    current_user,
+                    target_teachers=chosen_t_objs,
+                    raw_subject_ids=request.form.getlist('locked_subject_ids'),
+                    explicit_form=(request.form.get('locked_subjects_present') == '1'),
+                    replace_existing=False,
+                )
 
             db.session.commit()
             if make_is_student:
@@ -1416,11 +1527,13 @@ def manage_students():
         ))
 
     students_list = query.order_by(Student.created_at.desc()).all()
+    assignable_subjects = _assignable_subjects_for_staff(current_user)
     return render_template(
         'teacher/students.html',
         form=form,
         students=students_list,
         all_teachers=all_teachers,
+        assignable_subjects=assignable_subjects,
         search_query=q_str,
         role_filter=role_filter,
         inspected_teacher=inspected_teacher
@@ -1498,6 +1611,15 @@ def attach_existing_student():
         was_guest, added_teachers = _attach_account_to_teachers(
             acc, target_teachers, dept_en=dept_en, dept_ku=dept_ku
         )
+        _sync_locked_subject_bookmarks(
+            acc,
+            current_user,
+            target_teachers=target_teachers,
+            raw_subject_ids=request.form.getlist('locked_subject_ids'),
+            explicit_form=(request.form.get('locked_subjects_present') == '1'),
+            replace_existing=False,
+        )
+        db.session.commit()
         if was_guest:
             flash(
                 _('Promoted Guest "%(name)s" to Student (code preserved: %(code)s) and notified them.',
@@ -1528,16 +1650,20 @@ def edit_student(student_id):
         if not has_link:
             abort(403)
 
+    assignable_subjects = _assignable_subjects_for_staff(current_user)
+    locked_subject_ids = {
+        sb.subject_id for sb in SubjectBookmark.query.filter_by(student_record_id=student.id, is_locked=True).all()
+    }
     form = StudentManageForm(obj=student)
     if form.validate_on_submit():
         email_ok, clean_email, email_err = validate_real_email(form.email.data)
         if not email_ok:
             flash(email_err, 'danger')
-            return render_template('teacher/edit_student.html', form=form, student=student)
+            return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids)
         dup_student = find_account_by_email(clean_email)
         if dup_student and dup_student.id != student.id:
             flash(_('An account with email "%(email)s" already exists.', email=clean_email), 'danger')
-            return render_template('teacher/edit_student.html', form=form, student=student)
+            return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids)
 
         student.name_en = form.name_en.data.strip()
         student.name_ku = form.name_ku.data.strip()
@@ -1552,6 +1678,14 @@ def edit_student(student_id):
         student.department_ku = (form.department_ku.data or '').strip()[:100]
         student.bio_en = (form.bio_en.data or '').strip()[:1000] or None
         student.bio_ku = (form.bio_ku.data or '').strip()[:1000] or None
+        if student.is_student and request.form.get('locked_subjects_present') == '1':
+            _sync_locked_subject_bookmarks(
+                student,
+                current_user,
+                raw_subject_ids=request.form.getlist('locked_subject_ids'),
+                explicit_form=True,
+                replace_existing=True,
+            )
         try:
             db.session.commit()
             flash(_('Account information updated.'), 'success')
@@ -1560,7 +1694,7 @@ def edit_student(student_id):
             db.session.rollback()
             flash(_('Error updating account: %(error)s', error=str(e)), 'danger')
 
-    return render_template('teacher/edit_student.html', form=form, student=student)
+    return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids)
 
 
 @teacher.route('/staff/students/<int:student_id>/regenerate_code', methods=['POST'])
@@ -1609,50 +1743,73 @@ def regenerate_student_code(student_id):
 @teacher.route('/staff/students/<int:student_id>/delete', methods=['POST'])
 @login_required
 def delete_student(student_id):
+    """
+    Soft-delete / remove a Student: converts the Student to a Guest account (preserving their
+    8-character code, exam history, Weak Topics, and lecture progress) rather than deleting rows.
+    Only Admins may permanently delete Guest accounts via `/admin/guests/<id>/delete`.
+    """
     student = Student.query.get_or_404(student_id)
     if not current_user.is_admin:
         has_link = StudentTeacher.query.filter_by(student_id=student.id, teacher_id=current_user.id).first()
         if not has_link:
             abort(403)
 
-    def _purge_student_record(s):
-        PortalNotification.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
-        PrivateExamStudent.query.filter_by(student_id=s.id).delete(synchronize_session=False)
-        StudentTeacher.query.filter_by(student_id=s.id).delete(synchronize_session=False)
-        WeakTopicMastery.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
-        LectureProgress.query.filter_by(student_record_id=s.id).delete(synchronize_session=False)
-        ExamResult.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
-        PageComment.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
-        UserFeedback.query.filter_by(student_record_id=s.id).update({'student_record_id': None}, synchronize_session=False)
-        PortalAccessToken.query.filter_by(account_id=s.id).delete(synchronize_session=False)
-        db.session.delete(s)
-
     try:
         if current_user.is_admin:
-            _purge_student_record(student)
+            StudentTeacher.query.filter_by(student_id=student.id).delete(synchronize_session=False)
+            PrivateExamStudent.query.filter_by(student_id=student.id).delete(synchronize_session=False)
+            SubjectBookmark.query.filter_by(student_record_id=student.id, is_locked=True).update(
+                {'is_locked': False, 'locked_by_teacher_id': None},
+                synchronize_session=False,
+            )
+            student.is_student = False
             log_admin_audit(
-                'student_deleted',
+                'student_converted_to_guest',
                 target_type='student',
                 target_id=student_id,
-                summary=f'Permanently deleted student/guest account "{student.name_en}"',
+                summary=f'Removed student "{student.name_en}" from all rosters and converted to Guest account',
             )
-            flash(_('Account deleted permanently.'), 'success')
+            flash(_('Student removed from roster and converted to a Guest account. Only Admins can permanently delete Guests.'), 'success')
         else:
-            StudentTeacher.query.filter_by(student_id=student.id, teacher_id=current_user.id).delete()
-            remaining = StudentTeacher.query.filter_by(student_id=student.id).count()
-            if remaining == 0 and student.created_by_id == current_user.id:
-                _purge_student_record(student)
+            StudentTeacher.query.filter_by(student_id=student.id, teacher_id=current_user.id).delete(synchronize_session=False)
+            SubjectBookmark.query.filter_by(
+                student_record_id=student.id,
+                is_locked=True,
+                locked_by_teacher_id=current_user.id,
+            ).update({'is_locked': False, 'locked_by_teacher_id': None}, synchronize_session=False)
+
+            remaining_tids = [
+                st.teacher_id for st in StudentTeacher.query.filter_by(student_id=student.id).all()
+            ]
+            if not remaining_tids:
+                PrivateExamStudent.query.filter_by(student_id=student.id).delete(synchronize_session=False)
+                student.is_student = False
+            else:
+                # Prune hidden exam assignments on subjects no remaining teacher teaches
+                allowed_subjs = set(
+                    [s.id for s in Subject.query.filter(Subject.teacher_id.in_(remaining_tids)).all()]
+                    + [st.subject_id for st in SubjectTeacher.query.filter(SubjectTeacher.teacher_id.in_(remaining_tids)).all()]
+                )
+                for pes in PrivateExamStudent.query.filter_by(student_id=student.id).all():
+                    if pes.private_exam and pes.private_exam.subject_id not in allowed_subjs:
+                        db.session.delete(pes)
+
             log_admin_audit(
                 'student_removed_from_roster',
                 target_type='student',
                 target_id=student_id,
-                summary=f'Removed student "{student.name_en}" from roster',
+                summary=f'Removed student "{student.name_en}" from teacher roster (remaining_teachers={len(remaining_tids)}, is_student={student.is_student})',
             )
-            flash(_('Student removed from your roster.'), 'success')
+            flash(
+                _('Student removed from your roster and converted to a Guest account.')
+                if not student.is_student
+                else _('Student removed from your roster.'),
+                'success',
+            )
         db.session.commit()
     except Exception as e:
         db.session.rollback()
-        flash(_('Error deleting student: %(error)s', error=str(e)), 'danger')
+        flash(_('Error removing student: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('teacher.manage_students'))
 
@@ -2027,6 +2184,7 @@ def preview_student_import():
         'invalid': sum(1 for r in preview_rows if r['status'] in ('invalid', 'duplicate_in_file')),
     }
     all_teachers = User.query.order_by(User.username.asc()).all() if current_user.is_admin else [current_user]
+    assignable_subjects = _assignable_subjects_for_staff(current_user)
     default_send_emails = (0 < counts['valid'] <= 50)
 
     return render_template(
@@ -2036,6 +2194,7 @@ def preview_student_import():
         preview_rows=preview_rows,
         counts=counts,
         all_teachers=all_teachers,
+        assignable_subjects=assignable_subjects,
         default_send_emails=default_send_emails,
     )
 
@@ -2082,6 +2241,8 @@ def confirm_student_import():
         target_teachers = [current_user]
 
     send_welcome_emails = bool(request.form.get('send_welcome_emails'))
+    locked_subj_explicit = (request.form.get('locked_subjects_present') == '1')
+    locked_subj_raw_ids = request.form.getlist('locked_subject_ids')
     slips = []
     created_cnt = 0
     promoted_cnt = 0
@@ -2101,6 +2262,15 @@ def confirm_student_import():
                     bio_ku=r.get('bio_ku') or None,
                     send_email=send_welcome_emails,
                 )
+                _sync_locked_subject_bookmarks(
+                    existing,
+                    current_user,
+                    target_teachers=target_teachers,
+                    raw_subject_ids=locked_subj_raw_ids,
+                    explicit_form=locked_subj_explicit,
+                    replace_existing=False,
+                )
+                db.session.commit()
                 if was_guest:
                     promoted_cnt += 1
                     action_lbl = 'Promoted Guest'
@@ -2142,6 +2312,14 @@ def confirm_student_import():
                 db.session.flush()
                 for t_obj in target_teachers:
                     db.session.add(StudentTeacher(student_id=new_stu.id, teacher_id=t_obj.id))
+                _sync_locked_subject_bookmarks(
+                    new_stu,
+                    current_user,
+                    target_teachers=target_teachers,
+                    raw_subject_ids=locked_subj_raw_ids,
+                    explicit_form=locked_subj_explicit,
+                    replace_existing=False,
+                )
                 db.session.commit()
 
                 created_cnt += 1

@@ -9,15 +9,6 @@
     Centered text with responsive padding.
 -->
 <div class="text-center py-5">
-    <!-- Welcome text shown only to non-authenticated users -->
-    {% if not current_user.is_authenticated %}
-        {% if not search_query %}
-        <p class="lead text-main mx-auto mb-3" style="max-width: 600px;">
-            {{ _('this website is still under construction.') }}<br>
-        </p>
-        {% endif %}
-    {% endif %}
-
     {% if search_query %}
         <h1 class="display-4 fw-bold mb-3">{{ _('Search Results for') }} <span class="text-highlight">'{{ search_query }}'</span></h1>
     {% else %}
@@ -75,9 +66,36 @@
         <div class="card h-100 card-accent">
             <div class="card-body d-flex flex-column">
                 <!-- Card Header -->
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h3 class="h5 fw-bold">{{ subject.name_kurdish if get_locale().language == 'ku' and subject.name_kurdish else subject.name }}</h3>
-                    <i class="fas fa-book text-highlight"></i>
+                {% set bm_info = subject_bookmarks_map.get(subject.id, {}) if subject_bookmarks_map is defined else {} %}
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h3 class="h5 fw-bold mb-0">{{ subject.name_kurdish if get_locale().language == 'ku' and subject.name_kurdish else subject.name }}</h3>
+                    {% if current_portal_account %}
+                        {% if bm_info.get('is_locked') %}
+                        <button type="button"
+                            class="btn btn-sm btn-warning text-dark fw-bold flex-shrink-0 home-subj-bm-btn"
+                            id="homeSubjBmBtn_{{ subject.id }}"
+                            data-subject-id="{{ subject.id }}"
+                            data-bookmarked="1"
+                            data-locked="1"
+                            disabled
+                            title="{{ _('Assigned by teacher — cannot be removed') }}">
+                            <i class="fas fa-lock me-1"></i><i class="fas fa-bookmark"></i>
+                        </button>
+                        {% else %}
+                        <button type="button"
+                            class="btn btn-sm {{ 'btn-warning text-dark fw-bold' if bm_info.get('is_bookmarked') else 'btn-outline-warning' }} flex-shrink-0 home-subj-bm-btn"
+                            id="homeSubjBmBtn_{{ subject.id }}"
+                            data-subject-id="{{ subject.id }}"
+                            data-bookmarked="{{ '1' if bm_info.get('is_bookmarked') else '0' }}"
+                            data-locked="0"
+                            onclick="toggleHomeSubjectBookmark({{ subject.id }}, this)"
+                            title="{{ _('Remove Bookmark') if bm_info.get('is_bookmarked') else _('Bookmark Subject') }}">
+                            <i class="{{ 'fas' if bm_info.get('is_bookmarked') else 'far' }} fa-bookmark"></i>
+                        </button>
+                        {% endif %}
+                    {% else %}
+                    <i class="fas fa-book text-highlight mt-1 flex-shrink-0"></i>
+                    {% endif %}
                 </div>
 
                 <!-- Description (Truncated to keep cards even) -->
@@ -85,16 +103,16 @@
 
                 {% set bm_stat = subject_bookmark_stats.get(subject.id) if subject_bookmark_stats is defined else none %}
                 {% if current_portal_account and bm_stat and bm_stat.total > 0 %}
-                <div class="mt-2 p-2 rounded border bg-body-tertiary small" id="homeBmStat_{{ subject.id }}">
+                <div class="mt-2 p-2 rounded border bg-body-tertiary small" id="homeCompStat_{{ subject.id }}">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <span class="fw-semibold text-warning-emphasis">
-                            <i class="fas fa-bookmark me-1 text-warning"></i>{{ _('Bookmarked Lectures') }}
+                        <span class="fw-semibold text-success-emphasis">
+                            <i class="fas fa-check-circle me-1 text-success"></i>{{ _('Completed Lectures') }}
                         </span>
-                        <span class="font-monospace fw-bold">{{ bm_stat.bookmark_pct }}% ({{ bm_stat.bookmarked }}/{{ bm_stat.total }})</span>
+                        <span class="font-monospace fw-bold">{{ bm_stat.completed_pct }}% ({{ bm_stat.completed }}/{{ bm_stat.total }})</span>
                     </div>
                     <div class="progress" style="height: 6px;">
-                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ bm_stat.bookmark_pct }}%;"
-                            aria-valuenow="{{ bm_stat.bookmark_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ bm_stat.completed_pct }}%;"
+                            aria-valuenow="{{ bm_stat.completed_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
                     </div>
                 </div>
                 {% endif %}
@@ -147,6 +165,47 @@
         </div>
         {% endfor %}
     </div>
+{% endif %}
+
+{% if current_portal_account %}
+<script>
+const CONFIRM_UNBM_SUBJ = {{ _('Remove this subject from your Portal bookmarks? Your completed lectures and lecture bookmarks inside it will remain saved.') | tojson }};
+const TITLE_BM_ADD = {{ _('Bookmark Subject') | tojson }};
+const TITLE_BM_REM = {{ _('Remove Bookmark') | tojson }};
+
+async function toggleHomeSubjectBookmark(subjectId, btn) {
+    if (!btn || btn.dataset.locked === '1') return;
+    if (btn.dataset.bookmarked === '1' && !confirm(CONFIRM_UNBM_SUBJ)) {
+        return;
+    }
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    btn.disabled = true;
+    try {
+        const res = await fetch(`/portal/subject/${subjectId}/toggle-bookmark`, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrf
+            },
+            body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'ok') {
+            const on = Boolean(data.is_bookmarked);
+            btn.dataset.bookmarked = on ? '1' : '0';
+            btn.className = 'btn btn-sm flex-shrink-0 home-subj-bm-btn ' + (on ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning');
+            btn.setAttribute('title', on ? TITLE_BM_REM : TITLE_BM_ADD);
+            const ic = btn.querySelector('i');
+            if (ic) ic.className = (on ? 'fas' : 'far') + ' fa-bookmark';
+        }
+    } catch (e) {
+        console.error(e);
+    } finally {
+        if (btn.dataset.locked !== '1') btn.disabled = false;
+    }
+}
+</script>
 {% endif %}
 
 {% endblock %}

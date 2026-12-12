@@ -641,8 +641,17 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="form-check form-switch mt-2">
-                                        <input class="form-check-input" type="checkbox" role="switch" name="is_enabled" id="createRuleEnabled" checked>
+                                    <div class="row g-2 align-items-center mt-1">
+                                        <div class="col-sm-6">
+                                            <label class="form-label small fw-bold">{{ _('Email Queue Mode') }}</label>
+                                            <select name="delivery_mode" id="createRuleDeliveryMode" class="form-select form-select-sm">
+                                                <option value="queue">{{ _('Async Queue (Background + Retries)') }}</option>
+                                                <option value="immediate">{{ _('Send Immediately (Direct)') }}</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-6 pt-sm-3">
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" role="switch" name="is_enabled" id="createRuleEnabled" checked>
                                         <label class="form-check-label small fw-bold" for="createRuleEnabled">{{ _('Enable rule immediately') }}</label>
                                     </div>
                                 </div>
@@ -966,15 +975,19 @@
                                 </div>
                             </div>
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <div class="d-flex gap-3">
-                                    <div class="form-check form-switch small">
+                                <div class="d-flex align-items-center flex-wrap gap-3">
+                                    <div class="form-check form-switch small mb-0">
                                         <input class="form-check-input" type="checkbox" name="is_enabled" {% if rule.is_enabled %}checked{% endif %}>
                                         <label class="form-check-label">{{ _('Active') }}</label>
                                     </div>
-                                    <div class="form-check form-switch small">
+                                    <div class="form-check form-switch small mb-0">
                                         <input class="form-check-input" type="checkbox" name="is_critical" {% if rule.is_critical %}checked{% endif %}>
                                         <label class="form-check-label text-danger">{{ _('Critical Override') }}</label>
                                     </div>
+                                    <select name="delivery_mode" class="form-select form-select-sm w-auto">
+                                        <option value="queue" {% if (rule.delivery_mode or 'queue') == 'queue' %}selected{% endif %}>{{ _('Async Queue') }}</option>
+                                        <option value="immediate" {% if rule.delivery_mode == 'immediate' %}selected{% endif %}>{{ _('Send Immediately') }}</option>
+                                    </select>
                                 </div>
                                 <button type="submit" class="btn btn-primary btn-sm">{{ _('Save Rule') }}</button>
                             </div>
@@ -2081,38 +2094,131 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
 
-                    <!-- PER-EMAIL-TYPE ROUTING MATRIX -->
-                    <h6 class="fw-bold mb-2">
-                        <i class="fas fa-route me-1 text-info"></i>{{ _('Choose Which Email Types Go Into the Queue vs. Send Immediately') }}
-                    </h6>
-                    <p class="small text-muted mb-3">
-                        {{ _('Use Async Queue for heavy notifications (faster pages & automatic 2m -> 10m -> 30m retries), or choose Send Immediately for instant direct delivery.') }}
-                    </p>
+                    <!-- PER-SPECIFIC-EMAIL ROUTING MATRIX (ALL 23 SYSTEM EMAILS) -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <h6 class="fw-bold mb-0">
+                                <i class="fas fa-route me-1 text-info"></i>{{ _('Per-Specific-Email Delivery Control (All 23 System Emails)') }}
+                            </h6>
+                            <p class="small text-muted mb-0">
+                                {{ _('Choose Async Queue or Send Immediately for every individual system email.') }}
+                            </p>
+                        </div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-outline-success" onclick="applyBulkQueueMode('immediate')">{{ _('Set All Immediate') }}</button>
+                            <button type="button" class="btn btn-outline-primary" onclick="applyBulkQueueMode('queue')">{{ _('Set All Queued') }}</button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="applyBulkQueueMode('default')">{{ _('Smart Defaults') }}</button>
+                        </div>
+                    </div>
 
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        {% for grp in template_queue_groups %}
+                        <div class="border rounded overflow-hidden">
+                            <div class="px-3 py-2 bg-body-secondary fw-bold small d-flex justify-content-between align-items-center">
+                                <span>{{ grp.label_ku if cur_lang == 'ku' else grp.label_en }}</span>
+                                <span class="badge bg-secondary-subtle text-body border">
+                                    {{ template_queue_meta | selectattr('group', 'equalto', grp.key) | list | length }}
+                                </span>
+                            </div>
+                            <div class="d-flex flex-column gap-2 p-2 bg-body">
+                                {% for item in template_queue_meta if item.group == grp.key %}
+                                {% set cur_choice = template_queue_policy.get(item.key, item.default_mode) %}
+                                <div class="p-2 px-3 rounded border bg-body-tertiary d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 tpl-queue-row"
+                                    data-tpl-key="{{ item.key }}" data-default-mode="{{ item.default_mode }}" data-time-sensitive="{{ '1' if item.time_sensitive else '0' }}">
+                                    <div>
+                                        <div class="d-flex flex-wrap align-items-center gap-1">
+                                            <span class="fw-bold small text-body-emphasis">{{ item.title_ku if cur_lang == 'ku' else item.title_en }}</span>
+                                            <code class="small text-muted" style="font-size: 0.72rem;">{{ item.key }}</code>
+                                            <span class="badge {{ 'bg-success-subtle text-success-emphasis' if item.default_mode == 'immediate' else 'bg-info-subtle text-info-emphasis' }} border" style="font-size: 0.68rem;">
+                                                {{ _('Default: Immediate') if item.default_mode == 'immediate' else _('Default: Queue') }}
+                                            </span>
+                                            {% if item.time_sensitive %}
+                                            <span class="badge bg-warning text-dark tpl-ts-warn {{ '' if cur_choice == 'queue' else 'd-none' }}" id="tsWarn_{{ item.key }}" style="font-size: 0.68rem;">
+                                                <i class="fas fa-exclamation-triangle me-1"></i>{{ _('Time-Sensitive: Queueing may delay delivery') }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.78rem;">{{ item.desc_ku if cur_lang == 'ku' else item.desc_en }}</div>
+                                    </div>
+                                    <div class="btn-group btn-group-sm flex-shrink-0" role="group">
+                                        <input type="radio" class="btn-check tpl-queue-radio" name="policy_tpl_{{ item.key }}" id="polTQ_{{ item.key }}" value="queue"
+                                            {% if cur_choice == 'queue' %}checked{% endif %} onchange="refreshQueueTimeSensitiveWarn('{{ item.key }}', 'queue')">
+                                        <label class="btn btn-outline-primary" for="polTQ_{{ item.key }}">
+                                            <i class="fas fa-tasks me-1"></i>{{ _('Async Queue') }}
+                                        </label>
+                                        <input type="radio" class="btn-check tpl-queue-radio" name="policy_tpl_{{ item.key }}" id="polTI_{{ item.key }}" value="immediate"
+                                            {% if cur_choice == 'immediate' %}checked{% endif %} onchange="refreshQueueTimeSensitiveWarn('{{ item.key }}', 'immediate')">
+                                        <label class="btn btn-outline-success" for="polTI_{{ item.key }}">
+                                            <i class="fas fa-bolt me-1"></i>{{ _('Send Immediately') }}
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- PER-RULE IF-THEN AUTOMATION ROUTING -->
+                    <h6 class="fw-bold mb-2">
+                        <i class="fas fa-magic me-1 text-primary"></i>{{ _('Individual IF-THEN Automation Rule Delivery Mode') }}
+                    </h6>
                     <div class="d-flex flex-column gap-2">
-                        {% for item in queue_type_meta %}
-                        {% set cur_choice = queue_policy.get(item.key, 'queue') %}
-                        <div class="p-3 rounded border bg-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                        {% for rule in rules %}
+                        {% set r_mode = rule.delivery_mode or 'queue' %}
+                        <div class="p-2 px-3 rounded border bg-body-tertiary d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
                             <div>
-                                <div class="fw-bold text-body-emphasis">{{ item.label_ku if cur_lang == 'ku' else item.label_en }}</div>
-                                <div class="small text-muted">{{ item.desc_ku if cur_lang == 'ku' else item.desc_en }}</div>
+                                <div class="fw-bold small text-body-emphasis">
+                                    {{ rule.name }}
+                                    <span class="badge bg-secondary-subtle text-body border ms-1" style="font-size: 0.68rem;">{{ rule.trigger_event }}</span>
+                                    {% if not rule.is_enabled %}
+                                    <span class="badge bg-secondary ms-1" style="font-size: 0.68rem;">{{ _('Paused') }}</span>
+                                    {% endif %}
+                                </div>
+                                {% if rule.description %}
+                                <div class="text-muted" style="font-size: 0.76rem;">{{ rule.description }}</div>
+                                {% endif %}
                             </div>
                             <div class="btn-group btn-group-sm flex-shrink-0" role="group">
-                                <input type="radio" class="btn-check" name="policy_{{ item.key }}" id="polQ_{{ item.key }}" value="queue" {% if cur_choice == 'queue' %}checked{% endif %}>
-                                <label class="btn btn-outline-primary" for="polQ_{{ item.key }}">
+                                <input type="radio" class="btn-check rule-queue-radio" name="rule_mode_{{ rule.id }}" id="ruleQ_{{ rule.id }}" value="queue" {% if r_mode == 'queue' %}checked{% endif %}>
+                                <label class="btn btn-outline-primary" for="ruleQ_{{ rule.id }}">
                                     <i class="fas fa-tasks me-1"></i>{{ _('Async Queue') }}
                                 </label>
-                                <input type="radio" class="btn-check" name="policy_{{ item.key }}" id="polI_{{ item.key }}" value="immediate" {% if cur_choice == 'immediate' %}checked{% endif %}>
-                                <label class="btn btn-outline-success" for="polI_{{ item.key }}">
+                                <input type="radio" class="btn-check rule-queue-radio" name="rule_mode_{{ rule.id }}" id="ruleI_{{ rule.id }}" value="immediate" {% if r_mode == 'immediate' %}checked{% endif %}>
+                                <label class="btn btn-outline-success" for="ruleI_{{ rule.id }}">
                                     <i class="fas fa-bolt me-1"></i>{{ _('Send Immediately') }}
                                 </label>
                             </div>
                         </div>
+                        {% else %}
+                        <div class="small text-muted">{{ _('No automation rules configured yet.') }}</div>
                         {% endfor %}
                     </div>
                 </div>
             </form>
         </div>
+
+<script>
+function refreshQueueTimeSensitiveWarn(tplKey, mode) {
+    const warn = document.getElementById('tsWarn_' + tplKey);
+    if (warn) warn.classList.toggle('d-none', mode !== 'queue');
+}
+
+function applyBulkQueueMode(targetMode) {
+    document.querySelectorAll('.tpl-queue-row').forEach(row => {
+        const k = row.dataset.tplKey;
+        const m = targetMode === 'default' ? (row.dataset.defaultMode || 'queue') : targetMode;
+        const radio = document.getElementById((m === 'immediate' ? 'polTI_' : 'polTQ_') + k);
+        if (radio) radio.checked = true;
+        refreshQueueTimeSensitiveWarn(k, m);
+    });
+    if (targetMode !== 'default') {
+        document.querySelectorAll('.rule-queue-radio').forEach(r => {
+            if (r.value === targetMode) r.checked = true;
+        });
+    }
+}
+</script>
 
         <div class="col-lg-4">
             <div class="card shadow-sm border-0 mb-3">

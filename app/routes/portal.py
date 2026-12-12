@@ -20,11 +20,12 @@ from app.email_service import (
 from app.models import (
     AdminNotification, ExamResult, GuestAccount, LectureProgress, Page, PageComment,
     PortalAccessToken, PortalNotification, PrivateExam, PrivateExamStudent,
-    Question, Student, StudentTeacher, Subject, SubjectTeacher, TeacherNotification,
-    User, UserFeedback, WeakTopicMastery, calculate_age
+    Question, Student, StudentTeacher, Subject, SubjectBookmark, SubjectTeacher,
+    TeacherNotification, User, UserFeedback, WeakTopicMastery, calculate_age
 )
 from app.routes.helpers import (
-    find_account_by_code, find_account_by_email, generate_unified_guest_code
+    find_account_by_code, find_account_by_email, generate_unified_guest_code,
+    log_admin_audit
 )
 
 portal = Blueprint('portal', __name__)
@@ -646,28 +647,53 @@ def _build_portal_dashboard_context(account_type, account_obj, view_as_admin=Fal
     ]
 
     completed_by_subj = {}
+    bookmarked_lec_by_subj = {}
     for lp in lp_rows:
         if lp.is_completed:
             completed_by_subj[lp.subject_id] = completed_by_subj.get(lp.subject_id, 0) + 1
+        if lp.is_bookmarked and lp.page and lp.subject and lp.subject.is_public:
+            bookmarked_lec_by_subj.setdefault(lp.subject_id, []).append(lp)
 
-    subject_progress = []
-    if completed_by_subj or bookmarked_lectures:
-        pub_subjects = Subject.query.filter_by(is_public=True).order_by(Subject.id.asc()).all()
-        page_counts = dict(
-            db.session.query(Page.subject_id, func.count(Page.id))
-            .group_by(Page.subject_id)
-            .all()
-        )
-        for s in pub_subjects:
-            tot_p = int(page_counts.get(s.id, 0) or 0)
-            done_p = int(completed_by_subj.get(s.id, 0) or 0)
-            if tot_p > 0 and (done_p > 0 or any(b.subject_id == s.id for b in bookmarked_lectures)):
-                subject_progress.append({
-                    'subject': s,
-                    'completed': done_p,
-                    'total': tot_p,
-                    'pct': min(100, int((done_p / tot_p) * 100)),
-                })
+    sb_rows = (
+        SubjectBookmark.query
+        .filter_by(student_record_id=account_obj.id)
+        .order_by(SubjectBookmark.id.asc())
+        .all()
+    )
+    pub_subjects_map = {
+        s.id: s for s in Subject.query.filter_by(is_public=True).order_by(Subject.id.asc()).all()
+    }
+    page_counts = dict(
+        db.session.query(Page.subject_id, func.count(Page.id))
+        .group_by(Page.subject_id)
+        .all()
+    )
+
+    locked_subjects = []
+    optional_bookmarked_subjects = []
+    for sb in sb_rows:
+        subj = pub_subjects_map.get(sb.subject_id)
+        if not subj:
+            continue
+        tot_p = int(page_counts.get(subj.id, 0) or 0)
+        done_p = int(completed_by_subj.get(subj.id, 0) or 0)
+        pct = min(100, round((done_p * 100.0) / tot_p)) if tot_p > 0 else 0
+        entry = {
+            'bookmark_id': sb.id,
+            'subject': subj,
+            'completed': done_p,
+            'total': tot_p,
+            'pct': pct,
+            'is_locked': bool(sb.is_locked),
+            'locked_by_teacher': sb.locked_by_teacher,
+            'bookmarked_lectures': bookmarked_lec_by_subj.get(subj.id, []),
+        }
+        if sb.is_locked:
+            locked_subjects.append(entry)
+        else:
+            optional_bookmarked_subjects.append(entry)
+
+    subject_progress = locked_subjects + optional_bookmarked_subjects
 
     return {
         'account_type': role,
@@ -694,6 +720,8 @@ def _build_portal_dashboard_context(account_type, account_obj, view_as_admin=Fal
         'weak_topics_count': weak_topics_count,
         'bookmarked_lectures': bookmarked_lectures,
         'subject_progress': subject_progress,
+        'locked_subjects': locked_subjects,
+        'optional_bookmarked_subjects': optional_bookmarked_subjects,
     }
 
 
@@ -1317,13 +1345,23 @@ def admin_delete_guest(guest_id):
         PortalNotification.query.filter_by(student_record_id=acc.id).delete(synchronize_session=False)
         PrivateExamStudent.query.filter_by(student_id=acc.id).delete(synchronize_session=False)
         StudentTeacher.query.filter_by(student_id=acc.id).delete(synchronize_session=False)
+        WeakTopicMastery.query.filter_by(student_record_id=acc.id).delete(synchronize_session=False)
+        LectureProgress.query.filter_by(student_record_id=acc.id).delete(synchronize_session=False)
+        SubjectBookmark.query.filter_by(student_record_id=acc.id).delete(synchronize_session=False)
         ExamResult.query.filter_by(student_record_id=acc.id).update({'student_record_id': None}, synchronize_session=False)
         PageComment.query.filter_by(student_record_id=acc.id).update({'student_record_id': None}, synchronize_session=False)
         UserFeedback.query.filter_by(student_record_id=acc.id).update({'student_record_id': None}, synchronize_session=False)
         PortalAccessToken.query.filter_by(account_id=acc.id).delete(synchronize_session=False)
+        name_snap = acc.display_name('en')
         db.session.delete(acc)
+        log_admin_audit(
+            'guest_deleted',
+            target_type='guest',
+            target_id=guest_id,
+            summary=f'Permanently deleted Guest account "{name_snap}"',
+        )
         db.session.commit()
-        flash(_('Guest account deleted.'), 'success')
+        flash(_('Guest account permanently deleted.'), 'success')
     except Exception as e:
         db.session.rollback()
         flash(_('Could not delete guest: %(error)s', error=str(e)), 'danger')
@@ -1592,6 +1630,20 @@ def _toggle_lecture_progress_field(page_id, field_name):
     setattr(lp, field_name, new_val)
     if field_name == 'is_completed':
         lp.completed_at = datetime.utcnow() if new_val else None
+    subject_bookmarked = False
+    if field_name == 'is_bookmarked' and new_val:
+        # Bookmarking a lecture automatically bookmarks its parent Subject so it appears in the Portal
+        sb = SubjectBookmark.query.filter_by(
+            student_record_id=acc_obj.id,
+            subject_id=lecture.subject_id,
+        ).first()
+        if not sb:
+            db.session.add(SubjectBookmark(
+                student_record_id=acc_obj.id,
+                subject_id=lecture.subject_id,
+                is_locked=False,
+            ))
+        subject_bookmarked = True
     lp.updated_at = datetime.utcnow()
     db.session.commit()
 
@@ -1599,8 +1651,15 @@ def _toggle_lecture_progress_field(page_id, field_name):
         return jsonify(
             status='ok',
             page_id=lecture.id,
+            subject_id=lecture.subject_id,
             is_completed=bool(lp.is_completed),
             is_bookmarked=bool(lp.is_bookmarked),
+            subject_bookmarked=subject_bookmarked or bool(
+                SubjectBookmark.query.filter_by(
+                    student_record_id=acc_obj.id,
+                    subject_id=lecture.subject_id,
+                ).first()
+            ),
         )
 
     if field_name == 'is_completed':
@@ -1608,6 +1667,67 @@ def _toggle_lecture_progress_field(page_id, field_name):
     else:
         flash(_('Lecture added to bookmarks.') if new_val else _('Lecture removed from bookmarks.'), 'info')
     return redirect(_safe_next_url(request.form.get('next_url')) or url_for('public.view_page', slug=lecture.subject.slug, page_id=lecture.id))
+
+
+@portal.route('/portal/subject/<int:subject_id>/toggle-bookmark', methods=['POST'])
+def toggle_subject_bookmark(subject_id):
+    """Toggle manual Subject bookmark for a Student or Guest (teacher-locked bookmarks cannot be removed)."""
+    _acc_type, acc_obj = get_active_portal_account()
+    wants_json = request.is_json or request.headers.get('Accept', '').startswith('application/json') or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if not acc_obj:
+        if wants_json:
+            return jsonify(status='unauthorized', message='Sign in required'), 401
+        flash(_('Please sign in to bookmark subjects.'), 'info')
+        return redirect(url_for('portal.portal_access'))
+
+    subj = Subject.query.get_or_404(subject_id)
+    if not subj.is_public:
+        abort(403)
+
+    sb = SubjectBookmark.query.filter_by(
+        student_record_id=acc_obj.id,
+        subject_id=subj.id,
+    ).first()
+
+    if sb:
+        if sb.is_locked:
+            msg = _('This subject was assigned by your teacher and cannot be removed from bookmarks.')
+            if wants_json:
+                return jsonify(status='locked', is_bookmarked=True, is_locked=True, subject_id=subj.id, message=msg), 403
+            flash(msg, 'warning')
+            return redirect(_safe_next_url(request.form.get('next_url')) or url_for('portal.my_account'))
+
+        # Delete ONLY the SubjectBookmark row; keep LectureProgress (completed & bookmarked lectures) intact
+        db.session.delete(sb)
+        db.session.commit()
+        if wants_json:
+            return jsonify(
+                status='ok',
+                subject_id=subj.id,
+                is_bookmarked=False,
+                is_locked=False,
+                message=_('Subject removed from bookmarks. Your lecture progress remains saved.'),
+            )
+        flash(_('Subject removed from bookmarks. Your lecture progress remains saved.'), 'info')
+        return redirect(_safe_next_url(request.form.get('next_url')) or url_for('portal.my_account'))
+
+    new_sb = SubjectBookmark(
+        student_record_id=acc_obj.id,
+        subject_id=subj.id,
+        is_locked=False,
+    )
+    db.session.add(new_sb)
+    db.session.commit()
+    if wants_json:
+        return jsonify(
+            status='ok',
+            subject_id=subj.id,
+            is_bookmarked=True,
+            is_locked=False,
+            message=_('Subject added to your Portal bookmarks.'),
+        )
+    flash(_('Subject added to your Portal bookmarks.'), 'success')
+    return redirect(_safe_next_url(request.form.get('next_url')) or url_for('public.index'))
 
 
 @portal.route('/portal/lecture/<int:page_id>/toggle-complete', methods=['POST'])

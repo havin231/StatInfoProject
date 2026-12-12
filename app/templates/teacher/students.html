@@ -118,6 +118,25 @@
                     </div>
                     {% endif %}
 
+                    {% if assignable_subjects %}
+                    <div class="mb-3" id="assignableSubjectsWrapper">
+                        <input type="hidden" name="locked_subjects_present" value="1">
+                        <label class="form-label small fw-bold">
+                            <i class="fas fa-lock me-1 text-warning"></i>{{ _('Auto-Bookmark & Lock Subjects') }}
+                        </label>
+                        <div class="border rounded p-2 bg-body-tertiary" style="max-height: 130px; overflow-y: auto;">
+                            {% for subj in assignable_subjects %}
+                            <div class="form-check form-check-sm">
+                                <input class="form-check-input" type="checkbox" name="locked_subject_ids" value="{{ subj.id }}"
+                                    id="create_stu_subj_{{ subj.id }}" checked>
+                                <label class="form-check-label small" for="create_stu_subj_{{ subj.id }}">{{ subj.display_name(cur_lang) }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="form-text" style="font-size: 0.72rem;">{{ _('Checked subjects are auto-bookmarked and locked in this student\'s Portal.') }}</div>
+                    </div>
+                    {% endif %}
+
                     <div class="d-grid">
                         <button type="submit" class="btn btn-primary btn-sm fw-bold">
                             <i class="fas fa-key me-1"></i>{{ _('Save & Send 8-Char Code') }}
@@ -290,9 +309,9 @@
                                         <button type="submit" class="btn btn-outline-info" title="{{ _('New Code') }}"><i class="fas fa-sync-alt"></i></button>
                                     </form>
                                     <form method="POST" action="{{ url_for('teacher.delete_student', student_id=s.id) }}" class="d-inline"
-                                        onsubmit="return confirm('{{ _('Remove this account?') }}');">
+                                        onsubmit="return confirm({{ _('Remove this student from your roster? They will keep their 8-character code and convert to a Guest account if no teachers remain. Only Admins can permanently delete Guests.')|tojson|forceescape }});">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="btn btn-outline-danger" title="{{ _('Delete') }}"><i class="fas fa-trash"></i></button>
+                                        <button type="submit" class="btn btn-outline-danger" title="{{ _('Remove Student (Converts to Guest)') }}"><i class="fas fa-user-minus"></i></button>
                                     </form>
                                 </div>
                                 <div class="collapse mt-2 text-start" id="msgStu{{ s.id }}">
@@ -323,6 +342,7 @@
 
 <script>
 const STAFF_CSRF = "{{ csrf_token() }}";
+const ASSIGNABLE_SUBJECTS = [{% for s in (assignable_subjects or []) %}{{ ',' if not loop.first else '' }}{"id": {{ s.id }}, "name": {{ s.display_name(cur_lang) | tojson }}}{% endfor %}];
 let lookupTimer = null;
 
 function debouncedAccountLookup(val) {
@@ -370,9 +390,23 @@ async function runAccountLookup(q) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = "{{ url_for('teacher.attach_existing_student') }}";
+            let subjCheckHtml = '';
+            if (ASSIGNABLE_SUBJECTS.length && !(item.already_assigned && item.role === 'student')) {
+                subjCheckHtml = `<input type="hidden" name="locked_subjects_present" value="1">
+                    <div class="mb-2 mt-1 border rounded p-1 bg-body" style="max-height: 90px; overflow-y: auto;">
+                        <div class="text-muted mb-1" style="font-size: 0.7rem;"><i class="fas fa-lock me-1 text-warning"></i>{{ _("Lock Subjects:") }}</div>
+                        ${ASSIGNABLE_SUBJECTS.map(s => `
+                            <label class="d-flex align-items-center gap-1 small mb-0" style="font-size: 0.75rem;">
+                                <input class="form-check-input mt-0" type="checkbox" name="locked_subject_ids" value="${s.id}" checked>
+                                <span class="text-truncate">${escapeHtml(s.name)}</span>
+                            </label>
+                        `).join('')}
+                    </div>`;
+            }
             form.innerHTML = `
                 <input type="hidden" name="csrf_token" value="${STAFF_CSRF}">
                 <input type="hidden" name="account_id" value="${item.id}">
+                ${subjCheckHtml}
                 ${item.already_assigned && item.role === 'student'
                     ? '<span class="badge bg-success-subtle text-success-emphasis border">{{ _("Already in your roster") }}</span>'
                     : `<button type="submit" class="btn btn-sm ${item.role === 'guest' ? 'btn-success' : 'btn-primary'} w-100 py-0">${btnLabel}</button>`
@@ -393,6 +427,8 @@ function escapeHtml(str) {
 function toggleDeptRequirement(role) {
     const tBox = document.getElementById('teacherAssignCheckboxes');
     if (tBox) tBox.style.display = (role === 'guest') ? 'none' : '';
+    const sBox = document.getElementById('assignableSubjectsWrapper');
+    if (sBox) sBox.style.display = (role === 'guest') ? 'none' : '';
 }
 </script>
 {% endblock %}

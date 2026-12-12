@@ -337,7 +337,7 @@ def test_39_csv_backup_inspect_wipe_restore_with_email_queue(app, client, db, ad
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
-        assert len(names) == 39
+        assert len(names) == 40
         assert '39_email_queue_jobs.csv' in names
 
     prev_resp = client.post(
@@ -347,7 +347,7 @@ def test_39_csv_backup_inspect_wipe_restore_with_email_queue(app, client, db, ad
     )
     assert prev_resp.status_code == 200
     prev_html = prev_resp.get_data(as_text=True)
-    assert '39-CSV (v0.9.14+)' in prev_html
+    assert '40-CSV (v1.0.0+)' in prev_html
     assert 'Email Queue Jobs' in prev_html
 
     client.post('/admin/system/wipe_clean', data={'confirm_wipe': 'y'}, follow_redirects=True)

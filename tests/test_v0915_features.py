@@ -550,22 +550,25 @@ def test_home_bookmark_percentage_and_subject_direct_bookmark(app, client, db, t
     assert f'id="subjBmBtn_{sample_page.id}"' in subj_html
     assert 'toggle-bookmark' in subj_html
 
-    # Bookmark 1 of 2 lectures -> JSON OK & 50% on Home page
+    # Bookmark 1 of 2 lectures -> JSON OK & auto-bookmarks parent Subject
     r_tog = client.post(f'/portal/lecture/{sample_page.id}/toggle-bookmark', json={})
     assert r_tog.status_code == 200
     j = r_tog.get_json()
     assert j['status'] == 'ok'
     assert j['is_bookmarked'] is True
+    assert j['subject_bookmarked'] is True
 
-    # Home page subject card displays 50% Bookmarked Lectures bar
+    # Complete 1 of 2 lectures -> Home page card displays 50% Completed Lectures & top-right Subject Bookmark btn
+    r_comp = client.post(f'/portal/lecture/{sample_page.id}/toggle-complete', json={})
+    assert r_comp.status_code == 200
     home_html = client.get('/').get_data(as_text=True)
-    assert 'Bookmarked Lectures' in home_html
+    assert 'Completed Lectures' in home_html
+    assert f'id="homeSubjBmBtn_{sample_subject.id}"' in home_html
     assert '50%' in home_html
 
-    # Toggling again clears bookmark -> 0%
-    r_tog2 = client.post(f'/portal/lecture/{sample_page.id}/toggle-bookmark', json={})
-    assert r_tog2.status_code == 200
-    assert r_tog2.get_json()['is_bookmarked'] is False
+    # Toggling completion off clears 50%
+    r_comp2 = client.post(f'/portal/lecture/{sample_page.id}/toggle-complete', json={})
+    assert r_comp2.status_code == 200
     home_html2 = client.get('/').get_data(as_text=True)
     assert '50%' not in home_html2
 

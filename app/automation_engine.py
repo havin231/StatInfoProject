@@ -1245,6 +1245,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                         lang=rec_lang,
                         bypass_quota=bool(rule.is_critical),
                         email_type='automation_rules',
+                        force_immediate=(getattr(rule, 'delivery_mode', 'queue') == 'immediate'),
                     )
 
         return fired_rule_ids

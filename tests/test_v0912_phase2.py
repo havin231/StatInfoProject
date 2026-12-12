@@ -402,10 +402,10 @@ def test_lecture_progress_bookmarks_and_visibility_across_dashboards(app, client
     subj_html = client.get(f'/subject/{sample_subject.slug}').get_data(as_text=True)
     assert 'Completed' in subj_html and 'Bookmarked' in subj_html
 
-    # Portal dashboard shows Subject Reading Progress bar & Bookmarked Lectures list
+    # Portal dashboard shows split Assigned & Bookmarked Subject cards with progress & grouped bookmarked lectures
     dash_html = client.get('/my-account').get_data(as_text=True)
-    assert 'Subject Reading Progress' in dash_html
-    assert 'Bookmarked Lectures' in dash_html
+    assert 'Assigned Subjects' in dash_html
+    assert 'Bookmarked Subjects' in dash_html
     assert 'Bayes Theorem' in dash_html
     assert '1/2' in dash_html
 
@@ -515,12 +515,12 @@ def test_v0912_38csv_backup_preview_wipe_and_restore_roundtrip(app, client, db, 
     zip_bytes = client.get('/admin/export/full_backup').data
     with zipfile.ZipFile(io.BytesIO(zip_bytes), 'r') as zf:
         names = set(zf.namelist())
-        assert len(names) == 39
+        assert len(names) == 40
         assert '36_exam_attempt_answers.csv' in names
         assert '37_weak_topic_mastery.csv' in names
         assert '38_lecture_progress.csv' in names
 
-    # Dry-run preview identifies 39-CSV (v0.9.14+) & accurate CSV counts
+    # Dry-run preview identifies 40-CSV (v1.0.0+) & accurate CSV counts
     prev_resp = client.post(
         '/admin/system/restore/preview',
         data={'backup_file': (io.BytesIO(zip_bytes), 'backup38.zip')},
@@ -528,7 +528,7 @@ def test_v0912_38csv_backup_preview_wipe_and_restore_roundtrip(app, client, db, 
     )
     assert prev_resp.status_code == 200
     prev_html = prev_resp.get_data(as_text=True)
-    assert '39-CSV (v0.9.14+)' in prev_html
+    assert '40-CSV (v1.0.0+)' in prev_html
     assert 'Exam Attempt Answers' in prev_html
     assert 'Weak Topic Mastery' in prev_html
     assert 'Lecture Reading Progress' in prev_html

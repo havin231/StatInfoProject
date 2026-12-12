@@ -1,0 +1,694 @@
+{% extends "base.html" %}
+{% set cur_lang = get_locale().language %}
+
+{% block title %}{{ _('Selective CSV Import Center') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="fas fa-file-import me-2 text-info"></i>{{ _('Selective CSV Import Center') }}
+        </h1>
+        <p class="text-muted small mb-0">
+            {{ _('Admin-only table-by-table CSV/Excel importer with Swap vs Add enforcement, strict validation, live inline cell editor, and automatic pre-import backup emailed to you.') }}
+        </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('analytics.selective_export_page') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-filter me-1"></i>{{ _('Selective CSV Export') }}
+        </a>
+        <a href="{{ url_for('analytics.restore_system') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-database me-1"></i>{{ _('Backup & Restore') }}
+        </a>
+        <a href="{{ url_for('teacher.teacher_dashboard') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>{{ _('Admin HQ') }}
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- LEFT: 40-TABLE PICKER SIDEBAR -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 card-accent">
+            <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="fas fa-table me-1 text-info"></i>{{ _('1. Choose Target Table') }}</span>
+                <span class="badge bg-info text-dark">40</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="input-group input-group-sm mb-3">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="search" id="importTableSearch" class="form-control" placeholder="{{ _('Search 40 tables...') }}" oninput="filterImportSidebar()">
+                </div>
+
+                <div id="importTableSidebar" style="max-height: 600px; overflow-y: auto;">
+                    {% for cat in import_meta.categories %}
+                    <div class="mb-3 import-cat-group" data-cat-key="{{ cat.key }}">
+                        <div class="fw-bold small text-uppercase mb-1 px-1 {{ 'text-warning-emphasis' if cat.key == 'advanced_logs' else 'text-primary' }}">
+                            {{ cat.label_ku if cur_lang == 'ku' else cat.label_en }}
+                        </div>
+                        <div class="d-flex flex-column gap-1">
+                            {% for t in import_meta.tables if t.category == cat.key %}
+                            <button type="button"
+                                class="btn btn-sm text-start border import-table-btn d-flex justify-content-between align-items-center gap-1 {{ 'btn-primary text-white' if t.key == 'students' else 'btn-outline-secondary text-body' }}"
+                                data-table-key="{{ t.key }}"
+                                data-search="{{ (t.key ~ ' ' ~ t.filename ~ ' ' ~ t.label_en ~ ' ' ~ t.label_ku)|lower }}"
+                                onclick="selectImportTable('{{ t.key }}')">
+                                <span class="text-truncate small">
+                                    <strong>{{ t.label_ku if cur_lang == 'ku' else t.label_en }}</strong>
+                                    <span class="d-block opacity-75 font-monospace" style="font-size: 0.7rem;">{{ t.filename }}</span>
+                                </span>
+                                {% if t.swap_only %}
+                                <span class="badge bg-warning text-dark flex-shrink-0" style="font-size: 0.65rem;">{{ _('Swap Only') }}</span>
+                                {% elif t.is_advanced_log %}
+                                <span class="badge bg-secondary flex-shrink-0" style="font-size: 0.65rem;">{{ _('Log') }}</span>
+                                {% else %}
+                                <span class="badge bg-success-subtle text-success-emphasis border flex-shrink-0" style="font-size: 0.65rem;">{{ _('Add / Swap') }}</span>
+                                {% endif %}
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: UPLOAD CONFIG + MANDATORY PREVIEW & INLINE EDITOR -->
+    <div class="col-lg-8">
+        <!-- CONFIGURE MODE & UPLOAD FILE -->
+        <div class="card shadow-sm border-0 card-accent mb-4" id="importUploadCard">
+            <div class="card-header bg-transparent border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="fw-bold"><i class="fas fa-upload me-1 text-info"></i>{{ _('2. Mode, Column Rules & File Upload') }}</span>
+                    <span class="badge bg-info-subtle text-info-emphasis border ms-2 font-monospace" id="impActiveFileBadge">8_students.csv</span>
+                </div>
+                <a href="#" id="impDownloadTplLink" class="btn btn-outline-success btn-sm">
+                    <i class="fas fa-download me-1"></i>{{ _('Download Blank Template CSV') }}
+                </a>
+            </div>
+            <div class="card-body p-3">
+                <div class="alert alert-warning py-2 px-3 small d-none mb-3" id="impSwapOnlyAlert">
+                    <i class="fas fa-lock me-1"></i>
+                    {{ _('Swap-Only Table: This configuration table cannot have duplicate copies added. Choose Swap Matching or Full Table Swap.') }}
+                </div>
+
+                <label class="form-label small fw-bold">{{ _('Choose Import Operation Mode:') }}</label>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <label class="card h-100 p-2 border cursor-pointer imp-mode-card" id="modeCard_add">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="importMode" id="modeRadio_add" value="add" onchange="onImportModeChanged()">
+                                <span class="form-check-label fw-bold small text-success">{{ _('Add New Rows') }}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.74rem;">
+                                {{ _('Appends brand-new rows cleanly (like Bulk Student Import). Fails if unique keys already exist.') }}
+                            </div>
+                        </label>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="card h-100 p-2 border border-primary cursor-pointer imp-mode-card" id="modeCard_upsert">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="importMode" id="modeRadio_upsert" value="upsert" checked onchange="onImportModeChanged()">
+                                <span class="form-check-label fw-bold small text-primary">{{ _('Swap Matching Rows (Upsert)') }}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.74rem;">
+                                {{ _('Updates rows matched by ID or unique key (shows Old -> New diff) and adds unmatched rows.') }}
+                            </div>
+                        </label>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="card h-100 p-2 border cursor-pointer imp-mode-card" id="modeCard_replace">
+                            <div class="form-check mb-1">
+                                <input class="form-check-input" type="radio" name="importMode" id="modeRadio_replace" value="replace" onchange="onImportModeChanged()">
+                                <span class="form-check-label fw-bold small text-danger">{{ _('Full Table Swap (Replace All)') }}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.74rem;">
+                                {{ _('Replaces ALL rows in this table with your preview rows (safe FK check).') }}
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-bold">{{ _('Upload CSV or Excel (.csv / .xlsx)') }}</label>
+                        <input type="file" id="impFileInput" accept=".csv,.xlsx" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-4 d-grid">
+                        <button type="button" class="btn btn-primary btn-sm fw-bold" id="impUploadBtn" onclick="uploadAndOpenPreview()">
+                            <i class="fas fa-search me-1"></i>{{ _('Inspect & Open Preview') }}
+                        </button>
+                    </div>
+                </div>
+                <div class="mt-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="small text-muted">
+                        <i class="fas fa-shield-alt text-success me-1"></i>
+                        {{ _('Before any import commits, a full 40-CSV backup ZIP is automatically saved & emailed to you.') }}
+                    </span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="openEmptyPreviewEditor()">
+                        <i class="fas fa-plus me-1"></i>{{ _('Or Create Rows Directly in Preview') }}
+                    </button>
+                </div>
+                <div id="impUploadErrBox" class="alert alert-danger small mt-2 d-none mb-0"></div>
+            </div>
+        </div>
+
+        <!-- COLUMN SPECIFICATION GUIDE (ALWAYS VISIBLE FOR SELECTED TABLE) -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-transparent border-bottom py-2 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small"><i class="fas fa-book-open me-1 text-primary"></i>{{ _('Column Requirements Guide (What Each Column Needs)') }}</span>
+                <span class="badge bg-secondary-subtle text-body border" id="impColCountBadge">0</span>
+            </div>
+            <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.78rem;">
+                    <thead class="bg-body-secondary sticky-top">
+                        <tr>
+                            <th>{{ _('Column') }}</th>
+                            <th>{{ _('Rule') }}</th>
+                            <th>{{ _('Type / Accepted Values') }}</th>
+                            <th>{{ _('Example') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody id="impColGuideBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- STEP 2 INTERACTIVE PREVIEW & INLINE SPREADSHEET EDITOR (ALWAYS OPENS AFTER UPLOAD) -->
+        <div class="card shadow-sm border-primary d-none" id="impPreviewSection">
+            <div class="card-header bg-primary-subtle text-primary-emphasis border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="fw-bold"><i class="fas fa-edit me-1"></i>{{ _('3. Interactive Import Preview, Validation & Inline Editor') }}</span>
+                    <span class="badge bg-success ms-2 d-none" id="impValidBadge">{{ _('0 Errors — Ready') }}</span>
+                    <span class="badge bg-danger ms-2 d-none" id="impErrCountBadge">0</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="impAutoCodesBtn" onclick="autoGenerateStudentCodes()">
+                        <i class="fas fa-key me-1"></i>{{ _('Auto-Generate Missing Codes') }}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addPreviewRow()">
+                        <i class="fas fa-plus me-1"></i>{{ _('Add Row') }}
+                    </button>
+                    <button type="button" class="btn btn-info btn-sm text-dark fw-bold" onclick="reValidatePreview()">
+                        <i class="fas fa-sync-alt me-1"></i>{{ _('Re-Validate') }}
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-3">
+                <!-- GLOBAL ERRORS / WARNINGS -->
+                <div id="impGlobalAlerts"></div>
+
+                <!-- CHANGE DIFF SUMMARY CARDS -->
+                <div class="row g-2 mb-3 text-center" id="impDiffCards">
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 rounded border bg-success-subtle text-success-emphasis">
+                            <div class="small fw-bold">{{ _('To Add') }}</div>
+                            <div class="h4 fw-bold mb-0" id="diffAddCount">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 rounded border bg-primary-subtle text-primary-emphasis">
+                            <div class="small fw-bold">{{ _('To Swap / Update') }}</div>
+                            <div class="h4 fw-bold mb-0" id="diffUpdateCount">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 rounded border bg-warning-subtle text-warning-emphasis">
+                            <div class="small fw-bold">{{ _('To Replace / Delete') }}</div>
+                            <div class="h4 fw-bold mb-0" id="diffDeleteCount">0</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="p-2 rounded border bg-danger-subtle text-danger-emphasis">
+                            <div class="small fw-bold">{{ _('Cell Errors') }}</div>
+                            <div class="h4 fw-bold mb-0" id="diffErrorCount">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- EXPANDABLE OLD -> NEW SWAP DIFF LIST -->
+                <div class="mb-3 d-none" id="impSwapDiffBox">
+                    <a class="small fw-bold text-decoration-none" data-bs-toggle="collapse" href="#impSwapDiffCollapse">
+                        <i class="fas fa-exchange-alt me-1"></i>{{ _('View Exact Old -> New Field Swaps') }}
+                    </a>
+                    <div class="collapse mt-2" id="impSwapDiffCollapse">
+                        <div class="border rounded p-2 bg-body-tertiary small" style="max-height: 200px; overflow-y: auto;" id="impSwapDiffList"></div>
+                    </div>
+                </div>
+
+                <!-- INLINE EDITABLE SPREADSHEET TABLE -->
+                <div class="table-responsive border rounded mb-3" style="max-height: 440px; overflow: auto;">
+                    <table class="table table-sm table-bordered align-middle mb-0" id="impGridTable" style="font-size: 0.78rem;">
+                        <thead class="bg-body-secondary sticky-top" id="impGridHead"></thead>
+                        <tbody id="impGridBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- COMMIT RESULT BANNER -->
+                <div id="impCommitResultBox" class="alert d-none small mb-3"></div>
+
+                <!-- PROCEED ACTION -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="small text-muted">
+                        {{ _('Fix any highlighted red cells, edit/add/remove rows as needed, then click Backup, Email Admin & Proceed.') }}
+                    </span>
+                    <button type="button" class="btn btn-success fw-bold" id="impProceedBtn" onclick="commitPreviewImport()" disabled>
+                        <i class="fas fa-check-circle me-1"></i>{{ _('Backup, Email Admin & Proceed') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const IMPORT_META = {{ import_meta | tojson }};
+const IMP_LANG = {{ cur_lang | tojson }};
+const IMP_CSRF = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+const IMP_TABLES_BY_KEY = {};
+(IMPORT_META.tables || []).forEach(t => { IMP_TABLES_BY_KEY[t.key] = t; });
+
+let activeImpKey = 'students';
+let activeImpRows = [];
+let activeCellErrors = {};
+
+function getActiveMode() {
+    const chk = document.querySelector('input[name="importMode"]:checked');
+    return chk ? chk.value : 'upsert';
+}
+
+function selectImportTable(tkey) {
+    if (!IMP_TABLES_BY_KEY[tkey]) return;
+    activeImpKey = tkey;
+    const spec = IMP_TABLES_BY_KEY[tkey];
+
+    document.querySelectorAll('.import-table-btn').forEach(b => {
+        const on = b.dataset.tableKey === tkey;
+        b.classList.toggle('btn-primary', on);
+        b.classList.toggle('text-white', on);
+        b.classList.toggle('btn-outline-secondary', !on);
+        b.classList.toggle('text-body', !on);
+    });
+
+    document.getElementById('impActiveFileBadge').textContent = spec.filename;
+    document.getElementById('impDownloadTplLink').href = `/admin/import/selective/template/${encodeURIComponent(tkey)}`;
+
+    const addRadio = document.getElementById('modeRadio_add');
+    const swapAlert = document.getElementById('impSwapOnlyAlert');
+    const modeCardAdd = document.getElementById('modeCard_add');
+    if (spec.swap_only) {
+        addRadio.disabled = true;
+        if (addRadio.checked) document.getElementById('modeRadio_upsert').checked = true;
+        if (swapAlert) swapAlert.classList.remove('d-none');
+        if (modeCardAdd) modeCardAdd.classList.add('opacity-50');
+    } else {
+        addRadio.disabled = false;
+        if (swapAlert) swapAlert.classList.add('d-none');
+        if (modeCardAdd) modeCardAdd.classList.remove('opacity-50');
+    }
+
+    const autoBtn = document.getElementById('impAutoCodesBtn');
+    if (autoBtn) autoBtn.classList.toggle('d-none', tkey !== 'students');
+
+    renderColumnGuide(spec);
+    activeImpRows = [];
+    activeCellErrors = {};
+    document.getElementById('impPreviewSection').classList.add('d-none');
+    document.getElementById('impUploadErrBox').classList.add('d-none');
+}
+
+function onImportModeChanged() {
+    if (!document.getElementById('impPreviewSection').classList.contains('d-none') && activeImpRows.length) {
+        reValidatePreview();
+    }
+}
+
+function renderColumnGuide(spec) {
+    const tbody = document.getElementById('impColGuideBody');
+    const badge = document.getElementById('impColCountBadge');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    if (badge) badge.textContent = String((spec.columns || []).length);
+
+    (spec.columns || []).forEach(c => {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.className = 'font-monospace fw-bold';
+        tdName.textContent = c.name;
+
+        const tdRule = document.createElement('td');
+        const rb = document.createElement('span');
+        rb.className = c.required ? 'badge bg-danger-subtle text-danger-emphasis border' : 'badge bg-secondary-subtle text-body border';
+        rb.textContent = c.required ? {{ _('Required') | tojson }} : {{ _('Optional') | tojson }};
+        tdRule.appendChild(rb);
+
+        const tdDesc = document.createElement('td');
+        tdDesc.textContent = IMP_LANG === 'ku' ? (c.desc_ku || c.desc_en) : c.desc_en;
+
+        const tdEx = document.createElement('td');
+        const code = document.createElement('code');
+        code.textContent = c.example || '';
+        tdEx.appendChild(code);
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdRule);
+        tr.appendChild(tdDesc);
+        tr.appendChild(tdEx);
+        tbody.appendChild(tr);
+    });
+}
+
+function filterImportSidebar() {
+    const q = (document.getElementById('importTableSearch').value || '').trim().toLowerCase();
+    document.querySelectorAll('.import-cat-group').forEach(grp => {
+        let anyVisible = false;
+        grp.querySelectorAll('.import-table-btn').forEach(btn => {
+            const match = !q || (btn.dataset.search || '').includes(q);
+            btn.classList.toggle('d-none', !match);
+            if (match) anyVisible = true;
+        });
+        grp.classList.toggle('d-none', !anyVisible);
+    });
+}
+
+async function uploadAndOpenPreview() {
+    const fileInput = document.getElementById('impFileInput');
+    const errBox = document.getElementById('impUploadErrBox');
+    errBox.classList.add('d-none');
+    if (!fileInput || !fileInput.files || !fileInput.files.length) {
+        errBox.textContent = {{ _('Please select a .csv or .xlsx file first.') | tojson }};
+        errBox.classList.remove('d-none');
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('table_key', activeImpKey);
+    fd.append('mode', getActiveMode());
+    fd.append('file', fileInput.files[0]);
+
+    try {
+        const res = await fetch("{{ url_for('analytics.selective_import_upload') }}", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': IMP_CSRF },
+            body: fd
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            errBox.textContent = data.message || {{ _('Could not parse uploaded file.') | tojson }};
+            errBox.classList.remove('d-none');
+            return;
+        }
+        applyValidationPayload(data);
+    } catch (e) {
+        errBox.textContent = {{ _('Upload failed. Please try again.') | tojson }};
+        errBox.classList.remove('d-none');
+    }
+}
+
+function openEmptyPreviewEditor() {
+    const spec = IMP_TABLES_BY_KEY[activeImpKey];
+    if (!spec) return;
+    const blank = {};
+    (spec.columns || []).forEach(c => { blank[c.name] = ''; });
+    activeImpRows = [blank];
+    reValidatePreview();
+}
+
+function addPreviewRow() {
+    const spec = IMP_TABLES_BY_KEY[activeImpKey];
+    if (!spec) return;
+    const blank = {};
+    (spec.columns || []).forEach(c => { blank[c.name] = ''; });
+    activeImpRows.push(blank);
+    renderPreviewGrid();
+    reValidatePreview();
+}
+
+function removePreviewRow(idx) {
+    activeImpRows.splice(idx, 1);
+    reValidatePreview();
+}
+
+function autoGenerateStudentCodes() {
+    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const used = new Set(activeImpRows.map(r => String(r.Student_Code || '').trim().toUpperCase()).filter(Boolean));
+    activeImpRows.forEach(r => {
+        if (!String(r.Student_Code || '').trim()) {
+            let code = '';
+            while (!code || used.has(code)) {
+                code = '';
+                for (let i = 0; i < 8; i++) code += charset[Math.floor(Math.random() * charset.length)];
+            }
+            used.add(code);
+            r.Student_Code = code;
+        }
+    });
+    reValidatePreview();
+}
+
+async function reValidatePreview() {
+    try {
+        const res = await fetch("{{ url_for('analytics.selective_import_validate') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': IMP_CSRF },
+            body: JSON.stringify({
+                table_key: activeImpKey,
+                mode: getActiveMode(),
+                rows: activeImpRows
+            })
+        });
+        const data = await res.json();
+        applyValidationPayload(data);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function applyValidationPayload(data) {
+    activeImpRows = data.rows || [];
+    activeCellErrors = data.cell_errors || {};
+
+    const sec = document.getElementById('impPreviewSection');
+    sec.classList.remove('d-none');
+    document.getElementById('impCommitResultBox').classList.add('d-none');
+
+    const alertsEl = document.getElementById('impGlobalAlerts');
+    alertsEl.innerHTML = '';
+    (data.global_errors || []).forEach(msg => {
+        const d = document.createElement('div');
+        d.className = 'alert alert-danger py-2 px-3 small mb-2';
+        d.textContent = msg;
+        alertsEl.appendChild(d);
+    });
+    (data.global_warnings || []).forEach(msg => {
+        const d = document.createElement('div');
+        d.className = 'alert alert-warning py-2 px-3 small mb-2';
+        d.textContent = msg;
+        alertsEl.appendChild(d);
+    });
+
+    const diff = data.diff || {};
+    document.getElementById('diffAddCount').textContent = String(diff.to_add || 0);
+    document.getElementById('diffUpdateCount').textContent = String(diff.to_update || 0);
+    document.getElementById('diffDeleteCount').textContent = String(diff.to_delete || 0);
+    document.getElementById('diffErrorCount').textContent = String(diff.error_count || 0);
+
+    const swapBox = document.getElementById('impSwapDiffBox');
+    const swapList = document.getElementById('impSwapDiffList');
+    const swapDiffs = diff.swap_diffs || [];
+    if (swapDiffs.length) {
+        swapBox.classList.remove('d-none');
+        swapList.innerHTML = '';
+        swapDiffs.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'mb-1 pb-1 border-bottom';
+            const hdr = document.createElement('div');
+            hdr.className = 'fw-bold text-primary';
+            hdr.textContent = `Row #${item.row_index + 1} (Record ID ${item.record_id})`;
+            div.appendChild(hdr);
+            (item.changes || []).forEach(ch => {
+                const line = document.createElement('div');
+                line.textContent = `${ch.column}: "${ch.old}" -> "${ch.new}"`;
+                div.appendChild(line);
+            });
+            swapList.appendChild(div);
+        });
+    } else {
+        swapBox.classList.add('d-none');
+    }
+
+    const ok = Boolean(data.ok);
+    const validBadge = document.getElementById('impValidBadge');
+    const errBadge = document.getElementById('impErrCountBadge');
+    validBadge.classList.toggle('d-none', !ok);
+    errBadge.classList.toggle('d-none', ok);
+    errBadge.textContent = `${diff.error_count || 0} ` + {{ _('Errors') | tojson }};
+    document.getElementById('impProceedBtn').disabled = !ok;
+
+    renderPreviewGrid();
+}
+
+function renderPreviewGrid() {
+    const spec = IMP_TABLES_BY_KEY[activeImpKey];
+    const head = document.getElementById('impGridHead');
+    const body = document.getElementById('impGridBody');
+    if (!spec || !head || !body) return;
+
+    head.innerHTML = '';
+    const trHead = document.createElement('tr');
+    const thNum = document.createElement('th');
+    thNum.textContent = '#';
+    trHead.appendChild(thNum);
+
+    (spec.columns || []).forEach(c => {
+        const th = document.createElement('th');
+        th.className = 'text-nowrap';
+        th.textContent = c.name + (c.required ? ' *' : '');
+        trHead.appendChild(th);
+    });
+    const thAct = document.createElement('th');
+    thAct.textContent = {{ _('Remove') | tojson }};
+    trHead.appendChild(thAct);
+    head.appendChild(trHead);
+
+    body.innerHTML = '';
+    activeImpRows.forEach((rowObj, rIdx) => {
+        const tr = document.createElement('tr');
+        const tdNum = document.createElement('td');
+        tdNum.className = 'text-muted fw-bold text-center';
+        tdNum.textContent = String(rIdx + 1);
+        tr.appendChild(tdNum);
+
+        const rowErrMap = activeCellErrors[String(rIdx)] || {};
+
+        (spec.columns || []).forEach(c => {
+            const td = document.createElement('td');
+            td.style.minWidth = '135px';
+            const errMsg = rowErrMap[c.name];
+            if (errMsg) td.className = 'table-danger';
+
+            const curVal = rowObj[c.name] !== undefined && rowObj[c.name] !== null ? String(rowObj[c.name]) : '';
+            let ctrl;
+            if (c.col_type === 'bool') {
+                ctrl = document.createElement('select');
+                ctrl.className = 'form-select form-select-sm' + (errMsg ? ' is-invalid' : '');
+                ['', 'True', 'False'].forEach(optVal => {
+                    const o = document.createElement('option');
+                    o.value = optVal;
+                    o.textContent = optVal || '--';
+                    if (curVal.toLowerCase() === optVal.toLowerCase() && curVal !== '') o.selected = true;
+                    ctrl.appendChild(o);
+                });
+            } else if (c.col_type === 'enum' && (c.enum_values || []).length) {
+                ctrl = document.createElement('select');
+                ctrl.className = 'form-select form-select-sm' + (errMsg ? ' is-invalid' : '');
+                const emptyOpt = document.createElement('option');
+                emptyOpt.value = '';
+                emptyOpt.textContent = '--';
+                ctrl.appendChild(emptyOpt);
+                c.enum_values.forEach(ev => {
+                    const o = document.createElement('option');
+                    o.value = ev;
+                    o.textContent = ev;
+                    if (curVal === ev) o.selected = true;
+                    ctrl.appendChild(o);
+                });
+            } else if (c.col_type === 'fk' && c.fk_key && (IMPORT_META.fk_options || {})[c.fk_key]) {
+                ctrl = document.createElement('select');
+                ctrl.className = 'form-select form-select-sm' + (errMsg ? ' is-invalid' : '');
+                const emptyOpt = document.createElement('option');
+                emptyOpt.value = '';
+                emptyOpt.textContent = '--';
+                ctrl.appendChild(emptyOpt);
+                IMPORT_META.fk_options[c.fk_key].forEach(opt => {
+                    const o = document.createElement('option');
+                    o.value = opt.value;
+                    o.textContent = opt.label;
+                    if (curVal === opt.value) o.selected = true;
+                    ctrl.appendChild(o);
+                });
+                if (curVal && !IMPORT_META.fk_options[c.fk_key].some(o => o.value === curVal)) {
+                    const badOpt = document.createElement('option');
+                    badOpt.value = curVal;
+                    badOpt.textContent = `${curVal} (! Invalid ID)`;
+                    badOpt.selected = true;
+                    ctrl.appendChild(badOpt);
+                }
+            } else {
+                ctrl = document.createElement('input');
+                ctrl.type = 'text';
+                ctrl.className = 'form-control form-control-sm' + (errMsg ? ' is-invalid' : '');
+                ctrl.value = curVal;
+            }
+
+            ctrl.addEventListener('input', () => { rowObj[c.name] = ctrl.value; });
+            ctrl.addEventListener('change', () => { rowObj[c.name] = ctrl.value; });
+            td.appendChild(ctrl);
+
+            if (errMsg) {
+                const errSmall = document.createElement('div');
+                errSmall.className = 'text-danger fw-semibold mt-1';
+                errSmall.style.fontSize = '0.7rem';
+                errSmall.textContent = errMsg;
+                td.appendChild(errSmall);
+            }
+            tr.appendChild(td);
+        });
+
+        const tdDel = document.createElement('td');
+        tdDel.className = 'text-center';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-outline-danger btn-sm py-0 px-2';
+        delBtn.innerHTML = '&times;';
+        delBtn.onclick = () => removePreviewRow(rIdx);
+        tdDel.appendChild(delBtn);
+        tr.appendChild(tdDel);
+
+        body.appendChild(tr);
+    });
+}
+
+async function commitPreviewImport() {
+    const btn = document.getElementById('impProceedBtn');
+    const outBox = document.getElementById('impCommitResultBox');
+    btn.disabled = true;
+    outBox.classList.add('d-none');
+
+    try {
+        const res = await fetch("{{ url_for('analytics.selective_import_commit') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': IMP_CSRF },
+            body: JSON.stringify({
+                table_key: activeImpKey,
+                mode: getActiveMode(),
+                rows: activeImpRows
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            if (data.validation) applyValidationPayload(data.validation);
+            outBox.className = 'alert alert-danger small mb-3';
+            outBox.textContent = data.message || {{ _('Import failed.') | tojson }};
+            outBox.classList.remove('d-none');
+            return;
+        }
+        outBox.className = 'alert alert-success small mb-3';
+        outBox.textContent = data.message;
+        outBox.classList.remove('d-none');
+    } catch (e) {
+        outBox.className = 'alert alert-danger small mb-3';
+        outBox.textContent = {{ _('Import request failed.') | tojson }};
+        outBox.classList.remove('d-none');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    selectImportTable('students');
+});
+</script>
+{% endblock %}

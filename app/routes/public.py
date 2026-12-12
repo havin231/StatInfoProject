@@ -12,7 +12,7 @@ from app.models import (
     PageComment, AdminNotification, TeacherNotification, SubjectTeacher,
     Student, PrivateExam, PrivateExamStudent, GuestAccount, CommentGuest, ExamGuest, FaqItem,
     TeacherRequest, ErrorReport, UserFeedback, calculate_age,
-    ExamAttemptAnswer, WeakTopicMastery, LectureProgress
+    ExamAttemptAnswer, WeakTopicMastery, LectureProgress, SubjectBookmark
 )
 from app.forms import SetupForm, CommentForm, CommentReplyForm
 from app.routes.helpers import (
@@ -148,6 +148,7 @@ def index():
         page_list = []
 
     subject_bookmark_stats = {}
+    subject_bookmarks_map = {}
     _is_staff, _prole, portal_acc = _current_viewer_portal_or_staff()
     if portal_acc and subject_list:
         sids = [s.id for s in subject_list]
@@ -175,15 +176,31 @@ def index():
             if pr.is_completed:
                 done_counts[pr.subject_id] = done_counts.get(pr.subject_id, 0) + 1
 
+        sb_rows = (
+            SubjectBookmark.query
+            .filter(
+                SubjectBookmark.student_record_id == portal_acc.id,
+                SubjectBookmark.subject_id.in_(sids),
+            )
+            .all()
+        )
+        sb_by_sid = {sb.subject_id: sb for sb in sb_rows}
+
         for sid in sids:
             tot = totals_map.get(sid, 0)
             bmk = bmk_counts.get(sid, 0)
             cmp_cnt = done_counts.get(sid, 0)
+            sb = sb_by_sid.get(sid)
             subject_bookmark_stats[sid] = {
                 'total': tot,
                 'bookmarked': bmk,
                 'completed': cmp_cnt,
-                'bookmark_pct': round((bmk * 100.0) / tot) if tot > 0 else 0,
+                'completed_pct': min(100, round((cmp_cnt * 100.0) / tot)) if tot > 0 else 0,
+                'bookmark_pct': min(100, round((bmk * 100.0) / tot)) if tot > 0 else 0,
+            }
+            subject_bookmarks_map[sid] = {
+                'is_bookmarked': sb is not None,
+                'is_locked': bool(sb.is_locked) if sb else False,
             }
 
     return render_template(
@@ -192,6 +209,7 @@ def index():
         pages=page_list,
         search_query=search_query,
         subject_bookmark_stats=subject_bookmark_stats,
+        subject_bookmarks_map=subject_bookmarks_map,
     )
 
 

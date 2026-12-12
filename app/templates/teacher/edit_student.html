@@ -65,6 +65,25 @@
                             {{ form.bio_ku(class="form-control", rows="2", dir="rtl") }}
                         </div>
                     </div>
+                    {% if student.is_student and assignable_subjects %}
+                    {% set cur_lang = get_locale().language %}
+                    <div class="mb-4">
+                        <input type="hidden" name="locked_subjects_present" value="1">
+                        <label class="form-label small fw-bold">
+                            <i class="fas fa-lock me-1 text-warning"></i>{{ _('Assigned & Locked Subjects') }}
+                        </label>
+                        <div class="border rounded p-2 bg-body-tertiary" style="max-height: 160px; overflow-y: auto;">
+                            {% for subj in assignable_subjects %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="locked_subject_ids" value="{{ subj.id }}"
+                                    id="edit_stu_subj_{{ subj.id }}" {% if subj.id in locked_subject_ids %}checked{% endif %}>
+                                <label class="form-check-label small" for="edit_stu_subj_{{ subj.id }}">{{ subj.display_name(cur_lang) }}</label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="form-text small">{{ _('Checked subjects remain auto-bookmarked and locked in this student\'s Portal.') }}</div>
+                    </div>
+                    {% endif %}
                     <div class="d-flex justify-content-between">
                         <a href="{{ url_for('teacher.manage_students') }}" class="btn btn-outline-secondary">{{ _('Cancel') }}</a>
                         {{ form.submit(class="btn btn-primary px-4") }}

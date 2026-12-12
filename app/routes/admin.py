@@ -27,7 +27,8 @@ from app.email_service import (
     get_email_pool_status, validate_real_email, send_email, send_templated_email,
     log_security_event, get_email_queue_stats, process_email_queue,
     retry_dead_letter_jobs, DEFAULT_QUEUE_POLICY, EMAIL_QUEUE_TYPE_META,
-    get_queue_policy
+    get_queue_policy, EMAIL_TEMPLATE_QUEUE_GROUPS, EMAIL_TEMPLATE_QUEUE_META,
+    DEFAULT_TEMPLATE_QUEUE_POLICY, get_template_queue_policy
 )
 from app.automation_engine import (
     TRIGGER_DEFINITIONS, OPERATOR_DEFINITIONS, CHANNEL_LABELS,
@@ -519,6 +520,9 @@ def admin_emails():
         queue_filter=q_filter,
         queue_policy=queue_policy,
         queue_type_meta=EMAIL_QUEUE_TYPE_META,
+        template_queue_policy=get_template_queue_policy(settings),
+        template_queue_meta=EMAIL_TEMPLATE_QUEUE_META,
+        template_queue_groups=EMAIL_TEMPLATE_QUEUE_GROUPS,
         cron_queue_url=cron_queue_url,
         admin_email_address=(current_user.email or ''),
         active_tab=active_tab,
@@ -905,6 +909,11 @@ def create_automation_rule():
     conditions = _parse_conditions_from_form(request.form)
     cooldown_raw = request.form.get('cooldown_minutes', type=int) or 0
 
+    is_crit_raw = bool(request.form.get('is_critical'))
+    deliv_mode = (request.form.get('delivery_mode') or 'queue').strip().lower()
+    if deliv_mode not in ('queue', 'immediate'):
+        deliv_mode = 'queue'
+
     rule = AutomationRule(
         name=name,
         description=(request.form.get('description') or '').strip()[:500] or None,
@@ -918,9 +927,10 @@ def create_automation_rule():
         subject_ku=subject_ku,
         body_en=body_en,
         body_ku=body_ku,
-        is_critical=bool(request.form.get('is_critical')),
+        is_critical=is_crit_raw,
         cooldown_minutes=max(0, min(10080, cooldown_raw)),
         is_enabled=bool(request.form.get('is_enabled')),
+        delivery_mode=deliv_mode,
         is_preset=False,
         created_by_id=current_user.id,
     )
@@ -981,6 +991,10 @@ def update_automation_rule(rule_id):
     rule.is_critical = bool(request.form.get('is_critical'))
     rule.cooldown_minutes = max(0, min(10080, request.form.get('cooldown_minutes', type=int) or 0))
     rule.is_enabled = bool(request.form.get('is_enabled'))
+    if 'delivery_mode' in request.form:
+        d_mode = (request.form.get('delivery_mode') or 'queue').strip().lower()
+        if d_mode in ('queue', 'immediate'):
+            rule.delivery_mode = d_mode
 
     try:
         log_admin_audit(
@@ -1216,28 +1230,44 @@ def admin_retry_dead_letter_queue():
 @admin.route('/admin/emails/queue/policy', methods=['POST'])
 @login_required
 def admin_save_email_queue_policy():
-    """Save Admin controls for Queue Automation (Auto-Drain vs Manual) & Per-Email-Type Routing."""
+    """Save Admin controls for Queue Automation (Auto-Drain vs Manual) & Per-Specific-Email / Per-Rule Routing."""
     if not current_user.is_admin:
         abort(403)
 
     settings = get_email_settings()
     settings.queue_auto_process = bool(request.form.get('queue_auto_process'))
 
-    new_policy = {}
-    for key in DEFAULT_QUEUE_POLICY:
-        val = (request.form.get(f'policy_{key}') or 'queue').strip().lower()
-        new_policy[key] = val if val in ('queue', 'immediate') else 'queue'
+    # Start from current saved policy so partial/legacy or per-template posts preserve other settings cleanly
+    new_policy = get_template_queue_policy(settings)
+    for cat_key in DEFAULT_QUEUE_POLICY:
+        if f'policy_{cat_key}' in request.form:
+            c_val = (request.form.get(f'policy_{cat_key}') or 'queue').strip().lower()
+            if c_val in ('queue', 'immediate'):
+                new_policy[cat_key] = c_val
+
+    for tpl_key in DEFAULT_TEMPLATE_QUEUE_POLICY:
+        if f'policy_tpl_{tpl_key}' in request.form:
+            val = (request.form.get(f'policy_tpl_{tpl_key}') or DEFAULT_TEMPLATE_QUEUE_POLICY[tpl_key]).strip().lower()
+            new_policy[tpl_key] = val if val in ('queue', 'immediate') else DEFAULT_TEMPLATE_QUEUE_POLICY[tpl_key]
     settings.queue_policy_json = json.dumps(new_policy)
+
+    # Save individual IF-THEN AutomationRule delivery_mode toggles if present
+    for r in AutomationRule.query.all():
+        r_key = f'rule_mode_{r.id}'
+        if r_key in request.form:
+            r_val = (request.form.get(r_key) or 'queue').strip().lower()
+            if r_val in ('queue', 'immediate'):
+                r.delivery_mode = r_val
 
     try:
         log_admin_audit(
             'email_queue_policy_updated',
             target_type='email_settings',
             target_id=settings.id,
-            summary=f'Updated queue control (auto_process={settings.queue_auto_process}, policy={settings.queue_policy_json})',
+            summary=f'Updated per-email queue control (auto_process={settings.queue_auto_process})',
         )
         db.session.commit()
-        flash(_('Email Queue automation & routing policy saved.'), 'success')
+        flash(_('Email Queue automation & per-email routing policy saved.'), 'success')
     except Exception as e:
         db.session.rollback()
         flash(_('Error saving queue policy: %(error)s', error=str(e)), 'danger')

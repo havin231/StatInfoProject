@@ -27,7 +27,8 @@ from app.models import (
     EmailSettings, EmailTemplate, EmailVerification, EmailLog,
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
     PortalAccessToken, PortalNotification, UserFeedback, AutomationRule,
-    AdminAuditLog, ExamAttemptAnswer, WeakTopicMastery, LectureProgress, EmailQueueJob
+    AdminAuditLog, ExamAttemptAnswer, WeakTopicMastery, LectureProgress, EmailQueueJob,
+    SubjectBookmark
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
@@ -1355,19 +1356,19 @@ def build_full_backup_zip_bytes():
              for pn in PortalNotification.query.order_by(PortalNotification.id.asc()).all()]
         )
 
-        # 32. AutomationRule (Modular IF-THEN Engine v0.9.6)
+        # 32. AutomationRule (Modular IF-THEN Engine v0.9.6+)
         write_csv(
             '32_automation_rules.csv',
             ['ID', 'Name', 'Description', 'Trigger_Event', 'Match_Mode', 'Conditions_JSON',
              'Action_Channels', 'Recipient_Target', 'Custom_Recipients', 'Subject_EN', 'Subject_KU',
              'Body_EN', 'Body_KU', 'Is_Critical', 'Cooldown_Minutes', 'Is_Enabled',
-             'Is_Preset', 'Preset_Key', 'Trigger_Count', 'Last_Triggered_At',
+             'Delivery_Mode', 'Is_Preset', 'Preset_Key', 'Trigger_Count', 'Last_Triggered_At',
              'Created_By_ID', 'Created_At'],
             [[ar.id, ar.name, ar.description or '', ar.trigger_event, ar.match_mode,
               ar.conditions_json, ar.action_channels, ar.recipient_target,
               ar.custom_recipients or '', ar.subject_en, ar.subject_ku or '',
               ar.body_en, ar.body_ku or '', bool(ar.is_critical), ar.cooldown_minutes,
-              bool(ar.is_enabled), bool(ar.is_preset), ar.preset_key or '',
+              bool(ar.is_enabled), ar.delivery_mode or 'queue', bool(ar.is_preset), ar.preset_key or '',
               ar.trigger_count or 0,
               ar.last_triggered_at.isoformat(sep=' ') if ar.last_triggered_at else '',
               ar.created_by_id if ar.created_by_id else '',
@@ -1461,6 +1462,16 @@ def build_full_backup_zip_bytes():
               jq.sent_at.isoformat(sep=' ') if jq.sent_at else '',
               jq.created_at.isoformat(sep=' ') if jq.created_at else '']
              for jq in EmailQueueJob.query.order_by(EmailQueueJob.id.asc()).all()]
+        )
+
+        # 40. SubjectBookmark (v1.0.0 Portal Subject Bookmarks & Teacher Locks)
+        write_csv(
+            '40_subject_bookmarks.csv',
+            ['ID', 'Student_Record_ID', 'Subject_ID', 'Is_Locked', 'Locked_By_Teacher_ID', 'Created_At'],
+            [[sb.id, sb.student_record_id, sb.subject_id, bool(sb.is_locked),
+              sb.locked_by_teacher_id or '',
+              sb.created_at.isoformat(sep=' ') if sb.created_at else '']
+             for sb in SubjectBookmark.query.order_by(SubjectBookmark.id.asc()).all()]
         )
 
     binary_stream.seek(0)
@@ -1723,11 +1734,119 @@ def selective_export_download():
     )
 
 
+# ==============================================================================
+# SELECTIVE CSV / EXCEL IMPORT CENTER (Admin-Only v1.0.0)
+# ==============================================================================
+
+@analytics.route('/admin/import/selective')
+@login_required
+def selective_import_page():
+    """Admin-only Selective CSV/Excel Import Center supporting all 40 tables."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_import import build_selective_import_metadata
+    import_meta = build_selective_import_metadata()
+    return render_template('admin/selective_import.html', import_meta=import_meta)
+
+
+@analytics.route('/admin/import/selective/template/<table_key>')
+@login_required
+def selective_import_template(table_key):
+    """Download a clean UTF-8-SIG blank template CSV (with 1 example row) for a specific table."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_import import generate_blank_template_csv
+    csv_bytes, fname = generate_blank_template_csv(table_key)
+    if csv_bytes is None:
+        abort(404)
+    return Response(
+        csv_bytes,
+        mimetype='text/csv; charset=utf-8',
+        headers={'Content-Disposition': f'attachment; filename={fname}'},
+    )
+
+
+@analytics.route('/admin/import/selective/upload', methods=['POST'])
+@login_required
+def selective_import_upload():
+    """Parse an uploaded .csv/.xlsx for a table+mode, validate strictly, compute diff, and open preview."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_import import parse_uploaded_spreadsheet, validate_and_diff_import
+
+    table_key = (request.form.get('table_key') or '').strip()
+    mode = (request.form.get('mode') or 'upsert').strip().lower()
+    uploaded = request.files.get('file')
+
+    headers, rows_list, parse_err = parse_uploaded_spreadsheet(uploaded)
+    if parse_err:
+        return jsonify(ok=False, message=parse_err), 400
+
+    res = validate_and_diff_import(
+        table_key,
+        mode,
+        uploaded_headers=headers,
+        rows_list=rows_list,
+        current_admin_id=current_user.id,
+    )
+    res.pop('_parsed_rows', None)
+    return jsonify(res), 200
+
+
+@analytics.route('/admin/import/selective/validate', methods=['POST'])
+@login_required
+def selective_import_validate():
+    """Re-validate inline-edited preview rows and return updated per-cell errors & Change Diff."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_import import validate_and_diff_import
+
+    data = request.get_json(silent=True) or {}
+    table_key = (data.get('table_key') or '').strip()
+    mode = (data.get('mode') or 'upsert').strip().lower()
+    rows_list = data.get('rows') or []
+
+    res = validate_and_diff_import(
+        table_key,
+        mode,
+        uploaded_headers=None,
+        rows_list=rows_list,
+        current_admin_id=current_user.id,
+    )
+    res.pop('_parsed_rows', None)
+    return jsonify(res), 200
+
+
+@analytics.route('/admin/import/selective/commit', methods=['POST'])
+@login_required
+def selective_import_commit():
+    """Save & email 40-CSV pre-import backup ZIP to Admin, commit import atomically, and log audit."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_import import commit_selective_import
+
+    data = request.get_json(silent=True) or {}
+    table_key = (data.get('table_key') or '').strip()
+    mode = (data.get('mode') or 'upsert').strip().lower()
+    rows_list = data.get('rows') or []
+
+    payload, status_code = commit_selective_import(
+        table_key,
+        mode,
+        rows_list,
+        current_admin_user=current_user,
+    )
+    if isinstance(payload, dict) and 'validation' in payload:
+        payload['validation'].pop('_parsed_rows', None)
+    return jsonify(payload), status_code
+
+
 def _wipe_all_non_user_tables():
     """Delete all domain tables in strict InnoDB bottom-up foreign-key order."""
     db.session.query(AdminAuditLog).delete()
     db.session.query(ExamAttemptAnswer).delete()
     db.session.query(WeakTopicMastery).delete()
+    db.session.query(SubjectBookmark).delete()
     db.session.query(LectureProgress).delete()
     db.session.query(AutomationRule).delete()
     db.session.query(PortalAccessToken).delete()
@@ -1811,6 +1930,7 @@ _RESTORE_INSPECT_SPECS = [
     ('37_weak_topic_mastery.csv', 'Weak Topic Mastery', lambda: WeakTopicMastery.query.count()),
     ('38_lecture_progress.csv', 'Lecture Reading Progress', lambda: LectureProgress.query.count()),
     ('39_email_queue_jobs.csv', 'Email Queue Jobs', lambda: EmailQueueJob.query.count()),
+    ('40_subject_bookmarks.csv', 'Subject Bookmarks', lambda: SubjectBookmark.query.count()),
 ]
 
 
@@ -1850,8 +1970,10 @@ def _inspect_backup_zip(zip_bytes):
                     errors.append(_('Missing required archive file: %(name)s', name=req))
 
             csv_count = sum(1 for n in file_list if n.lower().endswith('.csv'))
-            if '39_email_queue_jobs.csv' in file_list:
-                archive_version = '39-CSV (v0.9.14+)'
+            if '40_subject_bookmarks.csv' in file_list:
+                archive_version = '40-CSV (v1.0.0+)'
+            elif '39_email_queue_jobs.csv' in file_list:
+                archive_version = '39-CSV (v0.9.14–v0.9.15)'
             elif '38_lecture_progress.csv' in file_list:
                 archive_version = '38-CSV (v0.9.12–v0.9.13)'
             elif '35_admin_audit_logs.csv' in file_list:
@@ -2581,6 +2703,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         is_critical=(row.get('Is_Critical') == 'True'),
                         cooldown_minutes=int(row['Cooldown_Minutes']) if row.get('Cooldown_Minutes') else 0,
                         is_enabled=(row.get('Is_Enabled', 'True') == 'True'),
+                        delivery_mode=(row.get('Delivery_Mode') or 'queue'),
                         is_preset=(row.get('Is_Preset') == 'True'),
                         preset_key=row.get('Preset_Key') or None,
                         trigger_count=int(row['Trigger_Count']) if row.get('Trigger_Count') else 0,
@@ -2695,11 +2818,21 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
                     ))
 
+                for row in stream_csv('40_subject_bookmarks.csv'):
+                    db.session.add(SubjectBookmark(
+                        id=int(row['ID']),
+                        student_record_id=int(row['Student_Record_ID']),
+                        subject_id=int(row['Subject_ID']),
+                        is_locked=(row.get('Is_Locked', 'False') == 'True'),
+                        locked_by_teacher_id=int(row['Locked_By_Teacher_ID']) if row.get('Locked_By_Teacher_ID') else None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+
                 db.session.flush()
                 db.session.commit()
                 from app import migrate_legacy_guests_to_unified_records
                 migrate_legacy_guests_to_unified_records()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 39-CSV backup archive.')
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 40-CSV backup archive.')
                 log_admin_audit(
                     audit_action,
                     target_type='system',

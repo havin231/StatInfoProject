@@ -72,6 +72,24 @@
                 </div>
             </div>
             {% endif %}
+            {% if assignable_subjects %}
+            {% set cur_lang = get_locale().language %}
+            <div class="col-md-12">
+                <input type="hidden" name="locked_subjects_present" value="1">
+                <label class="form-label small fw-bold">
+                    <i class="fas fa-lock me-1 text-warning"></i>{{ _('Auto-Bookmark & Lock Subjects for Imported Students') }}
+                </label>
+                <div class="d-flex flex-wrap gap-3 border rounded p-2 bg-body-tertiary">
+                    {% for subj in assignable_subjects %}
+                    <div class="form-check form-check-sm mb-0">
+                        <input class="form-check-input" type="checkbox" name="locked_subject_ids" value="{{ subj.id }}"
+                            id="imp_subj_{{ subj.id }}" checked>
+                        <label class="form-check-label small" for="imp_subj_{{ subj.id }}">{{ subj.display_name(cur_lang) }}</label>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
             <div class="{{ 'col-md-4' if current_user.is_admin else 'col-md-7' }}">
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" name="send_welcome_emails" id="sendWelcomeCheck"

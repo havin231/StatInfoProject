@@ -526,6 +526,78 @@
             }
         })();
     </script>
+    <script>
+        (function () {
+            const SHOW_PW_LBL = {{ _('Show password') | tojson }};
+            const HIDE_PW_LBL = {{ _('Hide password') | tojson }};
+
+            function attachPasswordToggle(input) {
+                if (!input || input.dataset.pwEnhanced === '1') return;
+                if ((input.getAttribute('type') || '').toLowerCase() !== 'password') return;
+                input.dataset.pwEnhanced = '1';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-outline-secondary pw-toggle-btn';
+                btn.setAttribute('tabindex', '-1');
+                btn.setAttribute('aria-label', SHOW_PW_LBL);
+                btn.setAttribute('title', SHOW_PW_LBL);
+                btn.innerHTML = '<i class="fas fa-eye" aria-hidden="true"></i>';
+
+                btn.addEventListener('click', function () {
+                    const isHidden = input.type === 'password';
+                    input.type = isHidden ? 'text' : 'password';
+                    const icon = btn.querySelector('i');
+                    if (icon) {
+                        icon.className = isHidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+                    }
+                    const lbl = isHidden ? HIDE_PW_LBL : SHOW_PW_LBL;
+                    btn.setAttribute('aria-label', lbl);
+                    btn.setAttribute('title', lbl);
+                    input.focus({ preventScroll: true });
+                });
+
+                const existingGroup = input.closest('.input-group');
+                if (existingGroup) {
+                    existingGroup.appendChild(btn);
+                } else {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'input-group pw-toggle-group' + (input.classList.contains('form-control-sm') ? ' input-group-sm' : '');
+                    const parent = input.parentNode;
+                    if (parent) {
+                        parent.insertBefore(wrap, input);
+                        wrap.appendChild(input);
+                        wrap.appendChild(btn);
+                    }
+                }
+            }
+
+            window.enhancePasswordInputs = function (root) {
+                const scope = root || document;
+                scope.querySelectorAll('input[type="password"]').forEach(attachPasswordToggle);
+            };
+
+            document.addEventListener('DOMContentLoaded', function () {
+                window.enhancePasswordInputs(document);
+                if (window.MutationObserver && document.body) {
+                    const obs = new MutationObserver(function (muts) {
+                        muts.forEach(function (m) {
+                            m.addedNodes.forEach(function (n) {
+                                if (n && n.nodeType === 1) {
+                                    if (n.matches && n.matches('input[type="password"]')) attachPasswordToggle(n);
+                                    if (n.querySelectorAll) window.enhancePasswordInputs(n);
+                                }
+                            });
+                        });
+                    });
+                    obs.observe(document.body, { childList: true, subtree: true });
+                }
+            });
+            document.addEventListener('shown.bs.modal', function (e) {
+                if (e && e.target) window.enhancePasswordInputs(e.target);
+            });
+        })();
+    </script>
     <!--
          MOBILE BOTTOM NAVIGATION (Icon-Only Touch-Friendly Bar)
          Visible only on screens < lg (d-lg-none)

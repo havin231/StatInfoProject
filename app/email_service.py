@@ -81,9 +81,212 @@ EMAIL_QUEUE_TYPE_META = [
     },
 ]
 
+# v1.0.0: Granular Per-Specific-Email Routing Controls (All 23 System Templates)
+EMAIL_TEMPLATE_QUEUE_GROUPS = [
+    {'key': 'security', 'label_en': 'Security & Authentication', 'label_ku': 'ئاسایش و سەلماندن'},
+    {'key': 'portal', 'label_en': 'Portal, Students & Guests', 'label_ku': 'پۆرتاڵ، قوتابیان و میوانان'},
+    {'key': 'staff', 'label_en': 'Staff & Teacher Applications', 'label_ku': 'ستاف و داواکاری مامۆستایان'},
+    {'key': 'notifications', 'label_en': 'Notifications, Replies & Digests', 'label_ku': 'ئاگادارکردنەوە، وەڵام و پوختەکان'},
+    {'key': 'system', 'label_en': 'System, Errors & Backups', 'label_ku': 'سیستەم، هەڵەکان و پاشەکەوت'},
+]
+
+EMAIL_TEMPLATE_QUEUE_META = [
+    # 1. Security & Authentication
+    {
+        'key': 'email_verification_otp', 'group': 'security', 'default_mode': 'immediate', 'time_sensitive': True,
+        'title_en': 'Email Verification OTP (6-Digit)', 'title_ku': 'کۆدی سەلماندنی ئیمەیڵ (OTP)',
+        'desc_en': '6-digit verification code sent during Teacher Apply or staff email verification.',
+        'desc_ku': 'کۆدی ٦ ژمارەیی سەلماندن لە کاتی داواکاری مامۆستا یان سەلماندنی ئیمەیڵی ستاف.',
+    },
+    {
+        'key': 'password_reset_request', 'group': 'security', 'default_mode': 'immediate', 'time_sensitive': True,
+        'title_en': 'Staff Password Reset Link', 'title_ku': 'بەستەری گۆڕینی وشەی نهێنی ستاف',
+        'desc_en': '30-minute single-use password recovery link requested on Forgot Password.',
+        'desc_ku': 'بەستەری ٣٠ خولەکی گەڕاندنەوەی وشەی نهێنی بۆ مامۆستا و بەڕێوەبەرەکان.',
+    },
+    {
+        'key': 'password_reset_success', 'group': 'security', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': 'Password Reset Confirmation', 'title_ku': 'دڵنیاکردنەوەی گۆڕینی وشەی نهێنی',
+        'desc_en': 'Security confirmation emailed after a staff password is changed.',
+        'desc_ku': 'ئاگادارکردنەوەی ئەمنی دوای گۆڕینی وشەی نهێنی ستاف.',
+    },
+    {
+        'key': 'portal_otp_reminder', 'group': 'security', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': 'Portal Anti-Hijack Security Notice', 'title_ku': 'ئاگادارکردنەوەی ئەمنی دژە-دزینی پۆرتاڵ',
+        'desc_en': 'Legacy/security reminder notice for portal access link verification.',
+        'desc_ku': 'ئاگادارکردنەوەی ئەمنی بۆ پاراستنی دەستگەیشتن بە پۆرتاڵ.',
+    },
+    {
+        'key': 'portal_otp_hijack_warning', 'group': 'security', 'default_mode': 'immediate', 'time_sensitive': True,
+        'title_en': 'Portal Suspicious Device Challenge Alert', 'title_ku': 'ئاگاداری هەوڵدانی ئامێری نامۆ لە پۆرتاڵ',
+        'desc_en': 'Alert emailed when someone opens a shared portal link from a different browser.',
+        'desc_ku': 'ئاگادارکردنەوە کاتێک بەستەری پۆرتاڵ لە ئامێرێکی جیاوازەوە دەکرێتەوە.',
+    },
+    # 2. Portal, Students & Guests
+    {
+        'key': 'guest_unified_code', 'group': 'portal', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': 'Guest Registration 8-Char Access Code', 'title_ku': 'کۆدی ٨ پیتی تۆماربوونی میوان',
+        'desc_en': '8-character personal access code sent right after Guest sign-up or Admin guest creation.',
+        'desc_ku': 'کۆدی ٨ پیتی دەستگەیشتن دوای خۆتۆمارکردنی میوان یان دروستکردنی لەلایەن بەڕێوەبەرەوە.',
+    },
+    {
+        'key': 'guest_code_resend', 'group': 'portal', 'default_mode': 'immediate', 'time_sensitive': True,
+        'title_en': 'Forgot Code / Access Code Resend', 'title_ku': 'دووبارە ناردنەوەی کۆدی لەبیرچوو',
+        'desc_en': 'Resends the existing 8-character code when requested via "Forgot Code?".',
+        'desc_ku': 'دووبارە ناردنی کۆدی ٨ پیتی کاتێک بەکارهێنەر کرتە لە "کۆدم لەبیرچووە" دەکات.',
+    },
+    {
+        'key': 'student_account_welcome', 'group': 'portal', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'New Student Welcome & 8-Char Code', 'title_ku': 'بەخێرهاتنی قوتابی نوێ و کۆدی ٨ پیتی',
+        'desc_en': 'Sent when a Teacher/Admin creates a Student account or imports students in bulk.',
+        'desc_ku': 'دەنێردرێت کاتێک مامۆستا/بەڕێوەبەر قوتابی دروست دەکات یان بە کۆمەڵ هاوردەی دەکات.',
+    },
+    {
+        'key': 'guest_promoted_to_student', 'group': 'portal', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Guest Promoted to Student Notice', 'title_ku': 'ئاگاداری بەرزکردنەوەی میوان بۆ قوتابی',
+        'desc_en': 'Notifies a Guest when attached/promoted to a Student roster (keeping their code).',
+        'desc_ku': 'ئاگاداری میوان دەکاتەوە کاتێک دەبێتە قوتابی فەرمی و هەمان کۆدی دەمێنێتەوە.',
+    },
+    {
+        'key': 'student_new_teacher_assigned', 'group': 'portal', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Additional Teacher Assigned to Student', 'title_ku': 'دیاریکردنی مامۆستای نوێ بۆ قوتابی',
+        'desc_en': 'Notifies an existing Student when shared/linked to another Teacher.',
+        'desc_ku': 'ئاگاداری قوتابی دەکاتەوە کاتێک بە مامۆستایەکی ترەوە دەبەسترێتەوە.',
+    },
+    {
+        'key': 'student_code_regenerated', 'group': 'portal', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Regenerated 8-Char Access Code', 'title_ku': 'کۆدی نوێکراوەی ٨ پیتی',
+        'desc_en': 'Emailed when Staff or Admin regenerates a Student/Guest 8-character code.',
+        'desc_ku': 'دەنێردرێت کاتێک ستاف یان بەڕێوەبەر کۆدێکی نوێ بۆ قوتابی/میوان دروست دەکات.',
+    },
+    {
+        'key': 'hidden_exam_assigned', 'group': 'portal', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Hidden / Private Exam Link Invitation', 'title_ku': 'بانگهێشتی تاقیکردنەوەی شاردراوە',
+        'desc_en': 'Direct Hidden Exam URL and student code emailed when assigned by a Teacher.',
+        'desc_ku': 'بەستەری تاقیکردنەوەی شاردراوە و کۆدی تایبەت کاتێک مامۆستا خوێندکار هەڵدەبژێرێت.',
+    },
+    # 3. Staff & Teacher Applications
+    {
+        'key': 'teacher_request_approved', 'group': 'staff', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': 'Teacher Application Approved', 'title_ku': 'پەسەندکردنی داواکاری مامۆستا',
+        'desc_en': 'Approval welcome email sent to a teacher applicant when Admin approves their request.',
+        'desc_ku': 'ئیمەیڵی پیرۆزبایی و پەسەندکردن بۆ داواکاری مامۆستا دوای بڕیاری بەڕێوەبەر.',
+    },
+    {
+        'key': 'teacher_request_rejected', 'group': 'staff', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': 'Teacher Application Rejected', 'title_ku': 'ڕەتکردنەوەی داواکاری مامۆستا',
+        'desc_en': 'Notification emailed to an applicant with Admin note when declined.',
+        'desc_ku': 'ئاگادارکردنەوە و تێبینی بەڕێوەبەر کاتێک داواکاری مامۆستا ڕەت دەکرێتەوە.',
+    },
+    {
+        'key': 'staff_account_welcome', 'group': 'staff', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': 'Admin-Created Staff Account Welcome', 'title_ku': 'بەخێرهاتنی هەژماری ستافی نوێ',
+        'desc_en': 'Login credentials emailed when an Admin directly adds a Teacher or Admin user.',
+        'desc_ku': 'زانیاری چوونەژوورەوە کاتێک بەڕێوەبەر ڕاستەوخۆ مامۆستا یان بەڕێوەبەر زیاد دەکات.',
+    },
+    # 4. Notifications, Replies & Digests
+    {
+        'key': 'portal_comment_reply', 'group': 'notifications', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Lecture Comment Reply Alert', 'title_ku': 'ئاگاداری وەڵامدانەوەی لێدوانی وانە',
+        'desc_en': 'Notifies a Student/Guest when staff replies to their lecture comment.',
+        'desc_ku': 'ئاگاداری قوتابی/میوان دەکاتەوە کاتێک ستاف وەڵامی لێدوانەکەی دەداتەوە.',
+    },
+    {
+        'key': 'portal_feedback_reply', 'group': 'notifications', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Admin Feedback Reply Alert', 'title_ku': 'ئاگاداری وەڵامی فیدباک لەلایەن بەڕێوەبەرەوە',
+        'desc_en': 'Sent when an Admin replies to a user feedback submission.',
+        'desc_ku': 'دەنێردرێت کاتێک بەڕێوەبەر وەڵامی فیدباکی بەکارهێنەر دەداتەوە.',
+    },
+    {
+        'key': 'portal_staff_message', 'group': 'notifications', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Direct Staff-to-Student/Guest Message', 'title_ku': 'پەیامی ڕاستەوخۆی ستاف بۆ قوتابی/میوان',
+        'desc_en': 'Email copy of direct portal messages sent from Teachers or Admins.',
+        'desc_ku': 'کۆپی ئیمەیڵی پەیامە ڕاستەوخۆکان لە مامۆستا یان بەڕێوەبەرەوە.',
+    },
+    {
+        'key': 'admin_notification_alert', 'group': 'notifications', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Admin Dashboard Notification Mirror', 'title_ku': 'کۆپی ئاگادارکردنەوەی داشبۆردی بەڕێوەبەر',
+        'desc_en': 'Instant mirror email sent to Admins configured in instant mirror mode.',
+        'desc_ku': 'کۆپی خێرای ئاگادارکردنەوەکان بۆ بەڕێوەبەرەکان.',
+    },
+    {
+        'key': 'admin_daily_digest', 'group': 'notifications', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Admin Daily Summary Digest', 'title_ku': 'پوختەی ڕۆژانەی بەڕێوەبەر',
+        'desc_en': 'Daily batched digest summarizing unread dashboard alerts.',
+        'desc_ku': 'کۆکردنەوەی پوختەی ئاگادارکردنەوە نەخوێندراوەکانی ڕۆژانە.',
+    },
+    # 5. System, Errors & Backups
+    {
+        'key': 'server_error_alert', 'group': 'system', 'default_mode': 'immediate', 'time_sensitive': False,
+        'title_en': '500 Server Error Crash Alert', 'title_ku': 'ئاگاداری تێکچوونی سێرڤەر (500 Error)',
+        'desc_en': 'Notifies Admins immediately when an unhandled 500 server exception occurs.',
+        'desc_ku': 'بەڕێوەبەران ئاگادار دەکاتەوە کاتێک هەڵەی سێرڤەری 500 ڕوودەدات.',
+    },
+    {
+        'key': 'error_resolved_notice', 'group': 'system', 'default_mode': 'queue', 'time_sensitive': False,
+        'title_en': 'Reported Crash Resolved Notice', 'title_ku': 'ئاگاداری چارەسەرکردنی کێشەی ڕاپۆرتکراو',
+        'desc_en': 'Emails the affected user when Admin marks a 500 bug report resolved.',
+        'desc_ku': 'ئاگاداری بەکارهێنەر دەکاتەوە کاتێک بەڕێوەبەر کێشە تۆمارکراوەکە چارەسەر دەکات.',
+    },
+    {
+        'key': 'scheduled_backup_email', 'group': 'system', 'default_mode': 'immediate', 'time_sensitive': True,
+        'title_en': 'Automated Backup & Pre-Import Safety ZIP', 'title_ku': 'پاشەکەوتی خۆکار و فایلی ZIP ی پێش هاوردەکردن',
+        'desc_en': 'Sends scheduled full CSV backup ZIPs (always forced immediate if Emergency Mode is ON).',
+        'desc_ku': 'فایلی ZIP ی پاشەکەوتی خۆکار دەنێرێت (لە دۆخی بەپەلەدا هەمیشە دەستبەجێ دەنێردرێت).',
+    },
+]
+
+DEFAULT_TEMPLATE_QUEUE_POLICY = {
+    item['key']: item['default_mode'] for item in EMAIL_TEMPLATE_QUEUE_META
+}
+
+_LEGACY_CATEGORY_TO_TEMPLATE_MAP = {
+    'email_verification_otp': 'essential_fallback',
+    'password_reset_request': 'essential_fallback',
+    'portal_comment_reply': 'portal_notifications',
+    'portal_feedback_reply': 'portal_notifications',
+    'portal_staff_message': 'portal_notifications',
+    'admin_notification_alert': 'admin_mirrors',
+    'admin_daily_digest': 'daily_digests',
+    'student_account_welcome': 'bulk_welcome',
+}
+
+
+def get_template_queue_policy(settings=None):
+    """Return normalized dict mapping each of the 23 system `template_key`s to 'queue' or 'immediate'."""
+    settings = settings or get_email_settings()
+    policy = dict(DEFAULT_TEMPLATE_QUEUE_POLICY)
+    raw = getattr(settings, 'queue_policy_json', None)
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                for tpl_key in DEFAULT_TEMPLATE_QUEUE_POLICY:
+                    val = (parsed.get(tpl_key) or '').strip().lower()
+                    if val in ('queue', 'immediate'):
+                        policy[tpl_key] = val
+                    else:
+                        leg_cat = _LEGACY_CATEGORY_TO_TEMPLATE_MAP.get(tpl_key)
+                        if leg_cat:
+                            leg_val = (parsed.get(leg_cat) or '').strip().lower()
+                            if leg_val in ('queue', 'immediate'):
+                                policy[tpl_key] = leg_val
+        except Exception:
+            pass
+    return policy
+
+
+def should_queue_template(template_key, settings=None, emergency=False):
+    """Return True if specific `template_key` should go into EmailQueueJob, False for immediate send."""
+    if emergency:
+        return False
+    if not template_key or template_key not in DEFAULT_TEMPLATE_QUEUE_POLICY:
+        return True
+    return get_template_queue_policy(settings).get(template_key, DEFAULT_TEMPLATE_QUEUE_POLICY[template_key]) == 'queue'
+
 
 def get_queue_policy(settings=None):
-    """Return normalized dict mapping each controllable email type to 'queue' or 'immediate'."""
+    """Return normalized dict mapping legacy category keys AND specific template keys cleanly."""
     settings = settings or get_email_settings()
     policy = dict(DEFAULT_QUEUE_POLICY)
     raw = getattr(settings, 'queue_policy_json', None)
@@ -95,6 +298,10 @@ def get_queue_policy(settings=None):
                     val = (parsed.get(k) or '').strip().lower()
                     if val in ('queue', 'immediate'):
                         policy[k] = val
+                for k in DEFAULT_TEMPLATE_QUEUE_POLICY:
+                    val = (parsed.get(k) or '').strip().lower()
+                    if val in ('queue', 'immediate'):
+                        policy[k] = val
         except Exception:
             pass
     return policy
@@ -102,7 +309,11 @@ def get_queue_policy(settings=None):
 
 def should_queue_email_type(email_type, settings=None):
     """Return True if `email_type` should be placed in EmailQueueJob, False for immediate send."""
-    if not email_type or email_type not in DEFAULT_QUEUE_POLICY:
+    if not email_type:
+        return True
+    if email_type in DEFAULT_TEMPLATE_QUEUE_POLICY:
+        return should_queue_template(email_type, settings=settings)
+    if email_type not in DEFAULT_QUEUE_POLICY:
         return True
     return get_queue_policy(settings).get(email_type, 'queue') == 'queue'
 
@@ -1400,15 +1611,37 @@ def send_templated_email(
     attachments=None,
     category=None,
     unsubscribe_token=None,
-    emergency=False
+    emergency=False,
+    respect_queue_policy=True
 ):
     """
-    Render an Admin-editable bilingual EmailTemplate with safe placeholder substitution and send it.
+    Render an Admin-editable bilingual EmailTemplate with safe placeholder substitution and send it
+    (or enqueue it when Admin configured that specific template for Async Queue and not emergency).
     Returns (success_bool, error_message_or_none).
     """
     short_circuit, data = _render_template_payload(template_key, recipient_email, context=context, lang=lang)
     if short_circuit is not None:
         return short_circuit, data
+
+    if (
+        respect_queue_policy
+        and not emergency
+        and not attachments
+        and template_key in DEFAULT_TEMPLATE_QUEUE_POLICY
+        and should_queue_template(template_key)
+    ):
+        return enqueue_email(
+            recipient_email,
+            data['subject'],
+            data['text_body'],
+            html_body=data['html_body'],
+            template_key=template_key,
+            category=category,
+            unsubscribe_token=unsubscribe_token,
+            lang=data['lang'],
+            bypass_quota=(category == 'essential'),
+        )
+
     return send_email(
         recipient_email,
         data['subject'],
@@ -1469,11 +1702,12 @@ def enqueue_email(
     lang='en',
     bypass_quota=False,
     commit=True,
-    email_type=None
+    email_type=None,
+    force_immediate=False
 ):
     """
-    Persist an email job in EmailQueueJob — or dispatch synchronously if Admin's Queue Policy
-    sets `email_type` to 'immediate'.
+    Persist an email job in EmailQueueJob — or dispatch synchronously if Admin's per-email
+    or per-rule policy selects 'immediate'.
     In pytest (`TESTING=True` without `EMAIL_QUEUE_DEFER=True`), delivers inline so existing tests see immediate outbox/logs.
     """
     ok_addr, clean_addr, email_err = validate_real_email(recipient_email, check_mx=False)
@@ -1484,7 +1718,13 @@ def enqueue_email(
     if category is None:
         category = 'notification' if template_key in NOTIFICATION_CATEGORY_TEMPLATES else 'essential'
 
-    if email_type and not should_queue_email_type(email_type):
+    send_direct = bool(force_immediate)
+    if not send_direct and template_key and template_key in DEFAULT_TEMPLATE_QUEUE_POLICY:
+        send_direct = not should_queue_template(template_key)
+    elif not send_direct and email_type:
+        send_direct = not should_queue_email_type(email_type)
+
+    if send_direct:
         return send_email(
             clean_addr,
             clean_subj,

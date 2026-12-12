@@ -10,11 +10,21 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.15 (2026-12-12)
+- **Current Version:** 1.0.0 (2026-12-13)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v1.0.0 — First Official Launch)
+- **Portal Bookmarks, Per-Email Queue Control, Student Soft-Delete, Global Password Toggle & Selective CSV Import (`e884fb6a23fc_v100_subject_bookmarks_rule_delivery_.py`, 43 SQLAlchemy Models, 40 CSVs)**:
+  - **Official Launch Polish & Home Completed `%` (`index.html`, `public.py`)**: Removed the `"this website is still under construction."` banner on `/`, switched Home subject card progress bars for signed-in Portal Students & Guests to `Completed Lectures` `%`, and added top-right AJAX Subject Bookmark buttons (`homeSubjBmBtn_<id>`, supporting manual bookmarking, teacher-locked protection, and unbookmark confirmation).
+  - **Subject Bookmarks, Auto-Bookmarking & Split Paginated Portal (`SubjectBookmark`, `portal.py`, `portal/dashboard.html`, `teacher.py`, `teacher/students.html`, `edit_student.html`, `student_import_preview.html`)**: Bookmarking any lecture inside a subject auto-bookmarks the parent Subject; Staff choose per-student **Auto-Bookmark & Lock Subjects** checkboxes (`locked_subject_ids`, defaulting to all taught subjects checked) on Student create/attach/edit/bulk import; `/my-account` displays only bookmarked subjects split cleanly into **`Assigned Subjects (Teacher Locked)`** (`#lockedSubjectsCard`) vs **`Bookmarked Subjects`** (`#optionalSubjectsCard`, unbookmarkable w/ confirmation) with uncapped storage and 4-item-per-page JS pagination.
+  - **Soft-Delete Student -> Guest & Admin-Only Guest Deletion (`teacher.py`, `portal.py`, `admin/guests.html`)**: Removing a student from a teacher roster converts them to a Guest (`is_student=False`, preserving their 8-character code and exam/lecture history and unlocking teacher-locked `SubjectBookmark`s); only Admins can permanently purge Guest accounts via `POST /admin/guests/<id>/delete`.
+  - **Global Password Hide/Unhide Eye Toggle (`base.html`)**: Added site-wide RTL-aware `enhancePasswordInputs()` script attaching accessible eye visibility toggles to every `input[type="password"]` input including modals and dynamic forms.
+  - **Per-Specific-Email & Per-Rule Queue Delivery Control (`email_service.py`, `automation_engine.py`, `admin.py`, `admin/emails.html`)**: Upgraded `?tab=queue` from coarse categories to granular `Async Queue` vs `Send Immediately` toggles across **all 23 system email templates** (`EMAIL_TEMPLATE_QUEUE_META`, with Smart Defaults and time-sensitive amber warnings) plus per-rule `AutomationRule.delivery_mode` (`queue` | `immediate`) in `?tab=queue`, Create Rule Step 2, and Edit Rule modal.
+  - **40-CSV Backup/Restore & Admin-Only Selective CSV Import Center (`app/selective_import.py`, `admin/selective_import.html`, `selective_export.py`, `analytics.py`, `restore_center.html`)**: Expanded full backup/wipe/inspect/restore and selective export/import to **40 CSVs** (`40_subject_bookmarks.csv` + `AutomationRule.Delivery_Mode`); built `/admin/import/selective` supporting `.csv`/`.xlsx` across all 40 tables with Swap-Only enforcement on single-row config tables (`email_settings`, `siteinfo`, `email_templates`), Add / Swap Matching (w/ `Old -> New` diff) / Full Table Swap modes, mandatory interactive preview & inline spreadsheet editor, blank template CSVs, plain-text `users` password hashing & missing `students` code generation helpers, and automatic full **40-CSV pre-import backup ZIP saved & emailed (`emergency=True`) to the Admin** before atomic commit.
+  - **Kurdish Localization & Full Verification (`app/translations/ku/`, `tests/test_v100_features.py`)**: Translated 100% of Sorani Kurdish entries (2024 strings, 0 empty, 0 fuzzy, compiled `messages.mo`) and added `tests/test_v100_features.py` (**114/114** full pytest suite passing).
 
 ## RECENT CHANGES (v0.9.15)
 - **Scale Reliability, Queue Governance, Emergency Backups, Selective Export & Learning Polish (`5d2d99b1797a_v0915_queue_controls_ku_teacher_apply.py`, 42 SQLAlchemy Models, 39 CSVs)**:
@@ -362,7 +372,8 @@ StatInfoProject_PlayGround (Project Root)
     ├── email_service.py      # Real Email Validation, 6-Digit OTP, Queue Routing & Multi-Provider Dispatch
     ├── models.py             # Database Schema (Source of Truth)
     ├── forms.py              # WTForms definitions
-    ├── selective_export.py   # Admin-Only Ultra-Detailed 39-Table Selective CSV/ZIP Export Engine
+    ├── selective_export.py   # Admin-Only Ultra-Detailed 40-Table Selective CSV/ZIP Export Engine
+    ├── selective_import.py   # Admin-Only 40-Table Selective CSV/Excel Import, Diff & Pre-Backup Engine
     ├── routes/               # Blueprint Architecture (Modular Routing)
     │   ├── __init__.py        # Blueprint registry
     │   ├── admin.py          # Admin management routes
@@ -418,9 +429,10 @@ StatInfoProject_PlayGround (Project Root)
         │   ├── guests.html           # Admin Guest Accounts Directory & Inspector Links
         │   ├── import_preview.html   # Batch Import Confirmation UI
         │   ├── notifications.html    # Permanent Admin Notifications Hub
-        │   ├── restore_center.html   # 39-CSV Backup/Restore & Wipe Center
+        │   ├── restore_center.html   # 40-CSV Backup/Restore & Wipe Center
         │   ├── security.html         # Security & Audit Trail Log
         │   ├── selective_export.html # Admin-Only Ultra-Detailed Selective CSV/ZIP Export Center
+        │   ├── selective_import.html # Admin-Only Interactive Selective CSV/Excel Import & Inline Editor
         │   ├── stats.html            # Detailed Admin Statistics & CSV Export
         │   └── teacher_requests.html # Teacher Signup Request Approval Queue
         └── teacher/
@@ -436,7 +448,7 @@ StatInfoProject_PlayGround (Project Root)
 Database Engine: MySQL (Production) / SQLite (Dev).
 Constraint: InnoDB Engine (Enforces Foreign Keys).
 
-Models & Fields (42 SQLAlchemy Models)
+Models & Fields (43 SQLAlchemy Models)
 
 - User: id, username (String 100), username_kurdish (String 100, nullable), email, email_verified (Bool, default=True), email_notifications_enabled (Bool, default=True), accept_student_messages (Bool, default=True), admin_email_notif_types (Text, nullable CSV list), email_digest_mode (String 20, 'instant'|'daily'), password_hash, gender (String 20, nullable), is_admin (Bool), show_name_on_subject (Bool, default=False), preferred_lang (String, default='en'), birth_date (Date, nullable), bio (Text, nullable), profile_public (Bool, default=True), profile_show_name (Bool, default=True), profile_show_bio (Bool, default=True), profile_show_age (Bool, default=True), profile_show_gender (Bool, default=True).
 - TeacherRequest (`teacher_request`): id, name_en, name_ku, email, password_hash, gender, birth_date, bio (nullable), reason, status ('pending' | 'approved' | 'rejected'), reviewed_by_id (FK user.id), reviewed_at, admin_note, created_at.
@@ -472,12 +484,13 @@ Models & Fields (42 SQLAlchemy Models)
 - PortalAccessToken (`portal_access_token`): id, account_type ('guest' | 'student'), account_id, token_hash (SHA-256, unique), device_hash (SHA-256), expires_at, created_at.
 - UserFeedback (`user_feedback`): id, guest_account_id (FK guest_account.id, nullable), student_record_id (FK student_record.id, nullable), user_id (FK user.id, nullable), author_name, author_email, source_page, feedback_text, admin_reply, replied_by_id (FK user.id, nullable), replied_at, created_at.
 - PortalNotification (`portal_notification`): id, recipient_type ('guest' | 'student'), guest_account_id (FK guest_account.id, nullable), student_record_id (FK student_record.id, nullable), notification_type ('comment_reply' | 'feedback_reply' | 'staff_message' | 'automation_rule'), title, message, sender_user_id (FK user.id, nullable), related_url, is_read, created_at.
-- AutomationRule (`automation_rule`): id, name, description, trigger_event, match_mode ('all' | 'any'), conditions_json, action_channels ('email' | 'in_app' | 'both'), recipient_target ('actor' | 'subject_teachers' | 'all_admins' | 'all_teachers' | 'custom_email'), custom_recipients, subject_en, subject_ku, body_en, body_ku, is_critical (Bool), cooldown_minutes (Int), is_enabled (Bool), is_preset (Bool), preset_key (unique), trigger_count, last_triggered_at, created_by_id (FK user.id), created_at, updated_at.
+- AutomationRule (`automation_rule`): id, name, description, trigger_event, match_mode ('all' | 'any'), conditions_json, action_channels ('email' | 'in_app' | 'both'), recipient_target ('actor' | 'subject_teachers' | 'all_admins' | 'all_teachers' | 'custom_email'), custom_recipients, delivery_mode ('queue' | 'immediate'), subject_en, subject_ku, body_en, body_ku, is_critical (Bool), cooldown_minutes (Int), is_enabled (Bool), is_preset (Bool), preset_key (unique), trigger_count, last_triggered_at, created_by_id (FK user.id), created_at, updated_at.
 - AdminAuditLog (`admin_audit_log`): id, actor_user_id (FK user.id), actor_name, actor_email, action_type, target_type, target_id, summary, details_json, ip_address, created_at.
 - ExamAttemptAnswer (`exam_attempt_answer`): id, exam_result_id (FK exam_result.id), question_id (FK question.id, nullable), private_question_id (FK private_question.id, nullable), selected_option, correct_option, is_correct, created_at.
 - WeakTopicMastery (`weak_topic_mastery`): id, student_record_id (FK student_record.id), question_id (FK question.id), subject_id (FK subject.id), miss_count, practice_correct_streak, is_mastered, last_missed_at, last_practiced_at. Unique (student_record_id, question_id).
 - LectureProgress (`lecture_progress`): id, student_record_id (FK student_record.id), page_id (FK page.id), subject_id (FK subject.id), is_completed, is_bookmarked, completed_at, updated_at. Unique (student_record_id, page_id).
 - EmailQueueJob (`email_queue_job`): id, recipient_email, subject, text_body, html_body, template_key, email_category ('essential' | 'notification'), unsubscribe_token, lang, bypass_quota (Bool), status ('pending' | 'processing' | 'retry' | 'sent' | 'dead_letter'), attempts (Int), max_retries (Int), next_attempt_at, last_error, sent_at, created_at, updated_at.
+- SubjectBookmark (`subject_bookmark`): id, student_record_id (FK student_record.id), subject_id (FK subject.id), is_locked (Bool, default=False), locked_by_teacher_id (FK user.id, nullable), created_at. Unique (student_record_id, subject_id).
 - SystemCommand: id, title, title_kurdish (VARCHAR 100, nullable), command_text, description, description_kurdish (TEXT, nullable). Bulk Import Supported via `/admin/system/commands/import`.
 - Tool: id, title, title_kurdish (VARCHAR 100, nullable), link, description, description_kurdish (TEXT, nullable), created_at.
 
@@ -537,17 +550,17 @@ If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Fina
 
 If page_id is None: Query Question.query.filter_by(subject_id=subject.id). (Final Exam).
 
-F. Full System Restore Strategy (Zero-Loss 38-CSV Backup)
+F. Full System Restore Strategy (Zero-Loss 40-CSV Backup)
 
-Routes: `/admin/export/full_backup` (ZIP download) & `/admin/system/restore` (UI: `restore_center.html` with Step-1 Preview `/admin/system/restore/preview` -> Step-2 Confirm `/admin/system/restore/confirm`).
+Routes: `/admin/export/full_backup` (ZIP download), `/admin/system/restore` (UI: `restore_center.html` with Step-1 Preview `/admin/system/restore/preview` -> Step-2 Confirm `/admin/system/restore/confirm`), & `/admin/import/selective` (`selective_import.html`).
 
 Logic:
 1. Wipe: `_wipe_all_non_user_tables()` deletes rows in strict InnoDB bottom-up FK order, then `1_users.csv` upserts/syncs users safely.
 2. Rehydrate: Streams UTF-8-SIG CSVs from the backup ZIP, normalizing line endings cleanly (`\r\n`/`\r` -> `\n` without touching `rn` substrings).
-3. Strict Dependency Order (39 CSVs):
-   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `33_private_exam_students.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `34_footer_contacts.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv` -> `32_automation_rules.csv` -> `35_admin_audit_logs.csv` -> `36_exam_attempt_answers.csv` -> `37_weak_topic_mastery.csv` -> `38_lecture_progress.csv` -> `39_email_queue_jobs.csv`.
+3. Strict Dependency Order (40 CSVs):
+   `1_users.csv` -> `14_teacher_requests.csv` -> `2_subjects.csv` -> `3_subject_teachers.csv` -> `23_guest_accounts.csv` -> `8_students.csv` -> `13_student_teachers.csv` -> `4_pages.csv` -> `5_resources.csv` -> `6_questions.csv` -> `17_private_exams.csv` -> `18_private_questions.csv` -> `19_private_exam_questions.csv` -> `33_private_exam_students.csv` -> `20_comment_guests.csv` -> `21_exam_guests.csv` -> `7_results.csv` -> `12_comments.csv` (parents before replies) -> `9_commands.csv` -> `10_siteinfo.csv` -> `34_footer_contacts.csv` -> `11_tools.csv` -> `15_admin_notifications.csv` -> `16_teacher_notifications.csv` -> `22_faqs.csv` -> `24_email_settings.csv` -> `27_email_senders.csv` -> `25_email_templates.csv` -> `26_email_logs.csv` -> `28_error_reports.csv` -> `29_security_logs.csv` -> `30_user_feedback.csv` -> `31_portal_notifications.csv` -> `32_automation_rules.csv` -> `35_admin_audit_logs.csv` -> `36_exam_attempt_answers.csv` -> `37_weak_topic_mastery.csv` -> `38_lecture_progress.csv` -> `39_email_queue_jobs.csv` -> `40_subject_bookmarks.csv`.
 
-Backup Compatibility: Backwards compatible with v0.6–v0.9.13 backup ZIPs while preserving 100% of v0.9.14 fields and foreign keys.
+Backup Compatibility: Backwards compatible with v0.6–v0.9.15 backup ZIPs while preserving 100% of v1.0.0 fields and foreign keys.
 
 G. The Translation Toggle Fix (v2.x)
 

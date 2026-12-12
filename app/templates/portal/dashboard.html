@@ -145,38 +145,106 @@
                 </div>
             </div>
             <div class="col-md-7">
-                <div class="card shadow-sm h-100 border-0">
-                    <div class="card-body">
-                        <div class="fw-bold small text-body-emphasis mb-2">
-                            <i class="fas fa-book-reader me-1 text-primary"></i>{{ _('Subject Reading Progress & Bookmarks') }}
+                <div class="d-flex flex-column gap-3 h-100">
+                    <!-- CARD 1: TEACHER-ASSIGNED LOCKED SUBJECTS -->
+                    <div class="card shadow-sm border-0" id="lockedSubjectsCard" data-paginated-card="locked" data-page-size="4">
+                        <div class="card-header bg-transparent py-2 d-flex justify-content-between align-items-center">
+                            <span class="fw-bold small text-body-emphasis">
+                                <i class="fas fa-lock me-1 text-warning"></i>{{ _('Assigned Subjects (Teacher Locked)') }}
+                            </span>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border">{{ locked_subjects|length }}</span>
                         </div>
-                        {% if subject_progress %}
-                        <div class="d-flex flex-column gap-2 mb-2">
-                            {% for sp in subject_progress[:4] %}
-                            <div>
-                                <div class="d-flex justify-content-between small mb-1">
-                                    <a href="{{ url_for('public.subject_detail', slug=sp.subject.slug) }}" class="text-decoration-none fw-semibold">{{ sp.subject.display_name(cur_lang) }}</a>
-                                    <span class="text-muted">{{ sp.completed }}/{{ sp.total }} ({{ sp.pct }}%)</span>
+                        <div class="card-body py-2">
+                            {% if locked_subjects %}
+                            <div class="d-flex flex-column gap-2" data-paginated-list="locked">
+                                {% for sp in locked_subjects %}
+                                <div class="p-2 rounded border bg-body-tertiary paginated-subj-item" data-subj-id="{{ sp.subject.id }}">
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                        <a href="{{ url_for('public.subject_detail', slug=sp.subject.slug) }}" class="text-decoration-none fw-semibold small text-truncate">
+                                            {{ sp.subject.display_name(cur_lang) }}
+                                        </a>
+                                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border" title="{{ _('Assigned by Teacher — Cannot Remove') }}">
+                                                <i class="fas fa-lock me-1"></i>{{ _('Locked') }}
+                                            </span>
+                                            <span class="small text-muted font-monospace">{{ sp.completed }}/{{ sp.total }} ({{ sp.pct }}%)</span>
+                                        </div>
+                                    </div>
+                                    <div class="progress mb-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" style="width: {{ sp.pct }}%;"></div>
+                                    </div>
+                                    {% if sp.bookmarked_lectures %}
+                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                        {% for bm in sp.bookmarked_lectures %}
+                                        <a href="{{ url_for('public.view_page', slug=sp.subject.slug, page_id=bm.page.id) }}" class="badge bg-warning-subtle text-warning-emphasis border text-decoration-none" style="font-size: 0.72rem;">
+                                            <i class="fas fa-bookmark me-1"></i>{{ bm.page.display_title(cur_lang) }}
+                                        </a>
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
                                 </div>
-                                <div class="progress" style="height: 6px;">
-                                    <div class="progress-bar bg-success" style="width: {{ sp.pct }}%;"></div>
-                                </div>
+                                {% endfor %}
                             </div>
-                            {% endfor %}
+                            <div class="d-flex justify-content-center align-items-center gap-1 mt-2 portal-subj-pager d-none" data-pager-for="locked"></div>
+                            {% else %}
+                            <div class="small text-muted py-1">{{ _('No teacher-assigned subjects linked yet.') }}</div>
+                            {% endif %}
                         </div>
-                        {% endif %}
-                        {% if bookmarked_lectures %}
-                        <div class="small fw-bold text-muted mt-2 mb-1"><i class="fas fa-bookmark me-1 text-warning"></i>{{ _('Bookmarked Lectures') }}</div>
-                        <div class="d-flex flex-wrap gap-1">
-                            {% for bm in bookmarked_lectures[:6] %}
-                            <a href="{{ url_for('public.view_page', slug=bm.subject.slug, page_id=bm.page.id) }}" class="badge bg-warning-subtle text-warning-emphasis border text-decoration-none">
-                                {{ bm.page.display_title(cur_lang) }}
-                            </a>
-                            {% endfor %}
+                    </div>
+
+                    <!-- CARD 2: MANUALLY BOOKMARKED SUBJECTS (REMOVABLE WITH CONFIRMATION) -->
+                    <div class="card shadow-sm border-0" id="optionalSubjectsCard" data-paginated-card="optional" data-page-size="4">
+                        <div class="card-header bg-transparent py-2 d-flex justify-content-between align-items-center">
+                            <span class="fw-bold small text-body-emphasis">
+                                <i class="fas fa-bookmark me-1 text-primary"></i>{{ _('Bookmarked Subjects') }}
+                            </span>
+                            <span class="badge bg-primary-subtle text-primary-emphasis border" id="optionalSubjCountBadge">{{ optional_bookmarked_subjects|length }}</span>
                         </div>
-                        {% elif not subject_progress %}
-                        <div class="small text-muted">{{ _('Open any lecture and use "Mark as Completed" or "Bookmark" to track your progress here.') }}</div>
-                        {% endif %}
+                        <div class="card-body py-2">
+                            {% if optional_bookmarked_subjects %}
+                            <div class="d-flex flex-column gap-2" data-paginated-list="optional">
+                                {% for sp in optional_bookmarked_subjects %}
+                                <div class="p-2 rounded border bg-body-tertiary paginated-subj-item" data-subj-id="{{ sp.subject.id }}">
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                        <a href="{{ url_for('public.subject_detail', slug=sp.subject.slug) }}" class="text-decoration-none fw-semibold small text-truncate">
+                                            {{ sp.subject.display_name(cur_lang) }}
+                                        </a>
+                                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                            <span class="small text-muted font-monospace">{{ sp.completed }}/{{ sp.total }} ({{ sp.pct }}%)</span>
+                                            {% if not view_as_admin %}
+                                            <button type="button" class="btn btn-outline-warning btn-sm py-0 px-1 portal-unbm-subj-btn"
+                                                onclick="unbookmarkPortalSubject({{ sp.subject.id }}, this)"
+                                                title="{{ _('Remove Subject Bookmark') }}">
+                                                <i class="fas fa-bookmark"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="progress mb-1" style="height: 6px;">
+                                        <div class="progress-bar bg-success" style="width: {{ sp.pct }}%;"></div>
+                                    </div>
+                                    {% if sp.bookmarked_lectures %}
+                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                        {% for bm in sp.bookmarked_lectures %}
+                                        <a href="{{ url_for('public.view_page', slug=sp.subject.slug, page_id=bm.page.id) }}" class="badge bg-warning-subtle text-warning-emphasis border text-decoration-none" style="font-size: 0.72rem;">
+                                            <i class="fas fa-bookmark me-1"></i>{{ bm.page.display_title(cur_lang) }}
+                                        </a>
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="d-flex justify-content-center align-items-center gap-1 mt-2 portal-subj-pager d-none" data-pager-for="optional"></div>
+                            <div class="small text-muted py-1 d-none" id="optionalSubjEmptyMsg">
+                                {{ _('Bookmark any subject from the Home page or bookmark a lecture inside it to track it here.') }}
+                            </div>
+                            {% else %}
+                            <div class="small text-muted py-1" id="optionalSubjEmptyMsg">
+                                {{ _('Bookmark any subject from the Home page or bookmark a lecture inside it to track it here.') }}
+                            </div>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -592,6 +660,107 @@
         {% endif %}
     </div>
 </div>
+
+<script>
+const PORTAL_SUBJ_PAGE_STATE = { locked: 1, optional: 1 };
+const CONFIRM_PORTAL_UNBM = {{ _('Remove this subject from your Portal? Your lecture progress and lecture bookmarks inside it remain saved.') | tojson }};
+
+function renderPortalSubjectCardPage(cardKey, pageNum) {
+    const card = document.querySelector(`[data-paginated-card="${cardKey}"]`);
+    if (!card) return;
+    const perPage = parseInt(card.dataset.pageSize || '4', 10) || 4;
+    const items = Array.from(card.querySelectorAll('.paginated-subj-item'));
+    const pager = card.querySelector(`.portal-subj-pager[data-pager-for="${cardKey}"]`);
+
+    if (!items.length) {
+        if (pager) pager.classList.add('d-none');
+        if (cardKey === 'optional') {
+            const emp = document.getElementById('optionalSubjEmptyMsg');
+            if (emp) emp.classList.remove('d-none');
+        }
+        return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+    const safePage = Math.min(Math.max(1, pageNum || 1), totalPages);
+    PORTAL_SUBJ_PAGE_STATE[cardKey] = safePage;
+
+    const startIdx = (safePage - 1) * perPage;
+    const endIdx = startIdx + perPage;
+    items.forEach((el, idx) => {
+        el.classList.toggle('d-none', !(idx >= startIdx && idx < endIdx));
+    });
+
+    if (!pager) return;
+    if (totalPages <= 1) {
+        pager.classList.add('d-none');
+        pager.innerHTML = '';
+        return;
+    }
+    pager.classList.remove('d-none');
+    pager.innerHTML = '';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'btn btn-sm btn-outline-secondary py-0 px-2';
+    prevBtn.disabled = (safePage <= 1);
+    prevBtn.innerHTML = '&laquo;';
+    prevBtn.onclick = () => renderPortalSubjectCardPage(cardKey, safePage - 1);
+    pager.appendChild(prevBtn);
+
+    for (let p = 1; p <= totalPages; p++) {
+        const numBtn = document.createElement('button');
+        numBtn.type = 'button';
+        numBtn.className = 'btn btn-sm py-0 px-2 ' + (p === safePage ? 'btn-primary' : 'btn-outline-secondary');
+        numBtn.textContent = String(p);
+        numBtn.onclick = () => renderPortalSubjectCardPage(cardKey, p);
+        pager.appendChild(numBtn);
+    }
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'btn btn-sm btn-outline-secondary py-0 px-2';
+    nextBtn.disabled = (safePage >= totalPages);
+    nextBtn.innerHTML = '&raquo;';
+    nextBtn.onclick = () => renderPortalSubjectCardPage(cardKey, safePage + 1);
+    pager.appendChild(nextBtn);
+}
+
+async function unbookmarkPortalSubject(subjectId, btn) {
+    if (!confirm(CONFIRM_PORTAL_UNBM)) return;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch(`/portal/subject/${subjectId}/toggle-bookmark`, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrf
+            },
+            body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'ok' && !data.is_bookmarked) {
+            const item = btn ? btn.closest('.paginated-subj-item') : null;
+            if (item) item.remove();
+            const remaining = document.querySelectorAll('#optionalSubjectsCard .paginated-subj-item').length;
+            const badge = document.getElementById('optionalSubjCountBadge');
+            if (badge) badge.textContent = String(remaining);
+            renderPortalSubjectCardPage('optional', PORTAL_SUBJ_PAGE_STATE.optional || 1);
+        }
+    } catch (e) {
+        console.error(e);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    renderPortalSubjectCardPage('locked', 1);
+    renderPortalSubjectCardPage('optional', 1);
+});
+</script>
 
 {% if total_attempts > 0 %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

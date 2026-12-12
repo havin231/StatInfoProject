@@ -18,7 +18,7 @@
     </a>
 </div>
 
-<!-- 4 TABS -->
+<!-- 5 TABS -->
 <ul class="nav nav-pills gap-2 mb-4 flex-wrap" id="emailCenterTabs">
     <li class="nav-item">
         <a class="nav-link {{ 'active' if active_tab == 'settings' else '' }}"
@@ -38,6 +38,18 @@
             href="{{ url_for('admin.admin_emails', tab='rules') }}">
             <i class="fas fa-bolt me-1"></i>{{ _('Automation Rules (IF-THEN)') }}
             <span class="badge bg-secondary ms-1">{{ rules|selectattr('is_enabled')|list|length }}/{{ rules|length }}</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if active_tab == 'queue' else '' }}"
+            href="{{ url_for('admin.admin_emails', tab='queue') }}">
+            <i class="fas fa-tasks me-1"></i>{{ _('Queue Control') }}
+            {% if queue_stats and queue_stats.active > 0 %}
+            <span class="badge bg-warning text-dark ms-1">{{ queue_stats.active }}</span>
+            {% endif %}
+            {% if queue_stats and queue_stats.dead_letter > 0 %}
+            <span class="badge bg-danger ms-1">{{ queue_stats.dead_letter }}</span>
+            {% endif %}
         </a>
     </li>
     <li class="nav-item">
@@ -653,6 +665,29 @@
                             <div class="small fw-bold mb-1">{{ _('Click to Insert Placeholder:') }}</div>
                             <div id="placeholderChipsContainer" class="d-flex flex-wrap gap-1"></div>
                         </div>
+                        <!-- v0.9.15: All Email Placeholders Reference Box (What each does, Example, Available vs Unavailable + Why) -->
+                        <div class="card border-info border-opacity-50 bg-body-tertiary mb-3" id="allPlaceholdersRefBox">
+                            <div class="card-header bg-transparent py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <span class="fw-bold small"><i class="bi bi-braces text-info me-1"></i>{{ _('All Email Placeholders Guide') }}</span>
+                                    <span class="badge bg-secondary ms-1" id="allPhCountBadge">0</span>
+                                    <div class="text-body-secondary" style="font-size: 0.72rem;">
+                                        {{ _('Every placeholder with its description, real email example, and whether it works for the selected event (or why not).') }}
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Placeholder filter') }}">
+                                        <button type="button" class="btn btn-outline-secondary active py-0 px-2" data-ph-filter="all" onclick="setPlaceholderRefFilter('all', this)">{{ _('All') }}</button>
+                                        <button type="button" class="btn btn-outline-success py-0 px-2" data-ph-filter="usable" onclick="setPlaceholderRefFilter('usable', this)">{{ _('Can Use') }}</button>
+                                        <button type="button" class="btn btn-outline-danger py-0 px-2" data-ph-filter="unavailable" onclick="setPlaceholderRefFilter('unavailable', this)">{{ _('Cannot Use') }}</button>
+                                    </div>
+                                    <input type="text" id="allPhSearchInput" class="form-control form-control-sm py-0 px-2" style="width: 150px; font-size: 0.75rem;" placeholder="{{ _('Filter placeholders...') }}" oninput="renderAllPlaceholdersRefBox()">
+                                </div>
+                            </div>
+                            <div class="card-body p-2">
+                                <div id="allPlaceholdersRefList" class="d-flex flex-column gap-2" style="max-height: 290px; overflow-y: auto;"></div>
+                            </div>
+                        </div>
 
                         <div class="mb-2">
                             <label class="form-label small fw-bold">{{ _('Subject (English)') }} <span class="text-danger">*</span></label>
@@ -1244,6 +1279,157 @@ function renderPlaceholderChips(containerEl, triggerKey, onChipClick) {
     });
 }
 
+const RULE_PLACEHOLDER_CATALOG = AUTOMATION_META.placeholder_catalog || [];
+let activePhRefFilter = 'all';
+
+function setPlaceholderRefFilter(mode, btn) {
+    activePhRefFilter = mode || 'all';
+    document.querySelectorAll('#allPlaceholdersRefBox [data-ph-filter]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+    });
+    renderAllPlaceholdersRefBox();
+}
+
+function renderAllPlaceholdersRefBox(triggerKeyOverride) {
+    const listEl = document.getElementById('allPlaceholdersRefList');
+    const countBadge = document.getElementById('allPhCountBadge');
+    if (!listEl) return;
+
+    const sel = document.getElementById('ruleTriggerSelect');
+    const trigKey = triggerKeyOverride || (sel ? sel.value : '') || 'exam_submitted';
+    const sample = (RULE_TRIGGER_META[trigKey] || {}).sample_payload || {};
+    const searchVal = ((document.getElementById('allPhSearchInput') || {}).value || '').trim().toLowerCase();
+
+    const enriched = RULE_PLACEHOLDER_CATALOG.map(entry => {
+        const trigs = Array.isArray(entry.triggers) ? entry.triggers : [];
+        const usable = trigs.includes(trigKey);
+        return { entry, usable };
+    });
+
+    const usableCount = enriched.filter(x => x.usable).length;
+    if (countBadge) {
+        countBadge.textContent = `${usableCount} / ${RULE_PLACEHOLDER_CATALOG.length}`;
+    }
+
+    const filtered = enriched.filter(({ entry, usable }) => {
+        if (activePhRefFilter === 'usable' && !usable) return false;
+        if (activePhRefFilter === 'unavailable' && usable) return false;
+        if (!searchVal) return true;
+        const hay = [
+            entry.token, entry.key, entry.label_en, entry.label_ku,
+            entry.desc_en, entry.desc_ku, entry.example, entry.why_en, entry.why_ku
+        ].join(' ').toLowerCase();
+        return hay.includes(searchVal);
+    });
+
+    // Show usable placeholders first, then unavailable ones
+    filtered.sort((a, b) => Number(b.usable) - Number(a.usable));
+
+    listEl.innerHTML = '';
+    if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-body-secondary small text-center py-2';
+        empty.textContent = {{ _('No placeholders match this filter.') | tojson }};
+        listEl.appendChild(empty);
+        return;
+    }
+
+    const canUseLabel = {{ _('Can Use') | tojson }};
+    const cannotUseLabel = {{ _('Cannot Use') | tojson }};
+    const insertLabel = {{ _('Insert') | tojson }};
+    const exPrefix = {{ _('Example in Email:') | tojson }};
+    const whyPrefix = {{ _('Why unavailable:') | tojson }};
+
+    filtered.forEach(({ entry, usable }) => {
+        const card = document.createElement('div');
+        card.className = usable
+            ? 'p-2 rounded border border-success border-opacity-50 bg-body'
+            : 'p-2 rounded border bg-body opacity-75';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'd-flex flex-wrap justify-content-between align-items-center gap-1 mb-1';
+
+        const leftWrap = document.createElement('div');
+        leftWrap.className = 'd-flex flex-wrap align-items-center gap-1';
+        const codeEl = document.createElement('code');
+        codeEl.className = 'fw-bold text-primary';
+        codeEl.textContent = entry.token || '';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'fw-semibold small';
+        titleEl.textContent = RULE_CUR_LANG === 'ku'
+            ? (entry.label_ku || entry.label_en || '')
+            : (entry.label_en || '');
+        leftWrap.appendChild(codeEl);
+        leftWrap.appendChild(titleEl);
+
+        const rightWrap = document.createElement('div');
+        rightWrap.className = 'd-flex align-items-center gap-1';
+        const badge = document.createElement('span');
+        badge.className = usable
+            ? 'badge bg-success-subtle text-success border border-success border-opacity-50'
+            : 'badge bg-danger-subtle text-danger border border-danger border-opacity-50';
+        badge.textContent = usable ? canUseLabel : cannotUseLabel;
+        rightWrap.appendChild(badge);
+
+        if (usable) {
+            const insBtn = document.createElement('button');
+            insBtn.type = 'button';
+            insBtn.className = 'btn btn-sm btn-outline-primary py-0 px-2';
+            insBtn.style.fontSize = '0.72rem';
+            insBtn.textContent = insertLabel;
+            insBtn.onclick = () => {
+                insertTokenAtCursor(lastFocusedCreateInput || document.getElementById('createBodyEn'), entry.token);
+                updateLiveEmailPreview();
+            };
+            rightWrap.appendChild(insBtn);
+        }
+
+        topRow.appendChild(leftWrap);
+        topRow.appendChild(rightWrap);
+        card.appendChild(topRow);
+
+        const descEl = document.createElement('div');
+        descEl.className = 'small text-body-secondary';
+        descEl.textContent = RULE_CUR_LANG === 'ku'
+            ? (entry.desc_ku || entry.desc_en || '')
+            : (entry.desc_en || '');
+        card.appendChild(descEl);
+
+        const exRow = document.createElement('div');
+        exRow.className = 'mt-1 d-flex flex-wrap align-items-center gap-1';
+        exRow.style.fontSize = '0.75rem';
+        const exLbl = document.createElement('span');
+        exLbl.className = 'fw-semibold text-body-secondary';
+        exLbl.textContent = exPrefix;
+        const exCode = document.createElement('code');
+        exCode.className = 'px-1 rounded bg-body-secondary text-body';
+        const exVal = sample[entry.key] !== undefined ? String(sample[entry.key]) : (entry.example || '');
+        exCode.textContent = exVal;
+        exRow.appendChild(exLbl);
+        exRow.appendChild(exCode);
+        card.appendChild(exRow);
+
+        if (!usable) {
+            const whyRow = document.createElement('div');
+            whyRow.className = 'mt-1 text-danger-emphasis';
+            whyRow.style.fontSize = '0.74rem';
+            const whyText = RULE_CUR_LANG === 'ku'
+                ? (entry.why_ku || entry.why_en || '')
+                : (entry.why_en || '');
+            whyRow.textContent = `${whyPrefix} ${whyText}`;
+            card.appendChild(whyRow);
+        }
+
+        listEl.appendChild(card);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('allPlaceholdersRefBox')) {
+        renderAllPlaceholdersRefBox();
+    }
+});
+
 function insertTokenAtCursor(inputEl, token) {
     if (!inputEl) return;
     const start = inputEl.selectionStart ?? inputEl.value.length;
@@ -1271,6 +1457,7 @@ function onRuleTriggerChanged() {
         trigKey,
         (tok) => insertTokenAtCursor(lastFocusedCreateInput || document.getElementById('createBodyEn'), tok)
     );
+    renderAllPlaceholdersRefBox(trigKey);
     updateLiveRuleSummary();
     updateLiveEmailPreview();
 }
@@ -1822,6 +2009,159 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 </script>
+
+{% elif active_tab == 'queue' %}
+<!-- QUEUE AUTOMATION & EMAIL ROUTING CONTROL CENTER (v0.9.15) -->
+<div id="queueControlPanel">
+    <!-- 4 KPI STRIP + QUICK ACTIONS -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100 card-accent">
+                <div class="card-body p-3">
+                    <div class="small text-muted">{{ _('Pending Queue Jobs') }}</div>
+                    <div class="h3 fw-bold mb-0 text-info">{{ queue_stats.pending if queue_stats else 0 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100 card-accent">
+                <div class="card-body p-3">
+                    <div class="small text-muted">{{ _('Retrying (Backoff)') }}</div>
+                    <div class="h3 fw-bold mb-0 text-warning">{{ queue_stats.retry if queue_stats else 0 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100 card-accent">
+                <div class="card-body p-3">
+                    <div class="small text-muted">{{ _('Dead Letter') }}</div>
+                    <div class="h3 fw-bold mb-0 {{ 'text-danger' if queue_stats and queue_stats.dead_letter > 0 else 'text-muted' }}">{{ queue_stats.dead_letter if queue_stats else 0 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100 card-accent">
+                <div class="card-body p-3">
+                    <div class="small text-muted">{{ _('Queue Delivered') }}</div>
+                    <div class="h3 fw-bold mb-0 text-success">{{ queue_stats.sent if queue_stats else 0 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <form method="POST" action="{{ url_for('admin.admin_save_email_queue_policy') }}" class="card shadow-sm border-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <span class="fw-bold"><i class="fas fa-cogs me-2 text-primary"></i>{{ _('Queue Automation & Email Routing Policy') }}</span>
+                        {% if settings.queue_auto_process %}
+                        <span class="badge bg-success ms-2">{{ _('AUTOMATED') }}</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark ms-2">{{ _('MANUAL ONLY') }}</span>
+                        {% endif %}
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold">
+                        <i class="fas fa-save me-1"></i>{{ _('Save Queue Policy') }}
+                    </button>
+                </div>
+                <div class="card-body p-3 p-md-4">
+                    <!-- AUTO-PROCESS MASTER SWITCH -->
+                    <div class="p-3 rounded border bg-body-tertiary mb-4">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="queueAutoProcessSwitch"
+                                name="queue_auto_process" {% if settings.queue_auto_process %}checked{% endif %}>
+                            <label class="form-check-label fw-bold text-body-emphasis" for="queueAutoProcessSwitch">
+                                {{ _('Automatic Queue Processing (No Need to Click Process Now Every Time)') }}
+                            </label>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            {{ _('When enabled, queued emails drain automatically in the background (~every 30s during site traffic) as well as via your external cron job or CLI worker. Turn OFF to hold queued emails until an Admin clicks Process Now.') }}
+                        </div>
+                    </div>
+
+                    <!-- PER-EMAIL-TYPE ROUTING MATRIX -->
+                    <h6 class="fw-bold mb-2">
+                        <i class="fas fa-route me-1 text-info"></i>{{ _('Choose Which Email Types Go Into the Queue vs. Send Immediately') }}
+                    </h6>
+                    <p class="small text-muted mb-3">
+                        {{ _('Use Async Queue for heavy notifications (faster pages & automatic 2m -> 10m -> 30m retries), or choose Send Immediately for instant direct delivery.') }}
+                    </p>
+
+                    <div class="d-flex flex-column gap-2">
+                        {% for item in queue_type_meta %}
+                        {% set cur_choice = queue_policy.get(item.key, 'queue') %}
+                        <div class="p-3 rounded border bg-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                            <div>
+                                <div class="fw-bold text-body-emphasis">{{ item.label_ku if cur_lang == 'ku' else item.label_en }}</div>
+                                <div class="small text-muted">{{ item.desc_ku if cur_lang == 'ku' else item.desc_en }}</div>
+                            </div>
+                            <div class="btn-group btn-group-sm flex-shrink-0" role="group">
+                                <input type="radio" class="btn-check" name="policy_{{ item.key }}" id="polQ_{{ item.key }}" value="queue" {% if cur_choice == 'queue' %}checked{% endif %}>
+                                <label class="btn btn-outline-primary" for="polQ_{{ item.key }}">
+                                    <i class="fas fa-tasks me-1"></i>{{ _('Async Queue') }}
+                                </label>
+                                <input type="radio" class="btn-check" name="policy_{{ item.key }}" id="polI_{{ item.key }}" value="immediate" {% if cur_choice == 'immediate' %}checked{% endif %}>
+                                <label class="btn btn-outline-success" for="polI_{{ item.key }}">
+                                    <i class="fas fa-bolt me-1"></i>{{ _('Send Immediately') }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-header bg-transparent fw-bold border-bottom">
+                    <i class="fas fa-play-circle me-2 text-success"></i>{{ _('Manual Controls & Worker Setup') }}
+                </div>
+                <div class="card-body p-3">
+                    <div class="d-grid gap-2 mb-3">
+                        <form method="POST" action="{{ url_for('admin.admin_process_email_queue', next_tab='queue', q_status=queue_filter) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary w-100 fw-bold">
+                                <i class="fas fa-play me-1"></i>{{ _('Process Queue Now') }}
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ url_for('admin.admin_retry_dead_letter_queue', next_tab='queue') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn {{ 'btn-danger' if queue_stats and queue_stats.dead_letter > 0 else 'btn-outline-secondary' }} w-100">
+                                <i class="fas fa-redo me-1"></i>{{ _('Retry Dead-Letter Jobs') }}
+                                {% if queue_stats and queue_stats.dead_letter > 0 %}
+                                <span class="badge bg-light text-danger ms-1">{{ queue_stats.dead_letter }}</span>
+                                {% endif %}
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="p-2 rounded bg-body-tertiary border small mb-2">
+                        <div class="fw-bold mb-1"><i class="fas fa-link me-1 text-primary"></i>{{ _('External Cron URL (cron-job.org / 1-5m)') }}</div>
+                        <input type="text" class="form-control form-control-sm font-monospace" value="{{ cron_queue_url }}" readonly onclick="this.select()">
+                    </div>
+                    <div class="p-2 rounded bg-body-tertiary border small">
+                        <div class="fw-bold mb-1"><i class="fas fa-terminal me-1"></i>{{ _('PythonAnywhere CLI Worker') }}</div>
+                        <div class="font-monospace small text-break">python run_email_worker.py --loop --interval 15</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-3 small">
+                    <div class="fw-bold mb-1"><i class="fas fa-info-circle me-1 text-info"></i>{{ _('Always Sent Immediately') }}</div>
+                    <div class="text-muted">
+                        {{ _('Security OTP codes, staff password resets, admin rule test previews, and emergency scheduled backups always attempt immediate delivery right away.') }}
+                    </div>
+                    <a href="{{ url_for('admin.admin_emails', tab='logs') }}" class="btn btn-sm btn-outline-primary mt-2 w-100">
+                        <i class="fas fa-list me-1"></i>{{ _('Inspect Live Queue Jobs Table') }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
 {% else %}
 <!-- ASYNCHRONOUS EMAIL QUEUE STRIP (v0.9.14) -->

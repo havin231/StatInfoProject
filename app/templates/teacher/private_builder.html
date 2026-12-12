@@ -56,6 +56,26 @@
                         </div>
                     </div>
 
+                    <!-- RANDOMIZATION & SHUFFLING ON CREATE -->
+                    <div class="p-2 px-3 rounded border bg-body-tertiary mb-3 d-flex flex-wrap align-items-center gap-3">
+                        <span class="small fw-bold text-primary">
+                            <i class="fas fa-random me-1"></i>{{ _('Shuffle & Limit Settings:') }}
+                        </span>
+                        <div class="form-check form-switch mb-0 small">
+                            <input class="form-check-input" type="checkbox" role="switch" name="shuffle_questions" id="createPeShuffleQ">
+                            <label class="form-check-label fw-semibold" for="createPeShuffleQ">{{ _('Shuffle Questions') }}</label>
+                        </div>
+                        <div class="form-check form-switch mb-0 small">
+                            <input class="form-check-input" type="checkbox" role="switch" name="shuffle_options" id="createPeShuffleOpt">
+                            <label class="form-check-label fw-semibold" for="createPeShuffleOpt">{{ _('Shuffle Options (A-D)') }}</label>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <label class="small fw-semibold mb-0" for="createPeLimit">{{ _('Question Limit:') }}</label>
+                            <input type="number" name="question_limit" id="createPeLimit" min="1" class="form-control form-control-sm"
+                                style="width: 110px;" placeholder="{{ _('All') }}">
+                        </div>
+                    </div>
+
                     <!-- PER-STUDENT SELECTION WITH SELECT ALL -->
                     <div class="p-3 rounded border bg-body-tertiary">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
@@ -120,30 +140,26 @@
                                 </td>
                                 <td>
                                     <span class="badge bg-primary-subtle text-primary-emphasis border">{{ ex.question_links|length }}</span>
+                                    {% if ex.shuffle_questions %}
+                                    <span class="badge bg-info-subtle text-info-emphasis border mt-1">{{ _('Shuffle Qs') }}</span>
+                                    {% endif %}
+                                    {% if ex.shuffle_options %}
+                                    <span class="badge bg-info-subtle text-info-emphasis border mt-1">{{ _('Shuffle Opts') }}</span>
+                                    {% endif %}
+                                    {% if ex.question_limit %}
+                                    <span class="badge {{ 'bg-warning text-dark' if ex.question_limit > ex.question_links|length else 'bg-secondary-subtle text-secondary-emphasis border' }} mt-1">
+                                        {{ _('Limit:') }} {{ ex.question_limit }}
+                                    </span>
+                                    {% endif %}
                                     {% if ex.question_limit and ex.question_limit > ex.question_links|length %}
                                     <div class="badge bg-warning text-dark mt-1" title="{{ _('Question limit exceeds assigned questions; all available questions will be used.') }}">
                                         <i class="fas fa-exclamation-triangle"></i> {{ ex.question_limit }}/{{ ex.question_links|length }}
                                     </div>
                                     {% endif %}
                                     <div class="mt-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-bs-toggle="collapse" data-bs-target="#exRandBox{{ ex.id }}">
-                                            <i class="fas fa-random me-1 small"></i>{{ _('Shuffle') }}
+                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-bs-toggle="modal" data-bs-target="#editPrivExamModal{{ ex.id }}">
+                                            <i class="fas fa-random me-1 small"></i>{{ _('Edit Shuffle & Settings') }}
                                         </button>
-                                    </div>
-                                    <div class="collapse mt-2" id="exRandBox{{ ex.id }}">
-                                        <form method="POST" action="{{ url_for('content.update_private_exam_settings', exam_id=ex.id) }}" class="p-2 border rounded bg-body-tertiary" style="min-width: 200px;">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                            <div class="form-check form-switch small mb-1">
-                                                <input class="form-check-input" type="checkbox" name="shuffle_questions" id="peSq{{ ex.id }}" {% if ex.shuffle_questions %}checked{% endif %}>
-                                                <label class="form-check-label" for="peSq{{ ex.id }}">{{ _('Shuffle Qs') }}</label>
-                                            </div>
-                                            <div class="form-check form-switch small mb-1">
-                                                <input class="form-check-input" type="checkbox" name="shuffle_options" id="peSo{{ ex.id }}" {% if ex.shuffle_options %}checked{% endif %}>
-                                                <label class="form-check-label" for="peSo{{ ex.id }}">{{ _('Shuffle Opts') }}</label>
-                                            </div>
-                                            <input type="number" name="question_limit" min="1" class="form-control form-control-sm mb-1" value="{{ ex.question_limit or '' }}" placeholder="{{ _('Pick N (blank=all)') }}">
-                                            <button type="submit" class="btn btn-primary btn-sm w-100 py-0">{{ _('Save') }}</button>
-                                        </form>
                                     </div>
                                 </td>
                                 <td>
@@ -214,6 +230,59 @@
                         </tbody>
                     </table>
                 </div>
+
+                <!-- CLEAN UNCLIPPED MODALS FOR EDITING HIDDEN EXAM SHUFFLE & SETTINGS -->
+                {% for ex in private_exams %}
+                <div class="modal fade" id="editPrivExamModal{{ ex.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <form method="POST" action="{{ url_for('content.update_private_exam_settings', exam_id=ex.id) }}" class="modal-content">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="is_active_present" value="1">
+                            <div class="modal-header">
+                                <h5 class="modal-title fw-bold">
+                                    <i class="fas fa-sliders-h me-2 text-primary"></i>{{ _('Edit Hidden Exam Settings') }}
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Close') }}"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">{{ _('Hidden Exam Title (English)') }}</label>
+                                    <input type="text" name="title" class="form-control form-control-sm" value="{{ ex.title }}" required maxlength="200">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">{{ _('Hidden Exam Title (Kurdish)') }}</label>
+                                    <input type="text" name="title_kurdish" dir="rtl" class="form-control form-control-sm" value="{{ ex.title_kurdish or '' }}" maxlength="200">
+                                </div>
+                                <div class="p-3 rounded border bg-body-tertiary mb-3">
+                                    <div class="small fw-bold text-primary mb-2">{{ _('Randomization & Option Shuffling') }}</div>
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" role="switch" name="shuffle_questions" id="peModalSq{{ ex.id }}" {% if ex.shuffle_questions %}checked{% endif %}>
+                                        <label class="form-check-label small fw-semibold" for="peModalSq{{ ex.id }}">{{ _('Shuffle Question Order Per Student') }}</label>
+                                    </div>
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" role="switch" name="shuffle_options" id="peModalSo{{ ex.id }}" {% if ex.shuffle_options %}checked{% endif %}>
+                                        <label class="form-check-label small fw-semibold" for="peModalSo{{ ex.id }}">{{ _('Shuffle Options (A-D)') }}</label>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small fw-semibold">{{ _('Pick Random Subset (N Questions — Leave blank for all)') }}</label>
+                                        <input type="number" name="question_limit" min="1" class="form-control form-control-sm" value="{{ ex.question_limit or '' }}" placeholder="{{ _('All questions') }}">
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" name="is_active" id="peModalActive{{ ex.id }}" {% if ex.is_active %}checked{% endif %}>
+                                    <label class="form-check-label small fw-bold" for="peModalActive{{ ex.id }}">{{ _('Exam Link Active') }}</label>
+                                </div>
+                            </div>
+                            <div class="modal-footer py-2">
+                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('Cancel') }}</button>
+                                <button type="submit" class="btn btn-primary btn-sm fw-bold">
+                                    <i class="fas fa-save me-1"></i>{{ _('Save Settings') }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
                 {% else %}
                 <div class="alert alert-info small mb-0">
                     <i class="fas fa-info-circle me-2"></i>{{ _('Create your first hidden exam/quiz link above, select authorized students, and assign questions below.') }}

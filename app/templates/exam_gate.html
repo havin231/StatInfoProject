@@ -7,6 +7,35 @@
     <div class="col-12 col-md-7 col-lg-5">
         <div class="card shadow-lg border-warning card-accent">
             <div class="card-body p-3 p-sm-4 p-md-5 text-center">
+                {% if already_completed_result is defined and already_completed_result %}
+                <div class="display-3 text-success mb-3"><i class="fas fa-check-double"></i></div>
+                <h1 class="h4 fw-bold text-body-emphasis mb-2">{{ quiz_title }}</h1>
+                <div class="alert alert-info small mb-4">
+                    <strong><i class="fas fa-shield-alt me-1"></i>{{ _('One-Time Only Exam — Already Completed') }}</strong>
+                    <div class="mt-1">
+                        {{ _('You have already submitted this hidden exam and it can only be taken once.') }}
+                    </div>
+                </div>
+                <div class="p-3 rounded border bg-body-tertiary mb-4">
+                    <div class="display-6 fw-bold {{ 'text-success' if already_completed_result.score >= 50 else 'text-danger' }}">
+                        {{ already_completed_result.score }}%
+                    </div>
+                    <div class="small text-muted">
+                        {{ already_completed_result.correct_count or 0 }} / {{ already_completed_result.total_questions or 0 }} {{ _('Correct') }}
+                        {% if already_completed_result.date_submitted %}
+                        &bull; {{ already_completed_result.date_submitted.strftime('%Y-%m-%d %H:%M UTC') }}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('public.exam_review', result_id=already_completed_result.id) }}" class="btn btn-primary btn-lg fw-bold">
+                        <i class="fas fa-clipboard-check me-2"></i>{{ _('View Mistake Review & Study Sheet') }}
+                    </a>
+                    <a href="{{ url_for('portal.my_account') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-user-circle me-1"></i>{{ _('My Portal') }}
+                    </a>
+                </div>
+                {% else %}
                 <div class="display-3 text-warning mb-3"><i class="fas fa-lock"></i></div>
                 <h1 class="h4 fw-bold text-body-emphasis mb-2">{{ quiz_title }}</h1>
 
@@ -39,6 +68,7 @@
                         </a>
                     </div>
                 </form>
+                {% endif %}
             </div>
         </div>
     </div>

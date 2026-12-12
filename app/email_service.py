@@ -27,6 +27,85 @@ from app.models import (
 
 RETRY_BACKOFF_MINUTES = (2, 10, 30)
 
+DEFAULT_QUEUE_POLICY = {
+    'portal_notifications': 'queue',
+    'admin_mirrors': 'queue',
+    'daily_digests': 'queue',
+    'automation_rules': 'queue',
+    'bulk_welcome': 'queue',
+    'essential_fallback': 'queue',
+}
+
+EMAIL_QUEUE_TYPE_META = [
+    {
+        'key': 'portal_notifications',
+        'label_en': 'Portal Replies & Direct Messages',
+        'label_ku': 'وەڵام و پەیامە ڕاستەوخۆکانی پۆرتاڵ',
+        'desc_en': 'Comment replies, feedback replies, and teacher/admin messages sent to Students & Guests.',
+        'desc_ku': 'وەڵامی لێدوان، وەڵامی فیدباک، و پەیامەکانی مامۆستا/بەڕێوەبەر بۆ قوتابیان و میوانان.',
+    },
+    {
+        'key': 'admin_mirrors',
+        'label_en': 'Admin Notification Email Mirrors',
+        'label_ku': 'ئیمەیڵی ئاگادارکردنەوە خێراکانی بەڕێوەبەر',
+        'desc_en': 'Instant alert emails mirroring dashboard notifications (comments, feedback, requests, 500 errors).',
+        'desc_ku': 'ناردنی کۆپی ئیمەیڵی ئاگادارکردنەوەکانی داشبۆرد (لێدوان، فیدباک، داواکاری، هەڵەی 500).',
+    },
+    {
+        'key': 'daily_digests',
+        'label_en': 'Admin Daily Summary Digests',
+        'label_ku': 'پوختەی ڕۆژانەی بەڕێوەبەر',
+        'desc_en': 'Daily summary batches compiled for Admins configured on Daily Digest mode.',
+        'desc_ku': 'کۆکردنەوەی پوختەی ئاگادارکردنەوەکانی ڕۆژانە بۆ بەڕێوەبەرەکان.',
+    },
+    {
+        'key': 'automation_rules',
+        'label_en': 'IF-THEN Automation Rule Emails',
+        'label_ku': 'ئیمەیڵی یاسا خۆکارەکانی IF-THEN',
+        'desc_en': 'Dynamic trigger-based emails dispatched by custom or preset Automation Rules.',
+        'desc_ku': 'ئەو ئیمەیڵانەی بە شێوەی خۆکار لەلایەن یاساکانی IF-THEN دەنێردرێن.',
+    },
+    {
+        'key': 'bulk_welcome',
+        'label_en': 'Bulk Student Import Welcome Emails',
+        'label_ku': 'ئیمەیڵی بەخێرهاتنی هاوردەکردنی بەکۆمەڵی قوتابیان',
+        'desc_en': 'Credential emails sent to newly imported/promoted students during CSV/Excel batch imports.',
+        'desc_ku': 'ئیمەیڵی کۆد و بەخێرهاتن کاتێک قوتابیان بە کۆمەڵ لە CSV/Excel هاوردە دەکرێن.',
+    },
+    {
+        'key': 'essential_fallback',
+        'label_en': 'OTP & Reset Failure Auto-Retry',
+        'label_ku': 'دووبارە هەوڵدانەوەی خۆکار بۆ OTP و گەڕاندنەوەی وشەی نهێنی',
+        'desc_en': 'OTPs & password resets always attempt immediate send; if queued here, transient outages retry automatically in 2m.',
+        'desc_ku': 'کۆدی OTP و وشەی نهێنی هەمیشە دەستبەجێ دەنێردرێن؛ ئەگەر چالاک بێت لە کاتی کێشەدا دوای ٢ خولەک هەوڵ دەدرێتەوە.',
+    },
+]
+
+
+def get_queue_policy(settings=None):
+    """Return normalized dict mapping each controllable email type to 'queue' or 'immediate'."""
+    settings = settings or get_email_settings()
+    policy = dict(DEFAULT_QUEUE_POLICY)
+    raw = getattr(settings, 'queue_policy_json', None)
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                for k in DEFAULT_QUEUE_POLICY:
+                    val = (parsed.get(k) or '').strip().lower()
+                    if val in ('queue', 'immediate'):
+                        policy[k] = val
+        except Exception:
+            pass
+    return policy
+
+
+def should_queue_email_type(email_type, settings=None):
+    """Return True if `email_type` should be placed in EmailQueueJob, False for immediate send."""
+    if not email_type or email_type not in DEFAULT_QUEUE_POLICY:
+        return True
+    return get_queue_policy(settings).get(email_type, 'queue') == 'queue'
+
 DISPOSABLE_EMAIL_DOMAINS = {
     '10minutemail.com', '10minutemail.net', 'burnermail.io', 'dispostable.com',
     'fakeinbox.com', 'getnada.com', 'guerrillamail.biz', 'guerrillamail.com',
@@ -1054,15 +1133,19 @@ def send_email(
     unsubscribe_token=None,
     force_sender_id=None,
     lang='en',
-    allow_queue_fallback=True
+    allow_queue_fallback=True,
+    emergency=False
 ):
     """
     Send an email using the Multi-Sender Failover Pool with daily Quota Guard & optional attachments.
+    When `emergency=True`, forces `essential` category, bypasses cooldown/quota limits, and retries across all senders.
     Returns (success_bool, error_message_or_none).
     """
     subject = re.sub(r'[\r\n]+', ' ', str(subject or '')).strip()
     settings = get_email_settings()
-    if category is None:
+    if emergency:
+        category = 'essential'
+    elif category is None:
         category = 'notification' if template_key in NOTIFICATION_CATEGORY_TEMPLATES else 'essential'
 
     raw_text_body = text_body or ''
@@ -1110,12 +1193,33 @@ def send_email(
     if force_sender_id:
         candidate = EmailSenderAccount.query.get(force_sender_id)
         candidates = [candidate] if candidate else []
+    elif emergency:
+        candidates = EmailSenderAccount.query.filter_by(is_active=True).order_by(EmailSenderAccount.priority.asc(), EmailSenderAccount.id.asc()).all()
+        if not candidates:
+            candidates = EmailSenderAccount.query.order_by(EmailSenderAccount.priority.asc(), EmailSenderAccount.id.asc()).all()
+        if not candidates:
+            from types import SimpleNamespace
+            candidates = [SimpleNamespace(
+                id=None,
+                priority=0,
+                provider=settings.provider or 'console',
+                sender_email=settings.sender_email or 'noreply@statinfopro.local',
+                sender_name=settings.sender_name or 'StatInfoPRO',
+                api_key=settings.api_key,
+                smtp_host=settings.smtp_host,
+                smtp_port=settings.smtp_port,
+                smtp_username=settings.smtp_username,
+                smtp_password=settings.smtp_password,
+                smtp_use_tls=settings.smtp_use_tls,
+                smtp_use_ssl=settings.smtp_use_ssl,
+                daily_limit=9999,
+            )]
     else:
         candidates = [s for s in pool['senders'] if s.is_active]
 
     if not candidates:
         err_msg = 'No active email sender accounts are configured.'
-        if allow_queue_fallback and category == 'essential':
+        if allow_queue_fallback and category == 'essential' and (emergency or should_queue_email_type('essential_fallback', settings)):
             _enqueue_essential_fallback_job(
                 recipient_email, subject, raw_text_body, raw_html_body,
                 template_key, category, unsubscribe_token, lang, err_msg
@@ -1127,8 +1231,8 @@ def send_email(
     last_err = None
 
     for sender in candidates:
-        stats = pool['per_sender'].get(sender.id, {})
-        if not force_sender_id:
+        stats = pool['per_sender'].get(getattr(sender, 'id', None), {})
+        if not force_sender_id and not emergency:
             if stats.get('in_cooldown'):
                 last_err = f"Sender {sender.sender_email} is in cooldown."
                 continue
@@ -1139,6 +1243,7 @@ def send_email(
         provider = (sender.provider or 'console').strip().lower()
         sender_email = (sender.sender_email or '').strip() or 'noreply@statinfopro.local'
         sender_name = (sender.sender_name or '').strip() or 'StatInfoPRO'
+        sender_id_val = getattr(sender, 'id', None)
 
         if suppress or provider == 'console':
             if current_app:
@@ -1146,7 +1251,7 @@ def send_email(
                     'to': recipient_email,
                     'from_email': sender_email,
                     'from_name': sender_name,
-                    'sender_account_id': sender.id,
+                    'sender_account_id': sender_id_val,
                     'template_key': template_key,
                     'email_category': category,
                     'subject': subject,
@@ -1164,7 +1269,7 @@ def send_email(
                 current_app.logger.info(f"[Email:{provider}#P{sender.priority}] To={recipient_email} From={sender_email} Subject={subject}")
             _log_email_attempt(
                 recipient_email, sender_email, template_key, subject, text_body,
-                provider, 'simulated', sender_account_id=sender.id, email_category=category
+                provider, 'simulated', sender_account_id=sender_id_val, email_category=category
             )
             return True, None
 
@@ -1178,12 +1283,13 @@ def send_email(
             else:
                 raise RuntimeError(f'Unsupported email provider: {provider}')
 
-            sender.last_error = None
-            sender.cooldown_until = None
-            db.session.commit()
+            if sender_id_val:
+                sender.last_error = None
+                sender.cooldown_until = None
+                db.session.commit()
             _log_email_attempt(
                 recipient_email, sender_email, template_key, subject, text_body,
-                provider, 'sent', sender_account_id=sender.id, email_category=category
+                provider, 'sent', sender_account_id=sender_id_val, email_category=category
             )
             return True, None
         except Exception as exc:
@@ -1195,29 +1301,30 @@ def send_email(
                     current_app.logger.error(f"Email send rejected input ({provider} #{sender.priority}) to {recipient_email}: {err}")
                 _log_email_attempt(
                     recipient_email, sender_email, template_key, subject, text_body,
-                    provider, 'failed', error_message=err, sender_account_id=sender.id, email_category=category
+                    provider, 'failed', error_message=err, sender_account_id=sender_id_val, email_category=category
                 )
                 return False, err
-            if any(marker in err.lower() for marker in ('429', 'quota', 'limit', 'credit', 'exhausted')):
-                next_midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-                sender.cooldown_until = next_midnight
-            else:
-                sender.cooldown_until = now + timedelta(minutes=15)
-            sender.last_error = err[:1000]
-            try:
-                db.session.commit()
-            except Exception:
-                db.session.rollback()
+            if sender_id_val and not emergency:
+                if any(marker in err.lower() for marker in ('429', 'quota', 'limit', 'credit', 'exhausted')):
+                    next_midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+                    sender.cooldown_until = next_midnight
+                else:
+                    sender.cooldown_until = now + timedelta(minutes=15)
+                sender.last_error = err[:1000]
+                try:
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
             if current_app:
                 current_app.logger.error(f"Email send failure ({provider} #{sender.priority}) to {recipient_email}: {err}")
             _log_email_attempt(
                 recipient_email, sender_email, template_key, subject, text_body,
-                provider, 'failed', error_message=err, sender_account_id=sender.id, email_category=category
+                provider, 'failed', error_message=err, sender_account_id=sender_id_val, email_category=category
             )
             continue
 
     final_err = last_err or 'All email sender accounts failed or exhausted their daily quota.'
-    if allow_queue_fallback and category == 'essential':
+    if allow_queue_fallback and category == 'essential' and (emergency or should_queue_email_type('essential_fallback', settings)):
         _enqueue_essential_fallback_job(
             recipient_email, subject, raw_text_body, raw_html_body,
             template_key, category, unsubscribe_token, lang, final_err
@@ -1292,7 +1399,8 @@ def send_templated_email(
     lang=None,
     attachments=None,
     category=None,
-    unsubscribe_token=None
+    unsubscribe_token=None,
+    emergency=False
 ):
     """
     Render an Admin-editable bilingual EmailTemplate with safe placeholder substitution and send it.
@@ -1308,9 +1416,10 @@ def send_templated_email(
         html_body=data['html_body'],
         template_key=template_key,
         attachments=attachments,
-        category=category,
+        category='essential' if emergency else category,
         unsubscribe_token=unsubscribe_token,
         lang=data['lang'],
+        emergency=emergency,
     )
 
 
@@ -1359,10 +1468,12 @@ def enqueue_email(
     unsubscribe_token=None,
     lang='en',
     bypass_quota=False,
-    commit=True
+    commit=True,
+    email_type=None
 ):
     """
-    Persist an email job in EmailQueueJob.
+    Persist an email job in EmailQueueJob — or dispatch synchronously if Admin's Queue Policy
+    sets `email_type` to 'immediate'.
     In pytest (`TESTING=True` without `EMAIL_QUEUE_DEFER=True`), delivers inline so existing tests see immediate outbox/logs.
     """
     ok_addr, clean_addr, email_err = validate_real_email(recipient_email, check_mx=False)
@@ -1372,6 +1483,18 @@ def enqueue_email(
     clean_subj = re.sub(r'[\r\n]+', ' ', str(subject or '')).strip()[:255] or 'Notification'
     if category is None:
         category = 'notification' if template_key in NOTIFICATION_CATEGORY_TEMPLATES else 'essential'
+
+    if email_type and not should_queue_email_type(email_type):
+        return send_email(
+            clean_addr,
+            clean_subj,
+            text_body or '',
+            html_body=html_body,
+            template_key=template_key,
+            category='essential' if bypass_quota else category,
+            unsubscribe_token=unsubscribe_token,
+            lang=lang or 'en',
+        )
 
     job = EmailQueueJob(
         recipient_email=clean_addr,
@@ -1407,9 +1530,10 @@ def enqueue_templated_email(
     lang=None,
     category=None,
     unsubscribe_token=None,
-    bypass_quota=False
+    bypass_quota=False,
+    email_type=None
 ):
-    """Render an EmailTemplate and enqueue it cleanly into EmailQueueJob."""
+    """Render an EmailTemplate and enqueue it cleanly into EmailQueueJob (respecting Admin Queue Policy)."""
     short_circuit, data = _render_template_payload(template_key, recipient_email, context=context, lang=lang)
     if short_circuit is not None:
         return short_circuit, data
@@ -1423,6 +1547,7 @@ def enqueue_templated_email(
         unsubscribe_token=unsubscribe_token,
         lang=data['lang'],
         bypass_quota=bypass_quota,
+        email_type=email_type,
     )
 
 
@@ -1643,6 +1768,7 @@ def mirror_admin_notification_emails(notif, action_url=None, email_category='not
                 lang=adm.preferred_lang or 'en',
                 category=email_category,
                 unsubscribe_token=token,
+                email_type='admin_mirrors',
             )
     except Exception as exc:
         if current_app:
@@ -1761,6 +1887,7 @@ def send_daily_digests():
             lang=adm.preferred_lang or 'en',
             category='notification',
             unsubscribe_token=unsub_tok,
+            email_type='daily_digests',
         )
         if ok:
             sent_count += 1
@@ -1998,6 +2125,7 @@ def dispatch_portal_notification(
                 category='essential' if force_email else 'notification',
                 unsubscribe_token=None if force_email else unsub,
                 bypass_quota=bool(force_email),
+                email_type='portal_notifications',
             )
 
     return notif

@@ -51,9 +51,15 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        {{ form.bio.label(class="form-label small fw-bold text-muted") }}
-                        {{ form.bio(class="form-control", rows="3", placeholder=_('Optional short bio...')) }}
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            {{ form.bio.label(class="form-label small fw-bold text-muted") }}
+                            {{ form.bio(class="form-control", rows="3", placeholder=_('Optional short bio...')) }}
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.bio_ku.label(class="form-label small fw-bold text-muted") }}
+                            {{ form.bio_ku(class="form-control", dir="rtl", rows="3", placeholder=_('پێناسەی ئەکادیمی...')) }}
+                        </div>
                     </div>
 
                     <!-- Password Reset -->

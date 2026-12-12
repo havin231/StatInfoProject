@@ -297,6 +297,8 @@ def test_rotating_disk_auto_backup_adaptive_quota_and_brevo_attachment(app, clie
         assert len(set(zf.namelist())) == 39
 
     # Adaptive Quota Protection extends 6h interval when daily quota usage > 75% (remaining < 25%)
+    # Explicitly test non-emergency adaptive quota interval extension
+    es.backup_emergency_mode = False
     sender1 = EmailSenderAccount.query.first()
     sender1.daily_limit = 2  # 2 backup emails already sent above -> 100% used (remaining < 10%)
     db.session.commit()

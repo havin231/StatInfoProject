@@ -81,14 +81,26 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ _('Bio (Optional)') }}</label>
-                        {{ form.bio(class="form-control", rows="2", placeholder=_('Your academic background or specialties...')) }}
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Bio (English — Optional)') }}</label>
+                            {{ form.bio(class="form-control", rows="2", placeholder=_('Your academic background or specialties...')) }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Bio (Kurdish — Optional)') }}</label>
+                            {{ form.bio_ku(class="form-control", dir="rtl", rows="2", placeholder=_('پێناسەی ئەکادیمی یان پسپۆڕیت...')) }}
+                        </div>
                     </div>
 
-                    <div class="mb-4">
-                        <label class="form-label small fw-bold">{{ _('Why do you want to sign up as a teacher?') }} <span class="text-danger">*</span></label>
-                        {{ form.reason(class="form-control", rows="4", placeholder=_('Describe which subjects you would like to teach and why...')) }}
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Why do you want to sign up as a teacher? (English)') }} <span class="text-danger">*</span></label>
+                            {{ form.reason(class="form-control", rows="4", placeholder=_('Describe which subjects you would like to teach and why...')) }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Why do you want to sign up as a teacher? (Kurdish — Optional)') }}</label>
+                            {{ form.reason_ku(class="form-control", dir="rtl", rows="4", placeholder=_('باسی ئەوە بکە دەتەوێت چ بابەتێک بڵێیتەوە و بۆچی...')) }}
+                        </div>
                     </div>
 
                     <div class="d-grid gap-2">

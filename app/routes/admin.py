@@ -26,7 +26,8 @@ from app.email_service import (
     sync_primary_sender_from_settings, sync_settings_from_primary_sender,
     get_email_pool_status, validate_real_email, send_email, send_templated_email,
     log_security_event, get_email_queue_stats, process_email_queue,
-    retry_dead_letter_jobs
+    retry_dead_letter_jobs, DEFAULT_QUEUE_POLICY, EMAIL_QUEUE_TYPE_META,
+    get_queue_policy
 )
 from app.automation_engine import (
     TRIGGER_DEFINITIONS, OPERATOR_DEFINITIONS, CHANNEL_LABELS,
@@ -363,6 +364,7 @@ def approve_teacher_request(req_id):
         gender=req.gender,
         birth_date=req.birth_date,
         bio=req.bio,
+        bio_ku=req.bio_ku,
         is_admin=False
     )
     req.status = 'approved'
@@ -475,7 +477,7 @@ def admin_emails():
     settings_form = EmailSettingsForm(obj=settings)
     sender_form = EmailSenderAccountForm()
     active_tab = request.args.get('tab', 'settings').strip().lower()
-    if active_tab not in ('settings', 'templates', 'rules', 'logs'):
+    if active_tab not in ('settings', 'templates', 'rules', 'queue', 'logs'):
         active_tab = 'settings'
 
     q_filter = (request.args.get('q_status') or 'all').strip().lower()
@@ -486,6 +488,8 @@ def admin_emails():
         q_query = q_query.filter(EmailQueueJob.status == q_filter)
     queue_jobs = q_query.order_by(EmailQueueJob.id.desc()).limit(50).all()
     queue_stats = get_email_queue_stats()
+    queue_policy = get_queue_policy(settings)
+    cron_queue_url = url_for('analytics.cron_process_email_queue', token=settings.backup_cron_token, _external=True)
 
     subjects_list = Subject.query.order_by(Subject.name.asc()).all()
     subjects_by_id = {
@@ -513,6 +517,9 @@ def admin_emails():
         queue_stats=queue_stats,
         queue_jobs=queue_jobs,
         queue_filter=q_filter,
+        queue_policy=queue_policy,
+        queue_type_meta=EMAIL_QUEUE_TYPE_META,
+        cron_queue_url=cron_queue_url,
         admin_email_address=(current_user.email or ''),
         active_tab=active_tab,
         template_form=EmailTemplateForm()
@@ -1179,7 +1186,10 @@ def admin_process_email_queue():
           processed=stats['processed'], sent=stats['sent'], retried=stats['retried'], dead=stats['dead_letter']),
         'success' if stats['dead_letter'] == 0 else 'warning'
     )
-    return redirect(url_for('admin.admin_emails', tab='logs', q_status=request.args.get('q_status', 'all')))
+    next_tab = request.args.get('next_tab', 'logs')
+    if next_tab not in ('logs', 'queue'):
+        next_tab = 'logs'
+    return redirect(url_for('admin.admin_emails', tab=next_tab, q_status=request.args.get('q_status', 'all')))
 
 
 @admin.route('/admin/emails/queue/retry-failed', methods=['POST'])
@@ -1197,7 +1207,41 @@ def admin_retry_dead_letter_queue():
     )
     db.session.commit()
     flash(_('Re-queued %(count)s dead-letter job(s) to pending.', count=reset_count), 'info')
-    return redirect(url_for('admin.admin_emails', tab='logs', q_status='pending'))
+    next_tab = request.args.get('next_tab', 'logs')
+    if next_tab not in ('logs', 'queue'):
+        next_tab = 'logs'
+    return redirect(url_for('admin.admin_emails', tab=next_tab, q_status='pending'))
+
+
+@admin.route('/admin/emails/queue/policy', methods=['POST'])
+@login_required
+def admin_save_email_queue_policy():
+    """Save Admin controls for Queue Automation (Auto-Drain vs Manual) & Per-Email-Type Routing."""
+    if not current_user.is_admin:
+        abort(403)
+
+    settings = get_email_settings()
+    settings.queue_auto_process = bool(request.form.get('queue_auto_process'))
+
+    new_policy = {}
+    for key in DEFAULT_QUEUE_POLICY:
+        val = (request.form.get(f'policy_{key}') or 'queue').strip().lower()
+        new_policy[key] = val if val in ('queue', 'immediate') else 'queue'
+    settings.queue_policy_json = json.dumps(new_policy)
+
+    try:
+        log_admin_audit(
+            'email_queue_policy_updated',
+            target_type='email_settings',
+            target_id=settings.id,
+            summary=f'Updated queue control (auto_process={settings.queue_auto_process}, policy={settings.queue_policy_json})',
+        )
+        db.session.commit()
+        flash(_('Email Queue automation & routing policy saved.'), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error saving queue policy: %(error)s', error=str(e)), 'danger')
+    return redirect(url_for('admin.admin_emails', tab='queue'))
 
 
 # ==============================================================================

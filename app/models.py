@@ -68,6 +68,7 @@ class User(db.Model, UserMixin):
     gender = db.Column(db.String(20), nullable=True)
     birth_date = db.Column(db.Date, nullable=True)
     bio = db.Column(db.Text, nullable=True)
+    bio_ku = db.Column(db.Text, nullable=True)
 
     profile_public = db.Column(db.Boolean, default=True)
     profile_show_name = db.Column(db.Boolean, default=True)
@@ -80,6 +81,9 @@ class User(db.Model, UserMixin):
 
     def display_name(self, lang='en'):
         return self.username_kurdish if (lang == 'ku' and self.username_kurdish) else self.username
+
+    def display_bio(self, lang='en'):
+        return self.bio_ku if (lang == 'ku' and self.bio_ku) else self.bio
 
     def get_admin_email_notif_types(self):
         """Return set of Admin notification types configured for instant/digest email alerts."""
@@ -568,7 +572,9 @@ class TeacherRequest(db.Model):
     gender = db.Column(db.String(20), nullable=False)
     birth_date = db.Column(db.Date, nullable=False)
     bio = db.Column(db.Text, nullable=True)
+    bio_ku = db.Column(db.Text, nullable=True)
     reason = db.Column(db.Text, nullable=False)
+    reason_ku = db.Column(db.Text, nullable=True)
 
     status = db.Column(db.String(20), nullable=False, default='pending', index=True)
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
@@ -953,6 +959,10 @@ class EmailSettings(db.Model):
     last_backup_status = db.Column(db.String(120), nullable=True)
     quota_pause_threshold_pct = db.Column(db.Integer, nullable=False, default=85)
     last_digest_sent_at = db.Column(db.DateTime, nullable=True)
+    # Async Email Queue & Emergency Backup Controls (v0.9.15)
+    queue_auto_process = db.Column(db.Boolean, nullable=False, default=True)
+    queue_policy_json = db.Column(db.Text, nullable=True)
+    backup_emergency_mode = db.Column(db.Boolean, nullable=False, default=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def __repr__(self):

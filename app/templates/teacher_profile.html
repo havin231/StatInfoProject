@@ -52,12 +52,13 @@
                     </div>
                 </div>
 
-                {% if teacher.profile_show_bio and teacher.bio %}
+                {% set shown_bio = teacher.display_bio(cur_lang) %}
+                {% if teacher.profile_show_bio and shown_bio %}
                 <div class="mb-4">
                     <h6 class="text-uppercase text-muted small fw-bold mb-2">
                         <i class="fas fa-user-circle me-1 text-primary"></i>{{ _('About the Instructor') }}
                     </h6>
-                    <p class="text-body-emphasis mb-0" style="white-space: pre-wrap;">{{ teacher.bio }}</p>
+                    <p class="text-body-emphasis mb-0" {% if cur_lang == 'ku' and teacher.bio_ku %}dir="rtl"{% endif %} style="white-space: pre-wrap;">{{ shown_bio }}</p>
                 </div>
                 {% endif %}
 

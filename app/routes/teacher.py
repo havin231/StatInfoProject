@@ -252,6 +252,8 @@ def update_own_profile():
         target_user.gender = form.gender.data or None
         target_user.birth_date = form.birth_date.data
         target_user.bio = form.bio.data.strip() if form.bio.data else None
+        if hasattr(form, 'bio_ku'):
+            target_user.bio_ku = form.bio_ku.data.strip() if form.bio_ku.data else None
 
         # Email & Messaging Preferences (guarded so partial POSTs keep defaults)
         if request.form.get('email_prefs_submitted') == '1' or 'accept_student_messages' in request.form:
@@ -604,6 +606,7 @@ def add_teacher():
             gender=form.gender.data or None,
             birth_date=form.birth_date.data,
             bio=form.bio.data.strip() if form.bio.data else None,
+            bio_ku=form.bio_ku.data.strip() if (hasattr(form, 'bio_ku') and form.bio_ku.data) else None,
             is_admin=is_admin_user
         )
 
@@ -683,6 +686,8 @@ def edit_teacher(teacher_id):
         target_staff.gender = form.gender.data or None
         target_staff.birth_date = form.birth_date.data
         target_staff.bio = form.bio.data.strip() if form.bio.data else None
+        if hasattr(form, 'bio_ku'):
+            target_staff.bio_ku = form.bio_ku.data.strip() if form.bio_ku.data else None
         target_staff.show_name_on_subject = form.show_name_on_subject.data
         target_staff.accept_student_messages = bool(form.accept_student_messages.data)
         target_staff.profile_public = bool(form.profile_public.data)
@@ -2154,6 +2159,7 @@ def confirm_student_import():
                         },
                         category='essential',
                         bypass_quota=True,
+                        email_type='bulk_welcome',
                     )
                 slips.append({
                     'name_en': new_stu.name_en,

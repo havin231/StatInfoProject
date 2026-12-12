@@ -60,10 +60,10 @@
         <div class="list-group shadow-sm">
             {% set cur_lang = get_locale().language %}
             {% for page in subject.pages %}
-            <!-- Clickable Page Item -->
-            <a href="/subject/{{ subject.slug }}/page/{{ page.id }}"
-                class="list-group-item list-group-item-action p-3 p-md-4 d-flex justify-content-between align-items-center gap-2">
-                <div>
+            {% set lp = progress_by_page_id.get(page.id) if progress_by_page_id is defined else none %}
+            <!-- Lecture Item with Direct Bookmark Action -->
+            <div class="list-group-item p-3 p-md-4 d-flex justify-content-between align-items-center gap-2">
+                <a href="/subject/{{ subject.slug }}/page/{{ page.id }}" class="text-decoration-none flex-grow-1 min-w-0">
                     <h5 class="mb-1 fw-bold text-highlight">{{ page.display_title(cur_lang) }}</h5>
                     <p class="mb-1 text-muted small">{{ (page.content_body_kurdish if cur_lang == 'ku' and page.content_body_kurdish else page.content_body) | striptags | truncate(80) }}</p>
 
@@ -73,14 +73,13 @@
                             <i class="fas fa-paperclip me-1"></i> {{ page.resources|length }} {{ _('Resource(s)') }}
                         </span>
                         {% endif %}
-                        {% set lp = progress_by_page_id.get(page.id) if progress_by_page_id is defined else none %}
                         {% if lp and lp.is_completed %}
                         <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
                             <i class="fas fa-check-circle me-1"></i>{{ _('Completed') }}
                         </span>
                         {% endif %}
                         {% if lp and lp.is_bookmarked %}
-                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle lecture-bm-badge" id="subjBmBadge_{{ page.id }}">
                             <i class="fas fa-bookmark me-1"></i>{{ _('Bookmarked') }}
                         </span>
                         {% endif %}
@@ -95,11 +94,24 @@
                         </span>
                         {% endif %}
                     </div>
+                </a>
+                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                    {% if current_portal_account %}
+                    <button type="button"
+                        class="btn btn-sm {{ 'btn-warning text-dark fw-bold' if (lp and lp.is_bookmarked) else 'btn-outline-warning' }} subj-bookmark-btn"
+                        id="subjBmBtn_{{ page.id }}"
+                        data-page-id="{{ page.id }}"
+                        onclick="toggleSubjectPageBookmark({{ page.id }}, this)"
+                        title="{{ _('Toggle Bookmark') }}">
+                        <i class="{{ 'fas' if (lp and lp.is_bookmarked) else 'far' }} fa-bookmark me-1"></i>
+                        <span class="d-none d-sm-inline">{{ _('Bookmarked') if (lp and lp.is_bookmarked) else _('Bookmark') }}</span>
+                    </button>
+                    {% endif %}
+                    <a href="/subject/{{ subject.slug }}/page/{{ page.id }}" class="text-muted p-1" aria-label="{{ _('Open Lecture') }}">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
                 </div>
-                <div>
-                    <i class="fas fa-chevron-right text-muted"></i>
-                </div>
-            </a>
+            </div>
 
             <!-- TEACHER EDIT CONTROLS (Only visible to authorized staff) -->
             {% if can_edit %}
@@ -225,4 +237,37 @@
 
     </div>
 </div>
+
+{% if current_portal_account %}
+<script>
+async function toggleSubjectPageBookmark(pageId, btn) {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch(`/portal/lecture/${pageId}/toggle-bookmark`, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrf
+            },
+            body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'ok') {
+            const on = Boolean(data.is_bookmarked);
+            btn.className = 'btn btn-sm subj-bookmark-btn ' + (on ? 'btn-warning text-dark fw-bold' : 'btn-outline-warning');
+            const ic = btn.querySelector('i');
+            if (ic) ic.className = (on ? 'fas' : 'far') + ' fa-bookmark me-1';
+            const lbl = btn.querySelector('span');
+            if (lbl) lbl.textContent = on ? {{ _('Bookmarked') | tojson }} : {{ _('Bookmark') | tojson }};
+        }
+    } catch (e) {
+        console.error(e);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+</script>
+{% endif %}
 {% endblock %}

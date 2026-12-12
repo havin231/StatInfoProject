@@ -10,11 +10,25 @@
 
 ## 1. PROJECT IDENTITY & CONTEXT
 - **System Name:** StatInfoProject (StatInfoPRO)
-- **Current Version:** 0.9.14 (2026-12-11)
+- **Current Version:** 0.9.15 (2026-12-12)
 - **Deployment:** PythonAnywhere (Linux/Bash/MySQL).
 - **Primary Language:** Python 3.10 / Flask 3.0.0.
 - **Frontend:** HTML5, Bootstrap 5.3, Jinja2, Custom CSS Variables.
 - **Context:** A bilingual (English/Kurdish) Learning Management System for the University of Sulaimani.
+
+## RECENT CHANGES (v0.9.15)
+- **Scale Reliability, Queue Governance, Emergency Backups, Selective Export & Learning Polish (`5d2d99b1797a_v0915_queue_controls_ku_teacher_apply.py`, 42 SQLAlchemy Models, 39 CSVs)**:
+  - **Per-Real-Client-IP Rate Limiting (`10 per 15 minutes`, POST-only) (`app/__init__.py`, `app/routes/auth.py`, `public.py`, `portal.py`)**: Added `ProxyFix(x_for=1, x_proto=1, x_host=1, x_prefix=1)` + `get_real_client_ip()` so proxy deployments isolate individual client IPs instead of locking out unrelated users; switched rate-limited endpoints (`login`, `forgot_password`, `reset_password`, `teacher_apply`, `setup`, `send_email_otp_api`, `submit_error_feedback`, `feedback_page`, `portal_access`) to `methods=["POST"]` and `"10 per 15 minutes"`, leaving `GET` page reloads unlimited.
+  - **Email Queue Control Center & In-App Auto-Drain (`EmailSettings.queue_auto_process`, `queue_policy_json`, `app/email_service.py`, `admin.py`, `admin/emails.html`)**: Added dedicated `?tab=queue` control panel and `POST /admin/emails/queue/policy` allowing Admins to toggle automatic background queue processing vs. manual-only holding, configure per-email-type routing (`Async Queue` vs. `Send Immediately`) for `portal_notifications`, `admin_mirrors`, `daily_digests`, `automation_rules`, `bulk_welcome`, and `essential_fallback`, plus throttled `@app.after_request` schedulers (queue drain ~30s, auto-backup check ~5m).
+  - **Emergency Auto-Backup Delivery Mode (`EmailSettings.backup_emergency_mode`, `email_service.py`, `analytics.py`, `restore_center.html`)**: Added `emergency=True` dispatch path for scheduled emergency backups bypassing Quota Guard, adaptive interval stretching, sender cooldowns, and daily sender limits (with non-attachment fallback if attachment delivery fails), preserved in `24_email_settings.csv`.
+  - **Admin-Only, Mobile-Only Bottom Logout (`admin_dashboard.html`)**: Added `#adminMobileLogoutWrap` / `#adminMobileLogoutBtn` (`d-md-none`) rendered exclusively inside `admin_dashboard.html` for signed-in Admins on phones.
+  - **Teacher Application Kurdish Bio & Purpose (`User.bio_ku`, `TeacherRequest.bio_ku`, `TeacherRequest.reason_ku`, `forms.py`, `teacher_apply.html`, `admin/teacher_requests.html`, `teacher_profile.html`)**: Added optional Kurdish Bio & Kurdish Purpose fields on `/teacher/apply`, displayed them in `/admin/teacher-requests`, copied `bio_ku` onto approved `User` accounts (`display_bio` & profile editing), and updated `1_users.csv` & `14_teacher_requests.csv`.
+  - **Admin-Only Selective CSV Export Center (`app/selective_export.py`, `app/routes/analytics.py`, `app/templates/admin/selective_export.html`)**: Added `/admin/export/selective`, `/preview`, and `/download` supporting all 39 tables with table pickers, keyword/date/typed-predicate filters, unlimited custom column rules (AND/OR), column subsets, custom sorting/limit, live 10-row previews, single-CSV (`UTF-8-SIG` single BOM) or multi-table ZIP downloads, and `selective_csv_exported` audit logs.
+  - **Editable Hidden Exam Shuffle Settings & One-Time-Only Enforcement (`content.py`, `private_builder.html`, `public.py`, `exam_gate.html`)**: Added shuffle & random subset controls to Hidden Exam creation, moved settings editing into an unclipped Bootstrap modal `#editPrivExamModal<id>`, and enforced single-attempt Hidden Exams for enrolled students (subsequent GETs show completion summary + Mistake Review link; repeat POSTs redirect cleanly).
+  - **Home Bookmark `%` Bar & Subject Page Direct Bookmarks (`public.py`, `index.html`, `subject.html`)**: Added `Bookmarked Lectures` `%` progress bar to subject cards on `/` for signed-in portal accounts and direct AJAX Bookmark toggle buttons (`subj-bookmark-btn`) beside each lecture on `/subject/<slug>`.
+  - **Staff Exam Preview Mode (Never Counted) (`public.py`, `exam.html`, `exam_review.html`)**: Logged-in Teachers & Admins previewing Public Exams, Lecture Quizzes, or Hidden Exams get live in-memory Mistake Review scoring (`Staff Preview Mode`) with zero `ExamResult`, `ExamAttemptAnswer`, `WeakTopicMastery`, or automation writes.
+  - **All Email Placeholders Guide (`automation_engine.py`, `admin/emails.html`)**: Added `build_placeholder_catalog()` and interactive `#allPlaceholdersRefBox` in IF-THEN Step 3 listing every placeholder with descriptions, live sample email values, `Can Use` (`Insert`) vs `Cannot Use` badges, and trigger-specific unavailability explanations.
+  - **Kurdish Localization & Full Verification (`app/translations/ku/`, `tests/test_v0915_features.py`)**: Translated all 118 new/fuzzy Sorani Kurdish entries (0 missing, 0 fuzzy, compiled `messages.mo`) and added `tests/test_v0915_features.py` (**108/108 tests passing**).
 
 ## RECENT CHANGES (v0.9.14)
 - **Phase 4 — Scale, Async Queues & Automation Testing (`5078d2ca29ef_phase4_v0914_email_queue.py`, 42 SQLAlchemy Models, 39 CSVs)**:
@@ -343,13 +357,12 @@ StatInfoProject_PlayGround (Project Root)
 ├── run_email_worker.py       # CLI Worker for Asynchronous Email Queue (Batch & Loop)
 ├── Elite-Prompter-Agent.md   # AI Prompt Engineering Guide
 └── app/
-    ├── __init__.py           # App Factory, Blueprints, Extensions (DB, Bcrypt, CSRF)
-    ├── email_service.py      # Real Email Validation, 6-Digit OTP & Multi-Provider Dispatch (Brevo/SendGrid/SMTP/Console)
-    ├── __init__.py           # App Factory, Blueprints, Extensions (DB, Bcrypt, CSRF)
+    ├── __init__.py           # App Factory, Blueprints, ProxyFix, Limiter, Throttled Schedulers
     ├── automation_engine.py  # Modular IF-THEN Rule Engine, Evaluators & Dry-Run Simulator
-    ├── email_service.py      # Real Email Validation, 6-Digit OTP & Multi-Provider Dispatch (Brevo/SendGrid/SMTP/Console)
+    ├── email_service.py      # Real Email Validation, 6-Digit OTP, Queue Routing & Multi-Provider Dispatch
     ├── models.py             # Database Schema (Source of Truth)
     ├── forms.py              # WTForms definitions
+    ├── selective_export.py   # Admin-Only Ultra-Detailed 39-Table Selective CSV/ZIP Export Engine
     ├── routes/               # Blueprint Architecture (Modular Routing)
     │   ├── __init__.py        # Blueprint registry
     │   ├── admin.py          # Admin management routes
@@ -405,8 +418,9 @@ StatInfoProject_PlayGround (Project Root)
         │   ├── guests.html           # Admin Guest Accounts Directory & Inspector Links
         │   ├── import_preview.html   # Batch Import Confirmation UI
         │   ├── notifications.html    # Permanent Admin Notifications Hub
-        │   ├── restore_center.html   # 32-CSV Backup/Restore & Wipe Center
+        │   ├── restore_center.html   # 39-CSV Backup/Restore & Wipe Center
         │   ├── security.html         # Security & Audit Trail Log
+        │   ├── selective_export.html # Admin-Only Ultra-Detailed Selective CSV/ZIP Export Center
         │   ├── stats.html            # Detailed Admin Statistics & CSV Export
         │   └── teacher_requests.html # Teacher Signup Request Approval Queue
         └── teacher/

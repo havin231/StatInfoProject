@@ -1,5 +1,6 @@
 import random
 from datetime import datetime, date
+from types import SimpleNamespace
 from flask import Blueprint, render_template, url_for, flash, redirect, request, jsonify, session, abort
 from flask_babel import gettext as _, get_locale
 from flask_login import current_user, login_required
@@ -53,7 +54,7 @@ def keep_alive():
 
 
 @public.route('/setup', methods=['GET', 'POST'])
-@limiter.limit("10/minute")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def setup():
     """
     SYSTEM INITIALIZATION ROUTE
@@ -146,7 +147,52 @@ def index():
         subject_list = Subject.query.filter_by(is_public=True).all()
         page_list = []
 
-    return render_template('index.html', subjects=subject_list, pages=page_list, search_query=search_query)
+    subject_bookmark_stats = {}
+    _is_staff, _prole, portal_acc = _current_viewer_portal_or_staff()
+    if portal_acc and subject_list:
+        sids = [s.id for s in subject_list]
+        total_rows = (
+            db.session.query(Page.subject_id, func.count(Page.id))
+            .filter(Page.subject_id.in_(sids))
+            .group_by(Page.subject_id)
+            .all()
+        )
+        totals_map = {sid: int(cnt or 0) for sid, cnt in total_rows}
+
+        prog_rows = (
+            LectureProgress.query
+            .filter(
+                LectureProgress.student_record_id == portal_acc.id,
+                LectureProgress.subject_id.in_(sids),
+            )
+            .all()
+        )
+        bmk_counts = {}
+        done_counts = {}
+        for pr in prog_rows:
+            if pr.is_bookmarked:
+                bmk_counts[pr.subject_id] = bmk_counts.get(pr.subject_id, 0) + 1
+            if pr.is_completed:
+                done_counts[pr.subject_id] = done_counts.get(pr.subject_id, 0) + 1
+
+        for sid in sids:
+            tot = totals_map.get(sid, 0)
+            bmk = bmk_counts.get(sid, 0)
+            cmp_cnt = done_counts.get(sid, 0)
+            subject_bookmark_stats[sid] = {
+                'total': tot,
+                'bookmarked': bmk,
+                'completed': cmp_cnt,
+                'bookmark_pct': round((bmk * 100.0) / tot) if tot > 0 else 0,
+            }
+
+    return render_template(
+        'index.html',
+        subjects=subject_list,
+        pages=page_list,
+        search_query=search_query,
+        subject_bookmark_stats=subject_bookmark_stats,
+    )
 
 
 @public.route('/about')
@@ -763,11 +809,54 @@ def unlock_exam(slug):
     return _handle_student_unlock(target_subject, dest_url)
 
 
+def _render_staff_exam_preview(target_subject, lecture_record, private_exam, correct_cnt, total_cnt, score_pct, answer_records, retake_url):
+    """Render Mistake Review & Study Sheet in memory for Teachers/Admins without writing to DB or analytics."""
+    preview_res = SimpleNamespace(
+        id=0,
+        score=score_pct,
+        correct_count=correct_cnt,
+        total_questions=total_cnt,
+        page=lecture_record,
+        private_exam=private_exam,
+        date_submitted=datetime.utcnow(),
+    )
+    preview_answers = []
+    for ar in answer_records:
+        q_item = ar['question']
+        if private_exam is not None:
+            ans_ns = SimpleNamespace(
+                question=None,
+                private_question=q_item,
+                selected_option=ar['selected'],
+                correct_option=ar['correct'],
+                is_correct=ar['is_correct'],
+            )
+        else:
+            ans_ns = SimpleNamespace(
+                question=q_item,
+                private_question=None,
+                selected_option=ar['selected'],
+                correct_option=ar['correct'],
+                is_correct=ar['is_correct'],
+            )
+        preview_answers.append(ans_ns)
+
+    return render_template(
+        'exam_review.html',
+        result=preview_res,
+        subject=target_subject,
+        answers=preview_answers,
+        portal_account=None,
+        preview_mode=True,
+        retake_url=retake_url,
+    )
+
+
 @public.route('/subject/<slug>/exam')
 @public.route('/subject/<slug>/lecture/<int:page_id>/quiz')
 def take_exam(slug, page_id=None):
     """
-    EXAM ENGINE (LOGIN-GATED + BILINGUAL QUESTIONS + STUDENT-CODE RESTRICTION)
+    EXAM ENGINE (LOGIN-GATED + BILINGUAL QUESTIONS + STUDENT-CODE RESTRICTION + STAFF PREVIEW)
     """
     lang = get_locale().language
     target_subject = Subject.query.filter_by(slug=slug).first_or_404()
@@ -792,9 +881,9 @@ def take_exam(slug, page_id=None):
         reason = 'exam'
 
     is_staff, _portal_role, portal_acc = _current_viewer_portal_or_staff()
-    is_staff_viewer = is_staff and can_edit_subject(target_subject)
-    unlocked_student = _resolve_unlocked_student(target_subject)
-    if not unlocked_student and portal_acc and can_student_access_subject(portal_acc, target_subject):
+    is_staff_viewer = bool(is_staff)
+    unlocked_student = None if is_staff_viewer else _resolve_unlocked_student(target_subject)
+    if not is_staff_viewer and not unlocked_student and portal_acc and can_student_access_subject(portal_acc, target_subject):
         unlocked_student = portal_acc
 
     if not is_staff_viewer and not portal_acc and not unlocked_student:
@@ -837,12 +926,13 @@ def take_exam(slug, page_id=None):
         unlocked_student=unlocked_student,
         portal_account=portal_acc,
         is_staff_viewer=is_staff_viewer,
+        staff_preview_mode=is_staff_viewer,
     )
 
 
 @public.route('/exam/link/<token>')
 def take_private_exam(token):
-    """Per-Student Hidden Exam / Quiz Link (Login-Gated + Strict Per-Student Assignment)."""
+    """Per-Student Hidden Exam / Quiz Link (Login-Gated + Strict Per-Student Assignment + One-Time Only)."""
     lang = get_locale().language
     pe = PrivateExam.query.filter_by(access_token=token, is_active=True).first_or_404()
     target_subject = pe.subject
@@ -850,7 +940,7 @@ def take_private_exam(token):
 
     is_staff, _portal_role, portal_acc = _current_viewer_portal_or_staff()
     is_staff_viewer = is_staff and can_edit_subject(target_subject)
-    unlocked_student = _resolve_unlocked_student(target_subject)
+    unlocked_student = None if is_staff_viewer else _resolve_unlocked_student(target_subject)
 
     if not is_staff_viewer and not portal_acc and not unlocked_student:
         flash(_('Please sign in with your email and 8-character Student Code to access this hidden exam.'), 'info')
@@ -874,6 +964,21 @@ def take_private_exam(token):
             ), 403
         unlocked_student = candidate
 
+        existing_res = ExamResult.query.filter_by(
+            private_exam_id=pe.id,
+            student_record_id=candidate.id,
+        ).order_by(ExamResult.date_submitted.desc()).first()
+        if existing_res:
+            _grant_exam_review_access(existing_res.id)
+            return render_template(
+                'exam_gate.html',
+                subject=target_subject,
+                page_id=None,
+                quiz_title=exam_title_text,
+                portal_account=portal_acc,
+                already_completed_result=existing_res,
+            )
+
     prepared_questions, option_orders = _prepare_exam_questions(
         f'priv_{pe.id}',
         pe.assigned_questions,
@@ -893,6 +998,7 @@ def take_private_exam(token):
         unlocked_student=unlocked_student,
         portal_account=portal_acc,
         is_staff_viewer=is_staff_viewer,
+        staff_preview_mode=is_staff_viewer,
         private_exam=pe,
         submit_action=url_for('public.submit_private_exam', token=token)
     )
@@ -940,10 +1046,29 @@ def submit_private_exam(token):
                 restricted_msg=_('Access denied: you are not assigned to this hidden exam.'),
             ), 403
 
+        existing_res = ExamResult.query.filter_by(
+            private_exam_id=pe.id,
+            student_record_id=student.id,
+        ).order_by(ExamResult.date_submitted.desc()).first()
+        if existing_res:
+            _grant_exam_review_access(existing_res.id)
+            flash(_('You have already completed this hidden exam. It can only be taken once.'), 'warning')
+            return redirect(url_for('public.exam_review', result_id=existing_res.id))
+
     expected_pqs = _consume_attempt_questions(f'priv_{pe.id}', pe.assigned_questions)
     correct_choices_count, total_exam_questions, final_percentage, answer_records = _grade_questions_submission(
         expected_pqs, request.form
     )
+
+    if is_staff and not raw_code and can_edit_subject(target_subject):
+        flash(
+            _('Staff Preview Mode: %(correct)s/%(total)s (%(grade)s%%) — NOT counted or saved.',
+              correct=correct_choices_count, total=total_exam_questions, grade=final_percentage),
+            'info'
+        )
+        return _render_staff_exam_preview(
+            target_subject, None, pe, correct_choices_count, total_exam_questions, final_percentage, answer_records, retry_url
+        )
 
     try:
         exam_res = ExamResult(
@@ -1102,6 +1227,23 @@ def submit_exam(slug):
         expected_questions, request.form
     )
 
+    if is_staff and not acc_obj and not guest_account_id and not exam_guest_id:
+        flash(
+            _('Staff Preview Mode: %(correct)s/%(total)s (%(grade)s%%) — NOT counted or saved.',
+              correct=correct_choices_count, total=total_exam_questions, grade=final_percentage),
+            'info'
+        )
+        return _render_staff_exam_preview(
+            target_subject,
+            lecture_record if page_id else None,
+            None,
+            correct_choices_count,
+            total_exam_questions,
+            final_percentage,
+            answer_records,
+            retry_url,
+        )
+
     try:
         exam_res = ExamResult(
             score=final_percentage,
@@ -1234,7 +1376,7 @@ def _safe_local_redirect(candidate, fallback_endpoint='public.index'):
 
 
 @public.route('/feedback', methods=['GET', 'POST'])
-@limiter.limit("12/minute")
+@limiter.limit("12/minute", methods=["POST"])
 def feedback_page():
     """
     DEDICATED FEEDBACK PAGE & SUBMISSION (v0.9.7)
@@ -1363,7 +1505,7 @@ def feedback_page():
 
 
 @public.route('/api/email/send-otp', methods=['POST'])
-@limiter.limit("8/minute")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def send_email_otp_api():
     """
     Validate a real email address and send a 6-digit verification code for Staff onboarding
@@ -1459,7 +1601,7 @@ def resend_guest_code_api():
 
 
 @public.route('/error-report/<ref_code>/feedback', methods=['POST'])
-@limiter.limit("10/hour")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def submit_error_feedback(ref_code):
     """Attach the affected user's explanation and optional contact email to a captured 500 ErrorReport."""
     report = ErrorReport.query.filter_by(ref_code=ref_code).first_or_404()

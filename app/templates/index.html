@@ -83,6 +83,22 @@
                 <!-- Description (Truncated to keep cards even) -->
                 <p class="text-muted small flex-grow-1">{{ (subject.description_kurdish if get_locale().language == 'ku' and subject.description_kurdish else subject.description) | truncate(100) }}</p>
 
+                {% set bm_stat = subject_bookmark_stats.get(subject.id) if subject_bookmark_stats is defined else none %}
+                {% if current_portal_account and bm_stat and bm_stat.total > 0 %}
+                <div class="mt-2 p-2 rounded border bg-body-tertiary small" id="homeBmStat_{{ subject.id }}">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold text-warning-emphasis">
+                            <i class="fas fa-bookmark me-1 text-warning"></i>{{ _('Bookmarked Lectures') }}
+                        </span>
+                        <span class="font-monospace fw-bold">{{ bm_stat.bookmark_pct }}% ({{ bm_stat.bookmarked }}/{{ bm_stat.total }})</span>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ bm_stat.bookmark_pct }}%;"
+                            aria-valuenow="{{ bm_stat.bookmark_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+                {% endif %}
+
                 <!-- Action Button -->
                 <a href="/subject/{{ subject.slug }}" class="btn btn-primary mt-3">
                     {{ _('Enter Classroom') }} <i class="fas fa-arrow-right ms-2"></i>

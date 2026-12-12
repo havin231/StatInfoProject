@@ -147,7 +147,7 @@ def _create_portal_access_token(account_type, account_obj, device_id):
 # ==============================================================================
 
 @portal.route('/portal/access', methods=['GET', 'POST'])
-@limiter.limit("20/minute")
+@limiter.limit("20/minute", methods=["POST"])
 def portal_access():
     """
     Unified Guest & Student Sign In / Guest Sign Up Gate.

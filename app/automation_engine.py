@@ -111,8 +111,8 @@ TRIGGER_DEFINITIONS = {
     'teacher_request_submitted': {
         'label_en': 'Teacher Signup Application Submitted',
         'label_ku': 'داواکاری بوون بە مامۆستا نێردرا',
-        'fields': ['name_en', 'name_ku', 'email', 'gender', 'reason'],
-        'placeholders': '{name_en}, {name_ku}, {email}, {gender}, {reason}',
+        'fields': ['name_en', 'name_ku', 'email', 'gender', 'reason', 'reason_ku'],
+        'placeholders': '{name_en}, {name_ku}, {email}, {gender}, {reason}, {reason_ku}',
         'sample_payload': {
             'name_en': 'Dr. Azad',
             'name_ku': 'د. ئازاد',
@@ -121,6 +121,7 @@ TRIGGER_DEFINITIONS = {
             'actor_email': 'azad@example.com',
             'gender': 'male',
             'reason': 'Teaching Biostatistics',
+            'reason_ku': 'وانەوتنەوەی ئاماری زیندەیی',
         },
     },
     'student_created': {
@@ -574,7 +575,96 @@ def build_automation_ui_metadata(subjects=None):
         'fields': fields_copy,
         'channels': CHANNEL_LABELS,
         'recipients': RECIPIENT_LABELS,
+        'placeholder_catalog': build_placeholder_catalog(),
     }
+
+
+PLACEHOLDER_DESCRIPTIONS = {
+    'actor_name': ('Person Name (Actor)', 'ناوی ئەنجامدەر', 'Full display name of whoever triggered the event.', 'ناوی تەواوی ئەو کەسەی ڕووداوەکەی ئەنجامداوە.', 'Always available when a person triggers an event; missing on system-level 500 crashes.', 'هەمیشە هەیە کاتێک کەسێک ڕووداوێک دەکات؛ لە هەڵەی سێرڤەری 500دا نییە.'),
+    'site_name': ('Website Name', 'ناوی ماڵپەڕ', 'Platform sender name configured in Mail Settings (default StatInfoPRO).', 'ناوی ماڵپەڕ لە ڕێکخستنی ئیمەیڵ.', 'Available on ALL events globally.', 'لە هەموو ڕووداوەکاندا هەیە.'),
+    'event_name': ('Trigger Label', 'ناوی ڕووداو', 'Human-readable name of the trigger event that fired.', 'ناوی ڕووداوە خۆکارەکە.', 'Available on ALL events globally.', 'لە هەموو ڕووداوەکاندا هەیە.'),
+    'score': ('Exam Score (%)', 'نمرەی تاقیکردنەوە', 'Percentage score achieved (0-100) on an exam or quiz.', 'نمرەی سەدی (0-100) لە تاقیکردنەوەدا.', 'Only sent on Exam / Quiz Submitted because non-exam events have no exam score.', 'تەنها لە ناردنی تاقیکردنەوەدا هەیە چونکە ڕووداوەکانی تر نمرەیان نییە.'),
+    'correct_count': ('Correct Answers', 'وەڵامە ڕاستەکان', 'Number of questions answered correctly.', 'ژمارەی وەڵامە ڕاستەکان.', 'Only sent on Exam / Quiz Submitted.', 'تەنها لە تاقیکردنەوەدا هەیە.'),
+    'total_questions': ('Total Questions', 'کۆی پرسیارەکان', 'Total number of questions on that assessment.', 'کۆی پرسیارەکانی تاقیکردنەوەکە.', 'Only sent on Exam / Quiz Submitted.', 'تەنها لە تاقیکردنەوەدا هەیە.'),
+    'subject_name': ('Subject Title', 'ناوی بابەت', 'Name of the Subject/Course related to the exam or comment.', 'ناوی ئەو بابەتەی پەیوەستە بە تاقیکردنەوە یان لێدوانەکە.', 'Only sent on Exam and Comment events tied to a Subject.', 'تەنها لە تاقیکردنەوە و لێدواندا هەیە.'),
+    'exam_type': ('Assessment Type', 'جۆری تاقیکردنەوە', 'Identifies final exam, lecture quiz, or hidden private exam.', 'دیاریدەکات تاقیکردنەوەی کۆتایی، کویز، یان شاراوەیە.', 'Only sent on Exam / Quiz Submitted.', 'تەنها لە تاقیکردنەوەدا هەیە.'),
+    'taker_type': ('Participant Role', 'جۆری تاقیکەرەوە', 'Whether the exam taker was a Student, Guest, or Staff.', 'ئایا تاقیکەرەوە قوتابی بوو یان میوان.', 'Only sent on Exam / Quiz Submitted.', 'تەنها لە تاقیکردنەوەدا هەیە.'),
+    'taker_gender': ('Participant Gender', 'ڕەگەزی تاقیکەرەوە', 'Recorded gender of the exam participant.', 'ڕەگەزی تاقیکەرەوەکە.', 'Only sent on Exam / Quiz Submitted.', 'تەنها لە تاقیکردنەوەدا هەیە.'),
+    'author_name': ('Author Name', 'ناوی نووسەر', 'Name of the person who posted the comment or feedback.', 'ناوی ئەو کەسەی لێدوان یان فیدباکی نووسیوە.', 'Only available on Comment and Feedback events.', 'تەنها لە لێدوان و فیدباکدا هەیە.'),
+    'author_type': ('Author Account Type', 'جۆری هەژماری نووسەر', 'Whether the commenter is a guest, student, or teacher.', 'ئایا نووسەر میوانە، قوتابییە، یان مامۆستا.', 'Only available on New Lecture Comment Posted.', 'تەنها لە لێدوانی وانەدا هەیە.'),
+    'lesson_title': ('Lecture Title', 'ناونیشانی وانە', 'Title of the lecture page where the comment was posted.', 'ناونیشانی ئەو وانەیەی لێدوانەکەی تێدایە.', 'Only available on Comment and Comment Reply events.', 'تەنها لە لێدوان و وەڵامی لێدواندا هەیە.'),
+    'comment_text': ('Comment Body', 'دەقی لێدوان', 'Exact text written by the student/guest/teacher.', 'ئەو دەقەی لە لێدوانەکەدا نووسراوە.', 'Only available on New Lecture Comment Posted.', 'تەنها لە لێدوانی وانەدا هەیە.'),
+    'replier_name': ('Replier Name', 'ناوی وەڵامدەرەوە', 'Name of the Teacher or Admin who replied to a comment.', 'ناوی ئەو مامۆستا یان بەڕێوەبەرەی وەڵامی داوەتەوە.', 'Only available on Teacher/Admin Replied to Comment.', 'تەنها لە وەڵامی لێدواندا هەیە.'),
+    'reply_text': ('Reply Body', 'دەقی وەڵام', 'Reply text written by the Teacher or Admin.', 'دەقی وەڵامدانەوەکە.', 'Only available on Teacher/Admin Replied to Comment.', 'تەنها لە وەڵامی لێدواندا هەیە.'),
+    'source_page': ('Source URL', 'پەڕەی سەرچاوە', 'URL path from which user feedback was sent.', 'ئەو پەڕەیەی فیدباکەکەی لێ نێردراوە.', 'Only available on Footer Feedback Submitted.', 'تەنها لە ناردنی فیدباکدا هەیە.'),
+    'feedback_text': ('Feedback Message', 'دەقی فیدباک', 'User feedback body sent via the Feedback form.', 'ناوەڕۆکی فیدباکی بەکارهێنەر.', 'Only available on Feedback Submitted & Replied events.', 'تەنها لە فیدباکدا هەیە.'),
+    'admin_name': ('Admin Name', 'ناوی بەڕێوەبەر', 'Name of the Administrator who replied to user feedback.', 'ناوی ئەو بەڕێوەبەرەی وەڵامی فیدباکی داوەتەوە.', 'Only available on Admin Replied to Feedback.', 'تەنها لە وەڵامی فیدباکدا هەیە.'),
+    'admin_reply': ('Admin Reply Body', 'وەڵامی بەڕێوەبەر', 'Reply text sent by the Administrator.', 'دەقی وەڵامی بەڕێوەبەر.', 'Only available on Admin Replied to Feedback.', 'تەنها لە وەڵامی فیدباکدا هەیە.'),
+    'name_en': ('English Name', 'ناوی ئینگلیزی', 'Full English name of applicant or new student.', 'ناوی تەواوی ئینگلیزی.', 'Only provided when creating a Student or applying as a Teacher.', 'تەنها لە دروستکردنی قوتابی یان داواکاری مامۆستادا هەیە.'),
+    'name_ku': ('Kurdish Name', 'ناوی کوردی', 'Full Kurdish name of applicant or new student.', 'ناوی تەواوی کوردی.', 'Only provided on Student Created & Teacher Application.', 'تەنها لە دروستکردنی قوتابی یان داواکاری مامۆستادا هەیە.'),
+    'email': ('Email Address', 'ناونیشانی ئیمەیڵ', 'Account email address associated with the application/user.', 'ئیمەیڵی هەژمارەکە.', 'Only populated on account onboarding, teacher application, promotion, or assignment.', 'تەنها لە تۆمارکردن و بەرزکردنەوە و داواکاری مامۆستادا هەیە.'),
+    'gender': ('Gender', 'ڕەگەز', 'Selected gender on Teacher Application.', 'ڕەگەزی پێشکەشکار.', 'Only populated on Teacher Signup Application Submitted.', 'تەنها لە داواکاری بوون بە مامۆستادا هەیە.'),
+    'reason': ('Application Purpose (EN)', 'مەبەستی داواکاری (EN)', 'English explanation for wanting a Teacher account.', 'مەبەستی داواکاری بە ئینگلیزی.', 'Only populated on Teacher Signup Application Submitted.', 'تەنها لە داواکاری بوون بە مامۆستادا هەیە.'),
+    'reason_ku': ('Application Purpose (KU)', 'مەبەستی داواکاری (KU)', 'Kurdish explanation submitted on Teacher Application.', 'مەبەستی داواکاری بە کوردی.', 'Only populated on Teacher Signup Application Submitted.', 'تەنها لە داواکاری بوون بە مامۆستادا هەیە.'),
+    'department_en': ('Department (EN)', 'بەش (EN)', 'Academic department name in English.', 'ناوی بەش بە ئینگلیزی.', 'Only available on Student Created & Guest Promoted events.', 'تەنها لە دروستکردنی قوتابی و بەرزکردنەوەی میواندا هەیە.'),
+    'department_ku': ('Department (KU)', 'بەش (KU)', 'Academic department name in Kurdish.', 'ناوی بەش بە کوردی.', 'Only available on Guest Promoted to Student.', 'تەنها لە بەرزکردنەوەی میوان بۆ قوتابیدا هەیە.'),
+    'student_code': ('8-Char Student Code', 'کۆدی ٨ پیتی قوتابی', 'Unique access code generated when creating a new student.', 'کۆدی تایبەتی قوتابی.', 'Only populated on New Student Created (use {code} on promotion/assignment).', 'تەنها لە دروستکردنی قوتابیدا هەیە.'),
+    'creator_name': ('Creator Staff Name', 'ناوی دروستکەر', 'Teacher or Admin who created the student record.', 'ئەو مامۆستا یان بەڕێوەبەرەی قوتابییەکەی دروست کردووە.', 'Only populated on New Student Created.', 'تەنها لە دروستکردنی قوتابیدا هەیە.'),
+    'name': ('Person Full Name', 'ناوی تەواو', 'Account display name on Guest registration, promotion, or assignment.', 'ناوی هەژمارەکە.', 'Provided on Guest Registered, Guest Promoted, and Student Assigned.', 'تەنها لە تۆمارکردنی میوان و بەرزکردنەوە و زیادکردنی مامۆستادا هەیە.'),
+    'guest_code': ('8-Char Guest Code', 'کۆدی ٨ پیتی میوان', 'Unique 8-char code issued to a new Guest account.', 'کۆدی تایبەتی میوان.', 'Only populated on Verified Guest Account Registered.', 'تەنها لە تۆمارکردنی میواندا هەیە.'),
+    'source': ('Registration Source', 'سەرچاوەی تۆمارکردن', 'How the guest registered (e.g. portal_signup).', 'شێوازی تۆماربوونی میوان.', 'Only populated on Verified Guest Account Registered.', 'تەنها لە تۆمارکردنی میواندا هەیە.'),
+    'sender_name': ('Sender Name', 'ناوی نێرەر', 'Student or Guest sending a portal message.', 'ناوی نێرەری پەیامی پۆرتاڵ.', 'Only populated on Portal Message / Change Request Sent.', 'تەنها لە پەیامی پۆرتاڵدا هەیە.'),
+    'sender_type': ('Sender Type', 'جۆری نێرەر', 'Whether the sender is student or guest.', 'ئایا نێرەر قوتابییە یان میوان.', 'Only populated on Portal Message Sent.', 'تەنها لە پەیامی پۆرتاڵدا هەیە.'),
+    'request_kind': ('Message / Request Kind', 'جۆری داواکاری', 'portal_message vs account_change_request.', 'جۆری پەیام یان داواکاری گۆڕانکاری.', 'Only populated on Portal Message Sent.', 'تەنها لە پەیامی پۆرتاڵدا هەیە.'),
+    'title': ('Message Title', 'ناونیشانی پەیام', 'Subject line written by the portal sender.', 'سەردێڕی پەیامەکە.', 'Only populated on Portal Message Sent.', 'تەنها لە پەیامی پۆرتاڵدا هەیە.'),
+    'message': ('Message Body', 'ناوەڕۆکی پەیام', 'Full text of the portal message or request.', 'دەقی پەیامەکە.', 'Only populated on Portal Message Sent.', 'تەنها لە پەیامی پۆرتاڵدا هەیە.'),
+    'ref_code': ('Error Reference Code', 'کۆدی هەڵەی سێرڤەر', 'Unique ERR-... tracking code for a 500 server crash.', 'کۆدی تایبەتی هەڵەی سێرڤەر.', 'Only populated on Server 500 Crash Captured.', 'تەنها لە هەڵەی سێرڤەری 500دا هەیە.'),
+    'error_type': ('Python Error Class', 'جۆری هەڵەی پایتۆن', 'Exception class name such as ValueError or ZeroDivisionError.', 'ناوی جۆری هەڵەکە.', 'Only populated on Server 500 Crash Captured.', 'تەنها لە هەڵەی سێرڤەری 500دا هەیە.'),
+    'request_path': ('Request URL Path', 'بەستەری داواکاری', 'URL path where the 500 error occurred.', 'ئەو بەستەرەی هەڵەکەی تێدا ڕوویدا.', 'Only populated on Server 500 Crash Captured.', 'تەنها لە هەڵەی سێرڤەری 500دا هەیە.'),
+    'request_method': ('HTTP Method', 'شێوازی HTTP', 'GET or POST method that crashed.', 'شێوازی داواکاری GET یان POST.', 'Only populated on Server 500 Crash Captured.', 'تەنها لە هەڵەی سێرڤەری 500دا هەیە.'),
+    'hit_count': ('Crash Hit Count', 'ژمارەی دووبارەبوونەوە', 'Total deduplicated occurrences of this 500 crash.', 'چەند جار ئەم هەڵەیە ڕوویداوەتەوە.', 'Only populated on Server 500 Crash Captured.', 'تەنها لە هەڵەی سێرڤەری 500دا هەیە.'),
+    'code': ('8-Char Access Code', 'کۆدی ٨ پیتی', 'Student 8-character code used on promotion/teacher assignment.', 'کۆدی ٨ پیتی قوتابی.', 'Only populated on Guest Promoted and Student Assigned events.', 'تەنها لە بەرزکردنەوەی میوان و زیادکردنی مامۆستادا هەیە.'),
+    'teacher_name': ('Teacher Name', 'ناوی مامۆستا', 'Name of the Teacher promoting or assigned to the Student.', 'ناوی مامۆستا.', 'Only populated on Guest Promoted and Student Assigned events.', 'تەنها لە بەرزکردنەوەی میوان و زیادکردنی مامۆستادا هەیە.'),
+}
+
+
+def build_placeholder_catalog():
+    """Return full metadata of every placeholder token, examples, supported triggers, and unavailability reasons."""
+    token_triggers = {k: [] for k in PLACEHOLDER_DESCRIPTIONS}
+    token_examples = {}
+    all_tkeys = list(TRIGGER_DEFINITIONS.keys())
+
+    # Global tokens always injected by _render_rule_message
+    for g_tok, g_ex in [('site_name', 'StatInfoPRO'), ('event_name', 'Student/Guest Exam Submitted')]:
+        token_triggers[g_tok] = list(all_tkeys)
+        token_examples[g_tok] = g_ex
+
+    for tkey, tdef in TRIGGER_DEFINITIONS.items():
+        sample = tdef.get('sample_payload') or {}
+        raw_ph = tdef.get('placeholders') or ''
+        ph_names = [p.strip().strip('{}') for p in raw_ph.split(',') if p.strip()]
+        for pname in ph_names:
+            token_triggers.setdefault(pname, [])
+            if tkey not in token_triggers[pname]:
+                token_triggers[pname].append(tkey)
+            if pname not in token_examples and pname in sample:
+                token_examples[pname] = str(sample[pname])
+
+    catalog = []
+    for key, (lbl_en, lbl_ku, desc_en, desc_ku, why_en, why_ku) in PLACEHOLDER_DESCRIPTIONS.items():
+        catalog.append({
+            'token': f'{{{key}}}',
+            'key': key,
+            'label_en': lbl_en,
+            'label_ku': lbl_ku,
+            'desc_en': desc_en,
+            'desc_ku': desc_ku,
+            'example': token_examples.get(key, '—'),
+            'triggers': token_triggers.get(key, []),
+            'why_en': why_en,
+            'why_ku': why_ku,
+        })
+    return catalog
 
 STARTER_PRESET_RULES = [
     {
@@ -1154,6 +1244,7 @@ def emit_event(trigger_event, payload=None, dry_run_rule=None):
                         unsubscribe_token=unsub_tok,
                         lang=rec_lang,
                         bypass_quota=bool(rule.is_critical),
+                        email_type='automation_rules',
                     )
 
         return fired_rule_ids

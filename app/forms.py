@@ -68,6 +68,7 @@ class TeacherSignupForm(FlaskForm):
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
+    bio_ku = TextAreaField(_l('Bio (Kurdish — Optional)'), validators=[Optional(), Length(max=500)])
     is_admin = BooleanField(_l('Grant Admin Access'))
     submit = SubmitField(_l('Create Account'))
 
@@ -82,6 +83,7 @@ class TeacherEditForm(FlaskForm):
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
+    bio_ku = TextAreaField(_l('Bio (Kurdish — Optional)'), validators=[Optional(), Length(max=500)])
     is_admin = BooleanField(_l('Grant Admin Access'))
     show_name_on_subject = BooleanField(_l('Show my name on subject pages'))
     accept_student_messages = BooleanField(_l('Accept messages from students and guests'), default=True)
@@ -109,6 +111,7 @@ class TeacherProfileForm(FlaskForm):
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
     bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
+    bio_ku = TextAreaField(_l('Bio (Kurdish — Optional)'), validators=[Optional(), Length(max=500)])
     accept_student_messages = BooleanField(_l('Accept messages from students and guests'), default=True)
     email_notifications_enabled = BooleanField(_l('Receive Notification Emails'), default=True)
     email_digest_mode = SelectField(
@@ -356,8 +359,10 @@ class TeacherRequestForm(FlaskForm):
     )
     gender = SelectField(_l('Gender'), choices=GENDER_CHOICES_REQUIRED, validators=[DataRequired()])
     birth_date = DateField(_l('Birth Date'), format='%Y-%m-%d', validators=[DataRequired(), validate_birth_date])
-    bio = TextAreaField(_l('Bio (Optional)'), validators=[Optional(), Length(max=500)])
-    reason = TextAreaField(_l('Why do you want to sign up as a teacher?'), validators=[DataRequired(), Length(min=10, max=2000)])
+    bio = TextAreaField(_l('Bio (English — Optional)'), validators=[Optional(), Length(max=500)])
+    bio_ku = TextAreaField(_l('Bio (Kurdish — Optional)'), validators=[Optional(), Length(max=500)])
+    reason = TextAreaField(_l('Why do you want to sign up as a teacher? (English)'), validators=[DataRequired(), Length(min=10, max=2000)])
+    reason_ku = TextAreaField(_l('Why do you want to sign up as a teacher? (Kurdish — Optional)'), validators=[Optional(), Length(max=2000)])
     submit = SubmitField(_l('Submit Application'))
 
 
@@ -498,4 +503,5 @@ class AutoBackupSettingsForm(FlaskForm):
         default='first_admin'
     )
     backup_custom_emails = StringField(_l('Custom Recipient Emails (comma-separated)'), validators=[Optional(), Length(max=500)])
+    backup_emergency_mode = BooleanField(_l('Emergency Delivery Mode (Bypass Quota & Cooldowns — Send At Any Cost)'), default=True)
     submit = SubmitField(_l('Save Backup Schedule'))

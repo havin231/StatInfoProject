@@ -45,15 +45,25 @@
                     </div>
                 </div>
 
-                {% if req.bio %}
+                {% if req.bio or req.bio_ku %}
                 <div class="p-2 rounded bg-body-tertiary border mb-2 small">
-                    <strong class="text-muted">{{ _('Bio') }}:</strong> {{ req.bio }}
+                    {% if req.bio %}
+                    <div><strong class="text-muted">{{ _('Bio (EN)') }}:</strong> {{ req.bio }}</div>
+                    {% endif %}
+                    {% if req.bio_ku %}
+                    <div dir="rtl" class="mt-1"><strong class="text-muted">{{ _('Bio (KU)') }}:</strong> {{ req.bio_ku }}</div>
+                    {% endif %}
                 </div>
                 {% endif %}
 
                 <div class="p-3 rounded bg-body-tertiary border mb-3 small">
-                    <strong class="text-muted d-block mb-1">{{ _('Reason for Applying') }}:</strong>
-                    <span style="white-space: pre-wrap;">{{ req.reason }}</span>
+                    <strong class="text-muted d-block mb-1">{{ _('Reason for Applying (EN)') }}:</strong>
+                    <div style="white-space: pre-wrap;">{{ req.reason }}</div>
+                    {% if req.reason_ku %}
+                    <hr class="my-2">
+                    <strong class="text-muted d-block mb-1" dir="rtl">{{ _('Reason for Applying (KU)') }}:</strong>
+                    <div dir="rtl" style="white-space: pre-wrap;">{{ req.reason_ku }}</div>
+                    {% endif %}
                 </div>
 
                 <div class="d-flex flex-wrap gap-2 justify-content-end">

@@ -21,7 +21,7 @@ auth = Blueprint('auth', __name__)
 # ==============================================================================
 
 @auth.route('/login', methods=['GET', 'POST'])
-@limiter.limit("10/minute")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def login():
     """
     STAFF PORTAL LOGIN
@@ -51,7 +51,7 @@ def login():
 
 
 @auth.route('/forgot-password', methods=['GET', 'POST'])
-@limiter.limit("6/hour")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def forgot_password():
     """Send a personal single-use 30-minute password reset link to a Teacher or Admin."""
     if current_user.is_authenticated:
@@ -106,7 +106,7 @@ def forgot_password():
 
 
 @auth.route('/reset-password/<token>', methods=['GET', 'POST'])
-@limiter.limit("10/hour")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def reset_password(token):
     """Validate single-use reset token, save new password, and email confirmation."""
     if current_user.is_authenticated:
@@ -161,7 +161,7 @@ def logout():
 
 
 @auth.route('/teacher/apply', methods=['GET', 'POST'])
-@limiter.limit("10/hour")
+@limiter.limit("10 per 15 minutes", methods=["POST"])
 def teacher_apply():
     """
     PUBLIC TEACHER SIGNUP REQUEST APPLICATION (v0.9.0)
@@ -204,19 +204,22 @@ def teacher_apply():
             gender=form.gender.data,
             birth_date=form.birth_date.data,
             bio=form.bio.data.strip() if form.bio.data else None,
+            bio_ku=form.bio_ku.data.strip() if form.bio_ku.data else None,
             reason=form.reason.data.strip(),
+            reason_ku=form.reason_ku.data.strip() if form.reason_ku.data else None,
             status='pending'
         )
         try:
             db.session.add(req)
             db.session.flush()
+            ku_reason_line = f"\nPurpose (KU): {req.reason_ku}" if req.reason_ku else ''
             notif = AdminNotification(
                 notification_type='teacher_request',
                 title=f"New Teacher Signup Request: {name_en} ({name_ku})",
                 message=(
                     f"Name: {name_en} / {name_ku} | Email: {email}\n"
                     f"Gender: {form.gender.data} | Born: {form.birth_date.data.strftime('%Y-%m-%d')}\n"
-                    f"Reason: {req.reason}"
+                    f"Reason: {req.reason}{ku_reason_line}"
                 ),
                 actor_type='applicant',
                 actor_id=req.id,
@@ -234,6 +237,7 @@ def teacher_apply():
                 'actor_email': email,
                 'gender': form.gender.data,
                 'reason': req.reason,
+                'reason_ku': req.reason_ku or '',
             })
             flash(_('Your teacher application has been submitted! An administrator will review it soon.'), 'success')
             return redirect(url_for('auth.login'))

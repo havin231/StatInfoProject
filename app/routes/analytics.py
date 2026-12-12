@@ -917,7 +917,7 @@ def build_full_backup_zip_bytes():
         # 1. Users (includes v0.9.1 privacy, v0.9.3 email_verified, v0.9.4 notif/digest, v0.9.7 accept_student_messages)
         write_csv(
             '1_users.csv',
-            ['ID', 'Name', 'Name_KU', 'Email', 'Email_Verified', 'Password_Hash', 'Gender', 'Birth_Date', 'Bio',
+            ['ID', 'Name', 'Name_KU', 'Email', 'Email_Verified', 'Password_Hash', 'Gender', 'Birth_Date', 'Bio', 'Bio_KU',
              'Is_Admin', 'Show_Name_On_Subject', 'Preferred_Lang',
              'Email_Notifications_Enabled', 'Admin_Email_Notif_Types', 'Email_Digest_Mode',
              'Accept_Student_Messages',
@@ -925,7 +925,7 @@ def build_full_backup_zip_bytes():
              'Profile_Show_Age', 'Profile_Show_Gender'],
             [[u.id, u.username, u.username_kurdish or '', u.email, bool(u.email_verified), u.password_hash,
               u.gender or '', u.birth_date.isoformat() if u.birth_date else '',
-              u.bio or '', u.is_admin, u.show_name_on_subject, u.preferred_lang or 'en',
+              u.bio or '', u.bio_ku or '', u.is_admin, u.show_name_on_subject, u.preferred_lang or 'en',
               bool(u.email_notifications_enabled),
               '__DEFAULT__' if u.admin_email_notif_types is None else ('__EMPTY__' if u.admin_email_notif_types == '' else u.admin_email_notif_types),
               u.email_digest_mode or 'instant',
@@ -1101,10 +1101,11 @@ def build_full_backup_zip_bytes():
         write_csv(
             '14_teacher_requests.csv',
             ['ID', 'Name_EN', 'Name_KU', 'Email', 'Password_Hash', 'Gender',
-             'Birth_Date', 'Bio', 'Reason', 'Status', 'Reviewed_By_ID',
+             'Birth_Date', 'Bio', 'Bio_KU', 'Reason', 'Reason_KU', 'Status', 'Reviewed_By_ID',
              'Reviewed_At', 'Admin_Note', 'Created_At'],
             [[tr.id, tr.name_en, tr.name_ku, tr.email, tr.password_hash, tr.gender,
-              tr.birth_date.isoformat() if tr.birth_date else '', tr.bio or '', tr.reason, tr.status,
+              tr.birth_date.isoformat() if tr.birth_date else '', tr.bio or '', tr.bio_ku or '',
+              tr.reason, tr.reason_ku or '', tr.status,
               tr.reviewed_by_id if tr.reviewed_by_id else '',
               tr.reviewed_at.isoformat(sep=' ') if tr.reviewed_at else '',
               tr.admin_note or '',
@@ -1236,14 +1237,18 @@ def build_full_backup_zip_bytes():
              'SMTP_Host', 'SMTP_Port', 'SMTP_Username', 'SMTP_Password',
              'SMTP_Use_TLS', 'SMTP_Use_SSL', 'Check_MX_Records', 'Require_Email_Verification',
              'Auto_Backup_Enabled', 'Backup_Interval_Hours', 'Backup_Recipient_Mode',
-             'Backup_Custom_Emails', 'Backup_Cron_Token', 'Quota_Pause_Threshold_Pct'],
+             'Backup_Custom_Emails', 'Backup_Cron_Token', 'Quota_Pause_Threshold_Pct',
+             'Queue_Auto_Process', 'Queue_Policy_JSON', 'Backup_Emergency_Mode'],
             [[es.id, es.provider, es.sender_email, es.sender_name, es.api_key or '',
               es.smtp_host or '', es.smtp_port, es.smtp_username or '', es.smtp_password or '',
               bool(es.smtp_use_tls), bool(es.smtp_use_ssl),
               bool(es.check_mx_records), bool(es.require_email_verification),
               bool(es.auto_backup_enabled), int(es.backup_interval_hours or 6),
               es.backup_recipient_mode or 'first_admin', es.backup_custom_emails or '',
-              es.backup_cron_token or '', int(es.quota_pause_threshold_pct or 85)]
+              es.backup_cron_token or '', int(es.quota_pause_threshold_pct or 85),
+              bool(getattr(es, 'queue_auto_process', True)),
+              getattr(es, 'queue_policy_json', None) or '',
+              bool(getattr(es, 'backup_emergency_mode', True))]
              for es in EmailSettings.query.order_by(EmailSettings.id.asc()).all()]
         )
 
@@ -1487,7 +1492,11 @@ def run_scheduled_backup(force=False):
     """
     settings = get_email_settings()
     pool = get_email_pool_status()
-    effective_hours = pool['effective_backup_hours']
+    emergency_mode = bool(getattr(settings, 'backup_emergency_mode', True))
+    effective_hours = (
+        max(1, int(settings.backup_interval_hours or 6))
+        if emergency_mode else pool['effective_backup_hours']
+    )
 
     if not force:
         if not settings.auto_backup_enabled:
@@ -1565,7 +1574,24 @@ def run_scheduled_backup(force=False):
             },
             attachments=attachments,
             category='essential',
+            emergency=emergency_mode,
         )
+        if not ok and attachments is not None and emergency_mode:
+            ok, _err = send_templated_email(
+                'scheduled_backup_email',
+                rec,
+                context={
+                    'backup_time': backup_time_str,
+                    'filename': f"{filename}\nAttachment fallback — Download directly: {dl_url}",
+                    'size_kb': size_kb,
+                    'recipient_email': rec,
+                    'interval_hours': effective_hours,
+                    'restore_url': restore_url,
+                },
+                attachments=None,
+                category='essential',
+                emergency=True,
+            )
         if ok:
             sent_count += 1
 
@@ -1599,6 +1625,101 @@ def export_full_backup():
         zip_bytes,
         mimetype='application/zip',
         headers={"Content-Disposition": f"attachment;filename={backup_file_name}"}
+    )
+
+
+@analytics.route('/admin/export/selective')
+@login_required
+def selective_export_page():
+    """Admin-only ultra-detailed selective CSV export center across all 39 tables."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_export import build_selective_export_metadata
+    cur_lang = get_locale().language
+    export_meta = build_selective_export_metadata(cur_lang)
+    return render_template('admin/selective_export.html', export_meta=export_meta)
+
+
+@analytics.route('/admin/export/selective/preview', methods=['POST'])
+@login_required
+def selective_export_preview():
+    """Return live filtered row counts and sample 10 rows per selected table without exporting."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_export import TABLES_BY_KEY, query_filtered_rows
+
+    data = request.get_json(silent=True) or {}
+    tables_req = data.get('tables') or []
+    previews = []
+    for item in tables_req:
+        if not isinstance(item, dict):
+            continue
+        tkey = (item.get('key') or '').strip()
+        spec = TABLES_BY_KEY.get(tkey)
+        if not spec:
+            continue
+        headers, rows, total_matched = query_filtered_rows(
+            tkey,
+            filter_cfg=item.get('filters') or {},
+            selected_columns=item.get('columns') or None,
+        )
+        sample_rows = [
+            [str(cell)[:120] for cell in r]
+            for r in rows[:10]
+        ]
+        previews.append({
+            'key': tkey,
+            'filename': spec['filename'],
+            'label_en': spec['label_en'],
+            'label_ku': spec['label_ku'],
+            'total_matched': total_matched,
+            'returned_count': len(rows),
+            'headers': headers,
+            'rows': sample_rows,
+        })
+    return jsonify(status='ok', previews=previews), 200
+
+
+@analytics.route('/admin/export/selective/download', methods=['POST'])
+@login_required
+def selective_export_download():
+    """Download strictly filtered single CSV or multi-table ZIP bundle (Admin-only)."""
+    if not current_user.is_admin:
+        abort(403)
+    from app.selective_export import build_selective_export_bundle
+
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+    else:
+        raw = request.form.get('payload_json') or '{}'
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            payload = {}
+
+    tables_req = payload.get('tables') or []
+    file_bytes, out_name, mime, summary = build_selective_export_bundle(tables_req)
+    if file_bytes is None:
+        if request.is_json:
+            return jsonify(status='error', message=_('Select at least one valid CSV table to export.')), 400
+        flash(_('Select at least one valid CSV table to export.'), 'warning')
+        return redirect(url_for('analytics.selective_export_page'))
+
+    log_admin_audit(
+        'selective_csv_exported',
+        target_type='export',
+        summary=(
+            f"Admin selective export ({out_name}): "
+            + ', '.join(f"{e['filename']}={e['row_count']}rows" for e in summary[:12])
+        ),
+        details={'tables': [{'key': e['key'], 'rows': e['row_count'], 'cols': e['column_count']} for e in summary]},
+    )
+    db.session.commit()
+
+    return Response(
+        file_bytes,
+        mimetype=mime,
+        headers={'Content-Disposition': f'attachment; filename={out_name}'},
     )
 
 
@@ -1868,6 +1989,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                     target.gender = row.get('Gender') or None
                     target.birth_date = _parse_date(row.get('Birth_Date', ''))
                     target.bio = row.get('Bio') or None
+                    target.bio_ku = row.get('Bio_KU') or None
                     target.is_admin = (row.get('Is_Admin') == 'True')
                     target.show_name_on_subject = (row.get('Show_Name_On_Subject') == 'True')
                     target.preferred_lang = row.get('Preferred_Lang') or 'en'
@@ -1902,7 +2024,9 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         gender=row.get('Gender') or 'other',
                         birth_date=_parse_date(row.get('Birth_Date', '')) or date(2000, 1, 1),
                         bio=row.get('Bio') or None,
+                        bio_ku=row.get('Bio_KU') or None,
                         reason=row['Reason'],
+                        reason_ku=row.get('Reason_KU') or None,
                         status=row.get('Status') or 'pending',
                         reviewed_by_id=int(row['Reviewed_By_ID']) if row.get('Reviewed_By_ID') else None,
                         reviewed_at=_parse_dt(row.get('Reviewed_At', '')),
@@ -2312,6 +2436,9 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         backup_custom_emails=row.get('Backup_Custom_Emails') or None,
                         backup_cron_token=row.get('Backup_Cron_Token') or None,
                         quota_pause_threshold_pct=int(row['Quota_Pause_Threshold_Pct']) if row.get('Quota_Pause_Threshold_Pct') else 85,
+                        queue_auto_process=(row.get('Queue_Auto_Process', 'True') == 'True'),
+                        queue_policy_json=row.get('Queue_Policy_JSON') or None,
+                        backup_emergency_mode=(row.get('Backup_Emergency_Mode', 'True') == 'True'),
                     ))
 
                 for row in stream_csv('27_email_senders.csv'):
@@ -2701,6 +2828,13 @@ def update_auto_backup_settings():
         es.backup_interval_hours = max(1, int(form.backup_interval_hours.data or 6))
         es.backup_recipient_mode = form.backup_recipient_mode.data or 'first_admin'
         es.backup_custom_emails = (form.backup_custom_emails.data or '').strip()[:500] or None
+        es.backup_emergency_mode = bool(form.backup_emergency_mode.data)
+        log_admin_audit(
+            'backup_settings_updated',
+            target_type='email_settings',
+            target_id=es.id,
+            summary=f'Updated auto-backup settings (enabled={es.auto_backup_enabled}, interval={es.backup_interval_hours}h, emergency={es.backup_emergency_mode})',
+        )
         db.session.commit()
         flash(_('Scheduled auto-backup settings saved.'), 'success')
     else:

@@ -1202,6 +1202,7 @@ def create_private_exam(subject_id):
                     selected_students.append(eligible_by_id[sid])
 
         token = generate_private_exam_token(16)
+        raw_lim = request.form.get('question_limit', type=int)
         new_pe = PrivateExam(
             subject_id=target_subject.id,
             title=form.title.data.strip(),
@@ -1209,6 +1210,9 @@ def create_private_exam(subject_id):
             access_token=token,
             is_active=True,
             restrict_to_assigned_students=True,
+            shuffle_questions=bool(request.form.get('shuffle_questions')),
+            shuffle_options=bool(request.form.get('shuffle_options')),
+            question_limit=raw_lim if (raw_lim and raw_lim > 0) else None,
             created_by_id=current_user.id
         )
         try:
@@ -1517,10 +1521,18 @@ def update_page_quiz_settings(page_id):
 @content.route('/teacher/private_exam/<int:exam_id>/settings', methods=['POST'])
 @login_required
 def update_private_exam_settings(exam_id):
-    """Save shuffle & question-limit randomization settings for a Private Exam link."""
+    """Save shuffle, question-limit, title, and active settings for a Private Exam link."""
     pe = PrivateExam.query.get_or_404(exam_id)
     if not can_edit_subject(pe.subject):
         abort(403)
+
+    new_title = (request.form.get('title') or '').strip()
+    if new_title:
+        pe.title = new_title[:200]
+    if 'title_kurdish' in request.form:
+        pe.title_kurdish = (request.form.get('title_kurdish') or '').strip()[:200] or None
+    if 'is_active_present' in request.form:
+        pe.is_active = bool(request.form.get('is_active'))
 
     pe.shuffle_questions = bool(request.form.get('shuffle_questions'))
     pe.shuffle_options = bool(request.form.get('shuffle_options'))
@@ -1528,7 +1540,7 @@ def update_private_exam_settings(exam_id):
     pe.question_limit = raw_lim if (raw_lim and raw_lim > 0) else None
     try:
         db.session.commit()
-        flash(_('Hidden exam randomization settings saved.'), 'success')
+        flash(_('Hidden exam settings saved.'), 'success')
     except Exception as e:
         db.session.rollback()
         flash(_('Error saving hidden exam settings: %(error)s', error=str(e)), 'danger')

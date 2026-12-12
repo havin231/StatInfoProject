@@ -1,0 +1,635 @@
+{% extends "base.html" %}
+{% set cur_lang = get_locale().language %}
+
+{% block title %}{{ _('Selective CSV Export Center') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">
+            <i class="fas fa-filter me-2 text-primary"></i>{{ _('Selective CSV Export Center') }}
+        </h1>
+        <p class="text-muted small mb-0">
+            {{ _('Admin-only ultra-detailed exporter: pick any table(s), customize columns, stack deep filters, preview matched rows, and download CSV or ZIP.') }}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('analytics.restore_system') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="fas fa-database me-1"></i>{{ _('Backup & Restore') }}
+        </a>
+        <a href="{{ url_for('teacher.teacher_dashboard') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-arrow-left me-1"></i>{{ _('Admin HQ') }}
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- LEFT: TABLE PICKER (ALL 39 TABLES GROUPED BY CATEGORY) -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 card-accent">
+            <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold"><i class="fas fa-table me-1 text-primary"></i>{{ _('1. Select CSV Table(s)') }}</span>
+                <span class="badge bg-primary" id="selectedTablesBadge">1</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="input-group input-group-sm mb-2">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="search" id="tableSearchInput" class="form-control" placeholder="{{ _('Search 39 tables...') }}" oninput="filterTableSidebar()">
+                </div>
+                <div class="d-flex gap-2 mb-3">
+                    <button type="button" class="btn btn-outline-primary btn-sm flex-grow-1" onclick="selectAllExportTables(true)">
+                        {{ _('Select All') }}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm flex-grow-1" onclick="selectAllExportTables(false)">
+                        {{ _('Clear All') }}
+                    </button>
+                </div>
+
+                <div class="d-flex flex-column gap-3" style="max-height: 620px; overflow-y: auto;" id="exportTablesSidebar">
+                    {% for cat in export_meta.categories %}
+                    <div class="export-cat-group">
+                        <div class="small fw-bold text-uppercase text-muted mb-1">{{ cat.label_ku if cur_lang == 'ku' else cat.label_en }}</div>
+                        <div class="d-flex flex-column gap-1">
+                            {% for tbl in export_meta.tables if tbl.category == cat.key %}
+                            <div class="p-2 rounded border d-flex align-items-center justify-content-between gap-2 export-table-item"
+                                data-table-key="{{ tbl.key }}"
+                                data-search="{{ (tbl.filename ~ ' ' ~ tbl.label_en ~ ' ' ~ tbl.label_ku)|lower }}">
+                                <div class="form-check mb-0 min-w-0 flex-grow-1">
+                                    <input class="form-check-input export-table-check" type="checkbox" value="{{ tbl.key }}"
+                                        id="chkTbl_{{ tbl.key }}" onchange="onTableSelectionChanged('{{ tbl.key }}', this.checked)"
+                                        {% if tbl.key == 'users' %}checked{% endif %}>
+                                    <label class="form-check-label small fw-semibold d-block text-truncate" for="chkTbl_{{ tbl.key }}" style="cursor: pointer;">
+                                        {{ tbl.label_ku if cur_lang == 'ku' else tbl.label_en }}
+                                        <span class="d-block text-muted font-monospace" style="font-size: 0.72rem;">{{ tbl.filename }}</span>
+                                    </label>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                    onclick="setActiveExportTable('{{ tbl.key }}')" title="{{ _('Configure Filters & Columns') }}">
+                                    <i class="fas fa-sliders-h"></i>
+                                </button>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: ULTRA-DETAILED CONFIGURATOR + LIVE PREVIEW + EXPORT -->
+    <div class="col-lg-8">
+        <!-- ACTIVE TABLE CONFIGURATOR -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-transparent border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="fw-bold"><i class="fas fa-sliders-h me-2 text-info"></i>{{ _('2. Configure Deep Filters & Columns') }}</span>
+                    <span class="badge bg-info-subtle text-info-emphasis border font-monospace ms-2" id="activeTableBadge">1_users.csv</span>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetActiveTableFilters()">
+                    <i class="fas fa-undo me-1"></i>{{ _('Reset This Table Filters') }}
+                </button>
+            </div>
+            <div class="card-body p-3 p-md-4">
+                <!-- SWITCH BETWEEN CHECKED TABLES -->
+                <div class="mb-3" id="activeTablePills"></div>
+
+                <!-- GLOBAL FILTERS FOR ACTIVE TABLE -->
+                <div class="p-3 rounded border bg-body-tertiary mb-3">
+                    <div class="small fw-bold text-primary mb-2">
+                        <i class="fas fa-globe me-1"></i>{{ _('Global Filters, Sorting & Row Limit') }}
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">{{ _('Keyword Search') }}</label>
+                            <input type="text" id="fltSearch" class="form-control form-control-sm"
+                                placeholder="{{ _('Matches name, email, text...') }}" oninput="syncActiveFilterState()">
+                        </div>
+                        <div class="col-md-4" id="fltDateFromWrap">
+                            <label class="form-label small fw-semibold mb-1">{{ _('Date From') }}</label>
+                            <input type="date" id="fltDateFrom" class="form-control form-control-sm" onchange="syncActiveFilterState()">
+                        </div>
+                        <div class="col-md-4" id="fltDateToWrap">
+                            <label class="form-label small fw-semibold mb-1">{{ _('Date To') }}</label>
+                            <input type="date" id="fltDateTo" class="form-control form-control-sm" onchange="syncActiveFilterState()">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">{{ _('Sort By Column') }}</label>
+                            <select id="fltSortBy" class="form-select form-select-sm" onchange="syncActiveFilterState()"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">{{ _('Sort Direction') }}</label>
+                            <select id="fltSortDir" class="form-select form-select-sm" onchange="syncActiveFilterState()">
+                                <option value="asc">{{ _('Ascending (A -> Z / Oldest)') }}</option>
+                                <option value="desc">{{ _('Descending (Z -> A / Newest)') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">{{ _('Max Rows Limit (Optional)') }}</label>
+                            <input type="number" id="fltLimit" class="form-control form-control-sm" min="1" placeholder="{{ _('Blank = All matched rows') }}" oninput="syncActiveFilterState()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TABLE-SPECIFIC DEEP FILTERS -->
+                <div class="p-3 rounded border bg-body-tertiary mb-3 d-none" id="specificFiltersBox">
+                    <div class="small fw-bold text-success mb-2">
+                        <i class="fas fa-microscope me-1"></i>{{ _('Detailed Table-Specific Filters') }}
+                    </div>
+                    <div class="row g-2" id="specificFiltersContainer"></div>
+                </div>
+
+                <!-- ARBITRARY PER-COLUMN FILTER RULES -->
+                <div class="p-3 rounded border bg-body-tertiary mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <span class="small fw-bold text-warning-emphasis">
+                            <i class="fas fa-plus-circle me-1 text-warning"></i>{{ _('Advanced Custom Column Filter Rules') }}
+                        </span>
+                        <div class="d-flex align-items-center gap-2">
+                            <select id="colRuleMode" class="form-select form-select-sm" style="width: auto;" onchange="syncActiveFilterState()">
+                                <option value="all">{{ _('Match ALL rules (AND)') }}</option>
+                                <option value="any">{{ _('Match ANY rule (OR)') }}</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="addCustomColumnRuleRow()">
+                                <i class="fas fa-plus me-1"></i>{{ _('Add Column Rule') }}
+                            </button>
+                        </div>
+                    </div>
+                    <div id="customColumnRulesContainer" class="d-flex flex-column gap-2"></div>
+                    <div class="small text-muted mt-1">{{ _('Filter by exact match, substring, numeric comparison, empty, or non-empty on ANY column.') }}</div>
+                </div>
+
+                <!-- EXACT COLUMN PICKER -->
+                <div class="p-3 rounded border mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <span class="small fw-bold text-body-emphasis">
+                            <i class="fas fa-columns me-1 text-primary"></i>{{ _('Columns to Include in CSV') }}
+                        </span>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="toggleAllActiveColumns(true)">{{ _('All') }}</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0" onclick="toggleAllActiveColumns(false)">{{ _('Only ID') }}</button>
+                        </div>
+                    </div>
+                    <div class="row g-1" id="columnsCheckboxContainer"></div>
+                </div>
+
+                <!-- PREVIEW & DOWNLOAD ACTIONS -->
+                <div class="d-flex flex-wrap gap-2 justify-content-end">
+                    <button type="button" class="btn btn-info text-dark fw-bold" id="previewExportBtn" onclick="runSelectivePreview()">
+                        <i class="fas fa-eye me-1"></i>{{ _('Preview Matching Rows') }}
+                    </button>
+                    <form method="POST" action="{{ url_for('analytics.selective_export_download') }}" id="selectiveDownloadForm" onsubmit="return prepareSelectiveDownload()">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="payload_json" id="downloadPayloadInput">
+                        <button type="submit" class="btn btn-success fw-bold">
+                            <i class="fas fa-download me-1"></i>{{ _('Download Filtered CSV / ZIP') }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- LIVE PREVIEW RESULTS CARD -->
+        <div class="card shadow-sm border-0 d-none" id="selectivePreviewCard">
+            <div class="card-header bg-transparent border-bottom fw-bold">
+                <i class="fas fa-table me-2 text-success"></i>{{ _('Live Filter Preview (First 10 Matched Rows Per Table)') }}
+            </div>
+            <div class="card-body p-3" id="selectivePreviewBody"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const EXPORT_META = {{ export_meta | tojson }};
+const EXP_CUR_LANG = {{ cur_lang | tojson }};
+const EXP_TABLES = {};
+(EXPORT_META.tables || []).forEach(t => { EXP_TABLES[t.key] = t; });
+
+let activeTableKey = 'users';
+const tableState = {};
+
+function ensureTableState(key) {
+    if (!tableState[key]) {
+        const meta = EXP_TABLES[key] || { columns: [] };
+        tableState[key] = {
+            columns: [...(meta.columns || [])],
+            filters: {
+                search: '',
+                date_from: '',
+                date_to: '',
+                sort_by: 'ID',
+                sort_dir: 'asc',
+                limit: '',
+                specific: {},
+                column_rule_mode: 'all',
+                column_rules: [],
+            },
+        };
+    }
+    return tableState[key];
+}
+
+function getCheckedTableKeys() {
+    return Array.from(document.querySelectorAll('.export-table-check:checked')).map(el => el.value);
+}
+
+function updateSelectedBadgeAndPills() {
+    const keys = getCheckedTableKeys();
+    const badge = document.getElementById('selectedTablesBadge');
+    if (badge) badge.textContent = String(keys.length);
+
+    const pills = document.getElementById('activeTablePills');
+    if (!pills) return;
+    pills.innerHTML = '';
+    if (keys.length === 0) {
+        const msg = document.createElement('div');
+        msg.className = 'alert alert-warning small py-2 mb-0';
+        msg.textContent = {{ _('Check at least one table from the left panel to preview or download.') | tojson }};
+        pills.appendChild(msg);
+        return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'd-flex flex-wrap gap-1';
+    keys.forEach(k => {
+        const t = EXP_TABLES[k];
+        if (!t) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = k === activeTableKey ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary';
+        btn.textContent = EXP_CUR_LANG === 'ku' ? (t.label_ku || t.label_en) : t.label_en;
+        btn.onclick = () => setActiveExportTable(k);
+        wrap.appendChild(btn);
+    });
+    pills.appendChild(wrap);
+}
+
+function onTableSelectionChanged(key, checked) {
+    if (checked) {
+        ensureTableState(key);
+        activeTableKey = key;
+    } else if (activeTableKey === key) {
+        const rest = getCheckedTableKeys();
+        if (rest.length) activeTableKey = rest[0];
+    }
+    setActiveExportTable(activeTableKey);
+}
+
+function selectAllExportTables(flag) {
+    document.querySelectorAll('.export-table-check').forEach(el => {
+        el.checked = flag;
+        if (flag) ensureTableState(el.value);
+    });
+    const keys = getCheckedTableKeys();
+    if (keys.length && !keys.includes(activeTableKey)) activeTableKey = keys[0];
+    setActiveExportTable(activeTableKey);
+}
+
+function filterTableSidebar() {
+    const q = (document.getElementById('tableSearchInput')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('.export-table-item').forEach(item => {
+        const hay = item.dataset.search || '';
+        item.classList.toggle('d-none', Boolean(q && !hay.includes(q)));
+    });
+}
+
+function setActiveExportTable(key) {
+    if (!EXP_TABLES[key]) return;
+    activeTableKey = key;
+    const chk = document.getElementById('chkTbl_' + key);
+    if (chk && !chk.checked) chk.checked = true;
+
+    const meta = EXP_TABLES[key];
+    const st = ensureTableState(key);
+    document.getElementById('activeTableBadge').textContent = meta.filename;
+    updateSelectedBadgeAndPills();
+
+    // Global filters
+    document.getElementById('fltSearch').value = st.filters.search || '';
+    document.getElementById('fltDateFrom').value = st.filters.date_from || '';
+    document.getElementById('fltDateTo').value = st.filters.date_to || '';
+    document.getElementById('fltDateFromWrap').classList.toggle('d-none', !meta.has_date);
+    document.getElementById('fltDateToWrap').classList.toggle('d-none', !meta.has_date);
+    document.getElementById('fltLimit').value = st.filters.limit || '';
+    document.getElementById('fltSortDir').value = st.filters.sort_dir || 'asc';
+    document.getElementById('colRuleMode').value = st.filters.column_rule_mode || 'all';
+
+    const sortSel = document.getElementById('fltSortBy');
+    sortSel.innerHTML = '';
+    (meta.columns || []).forEach(c => {
+        const o = document.createElement('option');
+        o.value = c;
+        o.textContent = c;
+        if (c === st.filters.sort_by) o.selected = true;
+        sortSel.appendChild(o);
+    });
+
+    // Specific filters
+    const specBox = document.getElementById('specificFiltersBox');
+    const specCont = document.getElementById('specificFiltersContainer');
+    specCont.innerHTML = '';
+    if (meta.filters && meta.filters.length) {
+        specBox.classList.remove('d-none');
+        meta.filters.forEach(f => {
+            const col = document.createElement('div');
+            col.className = 'col-sm-6 col-md-4';
+            const lbl = document.createElement('label');
+            lbl.className = 'form-label small fw-semibold mb-1';
+            lbl.textContent = EXP_CUR_LANG === 'ku' ? (f.label_ku || f.label_en) : f.label_en;
+            col.appendChild(lbl);
+
+            const curVal = (st.filters.specific || {})[f.key] ?? '';
+            if (f.type === 'select') {
+                const sel = document.createElement('select');
+                sel.className = 'form-select form-select-sm spec-flt-input';
+                sel.dataset.specKey = f.key;
+                const anyOpt = document.createElement('option');
+                anyOpt.value = '';
+                anyOpt.textContent = {{ _('-- Any --') | tojson }};
+                sel.appendChild(anyOpt);
+                (f.options || []).forEach(opt => {
+                    const o = document.createElement('option');
+                    o.value = opt.value;
+                    o.textContent = opt.label;
+                    if (String(opt.value) === String(curVal)) o.selected = true;
+                    sel.appendChild(o);
+                });
+                sel.onchange = syncActiveFilterState;
+                col.appendChild(sel);
+            } else {
+                const inp = document.createElement('input');
+                inp.type = f.type === 'number' ? 'number' : 'text';
+                inp.className = 'form-control form-control-sm spec-flt-input';
+                inp.dataset.specKey = f.key;
+                inp.value = curVal;
+                inp.oninput = syncActiveFilterState;
+                col.appendChild(inp);
+            }
+            specCont.appendChild(col);
+        });
+    } else {
+        specBox.classList.add('d-none');
+    }
+
+    // Custom column rules
+    const rulesCont = document.getElementById('customColumnRulesContainer');
+    rulesCont.innerHTML = '';
+    (st.filters.column_rules || []).forEach(r => addCustomColumnRuleRow(r));
+
+    // Columns picker
+    const colBox = document.getElementById('columnsCheckboxContainer');
+    colBox.innerHTML = '';
+    (meta.columns || []).forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'col-6 col-md-4 col-xl-3';
+        const lbl = document.createElement('label');
+        lbl.className = 'd-flex align-items-center gap-1 small';
+        lbl.style.cursor = 'pointer';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'form-check-input exp-col-cb';
+        cb.value = c;
+        cb.checked = st.columns.includes(c);
+        cb.onchange = syncActiveColumns;
+        lbl.appendChild(cb);
+        const span = document.createElement('span');
+        span.className = 'text-truncate font-monospace';
+        span.style.fontSize = '0.75rem';
+        span.textContent = c;
+        span.title = c;
+        lbl.appendChild(span);
+        div.appendChild(lbl);
+        colBox.appendChild(div);
+    });
+}
+
+function addCustomColumnRuleRow(initial) {
+    const meta = EXP_TABLES[activeTableKey];
+    const cont = document.getElementById('customColumnRulesContainer');
+    if (!meta || !cont) return;
+
+    const row = document.createElement('div');
+    row.className = 'row g-1 align-items-center custom-col-rule-row';
+
+    const c1 = document.createElement('div');
+    c1.className = 'col-sm-4';
+    const selCol = document.createElement('select');
+    selCol.className = 'form-select form-select-sm cr-col';
+    (meta.columns || []).forEach(colName => {
+        const o = document.createElement('option');
+        o.value = colName;
+        o.textContent = colName;
+        if (initial && initial.column === colName) o.selected = true;
+        selCol.appendChild(o);
+    });
+    selCol.onchange = syncActiveFilterState;
+    c1.appendChild(selCol);
+
+    const c2 = document.createElement('div');
+    c2.className = 'col-sm-3';
+    const selOp = document.createElement('select');
+    selOp.className = 'form-select form-select-sm cr-op';
+    [
+        ['contains', {{ _('Contains') | tojson }}],
+        ['not_contains', {{ _('Not Contains') | tojson }}],
+        ['equals', {{ _('Equals') | tojson }}],
+        ['not_equals', {{ _('Not Equals') | tojson }}],
+        ['starts_with', {{ _('Starts With') | tojson }}],
+        ['gte', '>= '],
+        ['lte', '<= '],
+        ['not_empty', {{ _('Not Empty') | tojson }}],
+        ['is_empty', {{ _('Is Empty') | tojson }}],
+    ].forEach(([v, lbl]) => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = lbl;
+        if (initial && initial.op === v) o.selected = true;
+        selOp.appendChild(o);
+    });
+    selOp.onchange = syncActiveFilterState;
+    c2.appendChild(selOp);
+
+    const c3 = document.createElement('div');
+    c3.className = 'col-sm-4';
+    const inpVal = document.createElement('input');
+    inpVal.type = 'text';
+    inpVal.className = 'form-control form-control-sm cr-val';
+    inpVal.placeholder = {{ _('Value...') | tojson }};
+    inpVal.value = initial ? (initial.value || '') : '';
+    inpVal.oninput = syncActiveFilterState;
+    c3.appendChild(inpVal);
+
+    const c4 = document.createElement('div');
+    c4.className = 'col-sm-1 text-end';
+    const rmBtn = document.createElement('button');
+    rmBtn.type = 'button';
+    rmBtn.className = 'btn btn-sm btn-outline-danger py-0';
+    rmBtn.innerHTML = '<i class="fas fa-times"></i>';
+    rmBtn.onclick = () => { row.remove(); syncActiveFilterState(); };
+    c4.appendChild(rmBtn);
+
+    row.appendChild(c1);
+    row.appendChild(c2);
+    row.appendChild(c3);
+    row.appendChild(c4);
+    cont.appendChild(row);
+    if (!initial) syncActiveFilterState();
+}
+
+function syncActiveFilterState() {
+    const st = ensureTableState(activeTableKey);
+    st.filters.search = document.getElementById('fltSearch')?.value || '';
+    st.filters.date_from = document.getElementById('fltDateFrom')?.value || '';
+    st.filters.date_to = document.getElementById('fltDateTo')?.value || '';
+    st.filters.sort_by = document.getElementById('fltSortBy')?.value || 'ID';
+    st.filters.sort_dir = document.getElementById('fltSortDir')?.value || 'asc';
+    st.filters.limit = document.getElementById('fltLimit')?.value || '';
+    st.filters.column_rule_mode = document.getElementById('colRuleMode')?.value || 'all';
+
+    const spec = {};
+    document.querySelectorAll('#specificFiltersContainer .spec-flt-input').forEach(el => {
+        if (el.value !== '') spec[el.dataset.specKey] = el.value;
+    });
+    st.filters.specific = spec;
+
+    const colRules = [];
+    document.querySelectorAll('#customColumnRulesContainer .custom-col-rule-row').forEach(r => {
+        const column = r.querySelector('.cr-col')?.value || '';
+        const op = r.querySelector('.cr-op')?.value || 'contains';
+        const value = r.querySelector('.cr-val')?.value || '';
+        if (column) colRules.push({ column, op, value });
+    });
+    st.filters.column_rules = colRules;
+}
+
+function syncActiveColumns() {
+    const st = ensureTableState(activeTableKey);
+    st.columns = Array.from(document.querySelectorAll('#columnsCheckboxContainer .exp-col-cb:checked')).map(el => el.value);
+}
+
+function toggleAllActiveColumns(allFlag) {
+    const cbs = document.querySelectorAll('#columnsCheckboxContainer .exp-col-cb');
+    cbs.forEach((cb, i) => {
+        cb.checked = allFlag ? true : (cb.value === 'ID' || i === 0);
+    });
+    syncActiveColumns();
+}
+
+function resetActiveTableFilters() {
+    delete tableState[activeTableKey];
+    ensureTableState(activeTableKey);
+    setActiveExportTable(activeTableKey);
+}
+
+function buildPayloadObject() {
+    syncActiveFilterState();
+    syncActiveColumns();
+    const keys = getCheckedTableKeys();
+    return {
+        tables: keys.map(k => {
+            const st = ensureTableState(k);
+            return { key: k, columns: st.columns, filters: st.filters };
+        }),
+    };
+}
+
+function prepareSelectiveDownload() {
+    const payload = buildPayloadObject();
+    if (!payload.tables.length) {
+        alert({{ _('Please check at least one CSV table first.') | tojson }});
+        return false;
+    }
+    document.getElementById('downloadPayloadInput').value = JSON.stringify(payload);
+    return true;
+}
+
+async function runSelectivePreview() {
+    const payload = buildPayloadObject();
+    const card = document.getElementById('selectivePreviewCard');
+    const body = document.getElementById('selectivePreviewBody');
+    const btn = document.getElementById('previewExportBtn');
+    if (!payload.tables.length) {
+        alert({{ _('Please check at least one CSV table first.') | tojson }});
+        return;
+    }
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    if (btn) btn.disabled = true;
+    try {
+        const res = await fetch('/admin/export/selective/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        card.classList.remove('d-none');
+        body.innerHTML = '';
+
+        (data.previews || []).forEach(p => {
+            const box = document.createElement('div');
+            box.className = 'mb-4';
+            const hdr = document.createElement('div');
+            hdr.className = 'd-flex justify-content-between align-items-center mb-2';
+            const title = document.createElement('strong');
+            title.textContent = `${EXP_CUR_LANG === 'ku' ? (p.label_ku || p.label_en) : p.label_en} (${p.filename})`;
+            const cnt = document.createElement('span');
+            cnt.className = 'badge bg-primary';
+            cnt.textContent = `${{ _('Matched Rows:') | tojson }} ${p.total_matched} (${{ _('Exporting:') | tojson }} ${p.returned_count})`;
+            hdr.appendChild(title);
+            hdr.appendChild(cnt);
+            box.appendChild(hdr);
+
+            const tblWrap = document.createElement('div');
+            tblWrap.className = 'table-responsive border rounded';
+            const tbl = document.createElement('table');
+            tbl.className = 'table table-sm table-hover mb-0 small';
+            const thead = document.createElement('thead');
+            const trH = document.createElement('tr');
+            (p.headers || []).forEach(h => {
+                const th = document.createElement('th');
+                th.className = 'font-monospace text-nowrap';
+                th.textContent = h;
+                trH.appendChild(th);
+            });
+            thead.appendChild(trH);
+            tbl.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            if (!p.rows || !p.rows.length) {
+                const trE = document.createElement('tr');
+                const tdE = document.createElement('td');
+                tdE.colSpan = Math.max(1, (p.headers || []).length);
+                tdE.className = 'text-center text-muted py-3';
+                tdE.textContent = {{ _('No rows matched these filter rules.') | tojson }};
+                trE.appendChild(tdE);
+                tbody.appendChild(trE);
+            } else {
+                p.rows.forEach(r => {
+                    const tr = document.createElement('tr');
+                    r.forEach(cell => {
+                        const td = document.createElement('td');
+                        td.className = 'text-truncate';
+                        td.style.maxWidth = '180px';
+                        td.textContent = cell;
+                        td.title = cell;
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            }
+            tbl.appendChild(tbody);
+            tblWrap.appendChild(tbl);
+            box.appendChild(tblWrap);
+            body.appendChild(box);
+        });
+    } catch (err) {
+        card.classList.remove('d-none');
+        body.textContent = {{ _('Failed to preview filtered data.') | tojson }};
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    setActiveExportTable('users');
+});
+</script>
+{% endblock %}

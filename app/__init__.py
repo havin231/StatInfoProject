@@ -1,6 +1,9 @@
 import os
+import threading
+import time
 from datetime import timedelta
-from flask import Flask, render_template, session
+from flask import Flask, render_template, session, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import text, func, or_
@@ -68,12 +71,83 @@ def select_locale():
 # We create the extension instances here, but they are not attached to the app yet.
 # They will be initialized inside the create_app function.
 
+def get_real_client_ip():
+    """Extract each visitor's real client IP behind reverse proxies (e.g., PythonAnywhere)."""
+    xff = (request.headers.get('X-Forwarded-For') or '').strip()
+    if xff:
+        first_ip = xff.split(',')[0].strip()
+        if first_ip:
+            return first_ip
+    xri = (request.headers.get('X-Real-IP') or '').strip()
+    if xri:
+        return xri
+    return request.remote_addr or get_remote_address() or '127.0.0.1'
+
+
+_QUEUE_THREAD_LOCK = threading.Lock()
+_BACKUP_THREAD_LOCK = threading.Lock()
+_LAST_QUEUE_TICK = 0.0
+_LAST_BACKUP_TICK = 0.0
+
+
+def _launch_background_queue_check(app):
+    """Drain due EmailQueueJob rows in a daemon thread when queue_auto_process is enabled."""
+    if not _QUEUE_THREAD_LOCK.acquire(blocking=False):
+        return
+
+    def _run():
+        try:
+            with app.app_context():
+                from app.email_service import get_email_settings, process_email_queue
+                es = get_email_settings()
+                if getattr(es, 'queue_auto_process', True):
+                    process_email_queue(batch_size=15)
+        except Exception as exc:
+            try:
+                app.logger.warning(f"Auto queue worker error: {exc}")
+            except Exception:
+                pass
+        finally:
+            try:
+                db.session.remove()
+            except Exception:
+                pass
+            _QUEUE_THREAD_LOCK.release()
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
+def _launch_background_backup_check(app):
+    """Run scheduled auto-backup check in a daemon thread without blocking page loads."""
+    if not _BACKUP_THREAD_LOCK.acquire(blocking=False):
+        return
+
+    def _run():
+        try:
+            with app.app_context():
+                from app.routes.analytics import run_scheduled_backup
+                run_scheduled_backup(force=False)
+        except Exception as exc:
+            try:
+                app.logger.warning(f"Auto-backup background check error: {exc}")
+            except Exception:
+                pass
+        finally:
+            try:
+                db.session.remove()
+            except Exception:
+                pass
+            _BACKUP_THREAD_LOCK.release()
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 db = SQLAlchemy()
 migrate = Migrate()
 bcrypt = Bcrypt()
 csrf = CSRFProtect()
 babel = Babel()
-limiter = Limiter(key_func=get_remote_address, default_limits=[])
+limiter = Limiter(key_func=get_real_client_ip, default_limits=[])
 
 login_manager = LoginManager()
 # The login_view tells Flask-Login where to redirect users if they try to access a protected page.
@@ -161,6 +235,7 @@ def create_app(config_class=Config):
     Creates and configures an instance of the Flask application.
     """
     app = Flask(__name__)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.config.from_object(config_class)
     app.config.setdefault('PERMANENT_SESSION_LIFETIME', timedelta(days=7))
 
@@ -251,6 +326,20 @@ def create_app(config_class=Config):
                 ensure_default_footer_contacts()
             except Exception:
                 db.session.rollback()
+
+    @app.after_request
+    def run_opportunistic_schedulers(response):
+        global _LAST_QUEUE_TICK, _LAST_BACKUP_TICK
+        if app.config.get('TESTING') or request.path.startswith('/static/'):
+            return response
+        now_mono = time.monotonic()
+        if (now_mono - _LAST_QUEUE_TICK) >= 30.0:
+            _LAST_QUEUE_TICK = now_mono
+            _launch_background_queue_check(app)
+        if (now_mono - _LAST_BACKUP_TICK) >= 300.0:
+            _LAST_BACKUP_TICK = now_mono
+            _launch_background_backup_check(app)
+        return response
 
     @app.errorhandler(500)
     def handle_internal_error(err):

@@ -27,3 +27,12 @@ instance/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+
+# Local-Only Dev, Docs & Tests (Kept Locally for Future Versions, Never Pushed to Git / Production)
+SKILL.md
+VersionDetails.txt
+Elite-Prompter-Agent.md
+app/messages.pot
+migrations/README
+tests/

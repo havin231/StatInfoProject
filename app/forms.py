@@ -25,7 +25,7 @@ class LoginForm(FlaskForm):
     """
     Form for staff/admin login.
     """
-    email = StringField(_l('Email'), validators=[DataRequired(), Email()])
+    email = StringField(_l('Email'), filters=[lambda x: x.strip() if isinstance(x, str) else x], validators=[DataRequired(), Email()])
     password = PasswordField(_l('Password'), validators=[DataRequired()])
     remember = BooleanField(_l('Remember Me'))
     submit = SubmitField(_l('Login'))
@@ -78,7 +78,7 @@ class TeacherEditForm(FlaskForm):
     """
     username = StringField(_l('Teacher Name'), validators=[DataRequired(), Length(max=100)])
     username_kurdish = StringField(_l('Teacher Name (Kurdish)'), validators=[Optional(), Length(max=100)])
-    email = StringField(_l('Email'), validators=[DataRequired(), Email()])
+    email = StringField(_l('Email'), filters=[lambda x: x.strip() if isinstance(x, str) else x], validators=[DataRequired(), Email()])
     password = PasswordField(_l('Reset Password (Optional)'), validators=[Optional(), Length(min=6)])
     gender = SelectField(_l('Gender (Optional)'), choices=GENDER_CHOICES_OPTIONAL, validators=[Optional()])
     birth_date = DateField(_l('Birth Date (Optional)'), format='%Y-%m-%d', validators=[Optional(), validate_birth_date])
@@ -351,7 +351,7 @@ class TeacherRequestForm(FlaskForm):
     """
     name_en = StringField(_l('Full Name (English)'), validators=[DataRequired(), Length(min=2, max=100)])
     name_ku = StringField(_l('Full Name (Kurdish)'), validators=[DataRequired(), Length(min=2, max=100)])
-    email = StringField(_l('Email Address'), validators=[DataRequired(), Email(), Length(max=120)])
+    email = StringField(_l('Email Address'), filters=[lambda x: x.strip() if isinstance(x, str) else x], validators=[DataRequired(), Email(), Length(max=120)])
     password = PasswordField(_l('Password'), validators=[DataRequired(), Length(min=6)])
     confirm_password = PasswordField(
         _l('Confirm Password'),

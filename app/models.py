@@ -76,6 +76,15 @@ class User(db.Model, UserMixin):
     profile_show_age = db.Column(db.Boolean, default=True)
     profile_show_gender = db.Column(db.Boolean, default=True)
 
+    # Department link (v1.1.0)
+    department_id = db.Column(
+        db.Integer,
+        db.ForeignKey('department.id', name='fk_user_department_id', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
+    department = db.relationship('Department', foreign_keys=[department_id], backref='teachers')
+
     # Relationship: A teacher teaches many Subjects
     subjects = db.relationship('Subject', backref='teacher', lazy=True)
 
@@ -130,8 +139,15 @@ class Subject(db.Model):
     exam_shuffle_options = db.Column(db.Boolean, default=False)
     exam_question_limit = db.Column(db.Integer, nullable=True)
 
-    # Foreign Key: Link to the Teacher who owns this subject
+    # Foreign Key: Link to the Teacher who owns this subject & optional Department
     teacher_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    department_id = db.Column(
+        db.Integer,
+        db.ForeignKey('department.id', name='fk_subject_department_id', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
+    department = db.relationship('Department', foreign_keys=[department_id], backref='subjects')
 
     # Relationships: Children of this Subject
     pages = db.relationship('Page', backref='subject', lazy=True)
@@ -174,6 +190,9 @@ class Page(db.Model):
     quiz_shuffle_questions = db.Column(db.Boolean, default=False)
     quiz_shuffle_options = db.Column(db.Boolean, default=False)
     quiz_question_limit = db.Column(db.Integer, nullable=True)
+
+    # Whether an Admin was the last editor (controls CMS live placeholder permissions v1.1.0)
+    last_edited_by_admin = db.Column(db.Boolean, nullable=False, default=False)
 
     subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'), nullable=False)
 
@@ -575,6 +594,13 @@ class TeacherRequest(db.Model):
     bio_ku = db.Column(db.Text, nullable=True)
     reason = db.Column(db.Text, nullable=False)
     reason_ku = db.Column(db.Text, nullable=True)
+    department_id = db.Column(
+        db.Integer,
+        db.ForeignKey('department.id', name='fk_teacher_req_department_id', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
+    custom_department = db.Column(db.String(100), nullable=True)
 
     status = db.Column(db.String(20), nullable=False, default='pending', index=True)
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
@@ -583,6 +609,7 @@ class TeacherRequest(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     reviewed_by = db.relationship('User', foreign_keys=[reviewed_by_id])
+    department = db.relationship('Department', foreign_keys=[department_id])
 
     @property
     def age(self):
@@ -614,6 +641,12 @@ class Student(db.Model):
     portal_code = db.Column(db.String(16), unique=True, nullable=True, index=True)
     birth_date = db.Column(db.Date, nullable=False)
     gender = db.Column(db.String(20), nullable=False)
+    department_id = db.Column(
+        db.Integer,
+        db.ForeignKey('department.id', name='fk_student_department_id', ondelete='SET NULL'),
+        nullable=True,
+        index=True,
+    )
     department_en = db.Column(db.String(100), nullable=False, default='')
     department_ku = db.Column(db.String(100), nullable=False, default='')
     bio_en = db.Column(db.Text, nullable=True)
@@ -623,6 +656,7 @@ class Student(db.Model):
     created_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    department = db.relationship('Department', foreign_keys=[department_id], backref='students')
     created_by = db.relationship('User', foreign_keys=[created_by_id])
     linked_guest_account = db.relationship('GuestAccount', foreign_keys=[linked_guest_account_id])
 
@@ -653,8 +687,9 @@ class Student(db.Model):
         return en_bio or ku_bio
 
     def display_department(self, lang='en'):
-        en_dept = (self.department_en or '').strip()
-        ku_dept = (self.department_ku or '').strip()
+        dept_obj = self.department
+        en_dept = ((dept_obj.name_en if dept_obj else '') or self.department_en or '').strip()
+        ku_dept = ((dept_obj.name_ku if dept_obj else '') or self.department_ku or '').strip()
         if lang == 'ku':
             return ku_dept or en_dept
         return en_dept or ku_dept
@@ -1473,3 +1508,36 @@ class SubjectBookmark(db.Model):
 
     def __repr__(self):
         return f"SubjectBookmark(Stu:{self.student_record_id}, Subj:{self.subject_id}, Locked:{self.is_locked})"
+
+
+
+# ==========================================
+# 30. ACADEMIC DEPARTMENT MODEL (v1.1.0)
+# ==========================================
+class Department(db.Model):
+    """Academic Department managed by Admins for grouping Teachers, Students, and Subjects."""
+    __tablename__ = 'department'
+
+    id = db.Column(db.Integer, primary_key=True)
+    name_en = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    name_ku = db.Column(db.String(100), nullable=True)
+    description_en = db.Column(db.Text, nullable=True)
+    description_ku = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def display_name(self, lang='en'):
+        ku = (self.name_ku or '').strip()
+        en = (self.name_en or '').strip()
+        if lang == 'ku':
+            return ku or en
+        return en or ku
+
+    def display_description(self, lang='en'):
+        ku = (self.description_ku or '').strip()
+        en = (self.description_en or '').strip()
+        if lang == 'ku':
+            return ku or en
+        return en or ku
+
+    def __repr__(self):
+        return f"Department({self.id}: '{self.name_en}')"

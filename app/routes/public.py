@@ -249,10 +249,25 @@ def about():
             ('guest', info_map.get('help_guest')),
         ]
 
+    from app.cms_placeholders import compute_live_placeholder_values, render_cms_placeholders
+    cur_lang = get_locale().language
+    live_vals = compute_live_placeholder_values(lang=cur_lang)
+
+    about_rec = info_map.get('about')
+    raw_about = about_rec.display_content(cur_lang) if about_rec else ''
+    rendered_about_html = render_cms_placeholders(raw_about, allow_all=True, lang=cur_lang, values_cache=live_vals) if raw_about else ''
+
+    rendered_guides = {}
+    for rk, gi in visible_guides:
+        raw_g = gi.display_content(cur_lang) if gi else ''
+        rendered_guides[rk] = render_cms_placeholders(raw_g, allow_all=True, lang=cur_lang, values_cache=live_vals) if raw_g else ''
+
     return render_template(
         'about.html',
-        info=info_map.get('about'),
+        info=about_rec,
+        rendered_about_html=rendered_about_html,
         visible_guides=visible_guides,
+        rendered_guides=rendered_guides,
         user_role=user_role,
         faqs=faqs,
         active_tab=active_tab
@@ -503,9 +518,32 @@ def view_page(slug, page_id):
             page_id=target_lecture.id,
         ).first()
 
+    from app.cms_placeholders import compute_live_placeholder_values, render_cms_placeholders
+    cur_lang = get_locale().language
+    allow_all_ph = bool(getattr(target_lecture, 'last_edited_by_admin', False))
+    live_vals = compute_live_placeholder_values(subject=target_subject, page=target_lecture, lang=cur_lang)
+    rendered_body_en = render_cms_placeholders(
+        target_lecture.content_body or '',
+        subject=target_subject,
+        page=target_lecture,
+        allow_all=allow_all_ph,
+        lang=cur_lang,
+        values_cache=live_vals,
+    )
+    rendered_body_ku = render_cms_placeholders(
+        target_lecture.content_body_kurdish or '',
+        subject=target_subject,
+        page=target_lecture,
+        allow_all=allow_all_ph,
+        lang=cur_lang,
+        values_cache=live_vals,
+    ) if target_lecture.content_body_kurdish else ''
+
     return render_template(
         'page.html',
         page=target_lecture,
+        rendered_body_en=rendered_body_en,
+        rendered_body_ku=rendered_body_ku,
         subject=target_subject,
         visible_teachers=visible_teachers,
         has_quiz=specific_questions_exist,

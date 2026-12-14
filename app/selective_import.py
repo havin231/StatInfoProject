@@ -1,12 +1,12 @@
 """
-Admin-Only Selective CSV / Excel Import Center (v1.0.0).
-Supports all 40 canonical tables with:
+Admin-Only Selective CSV / Excel Import Center (v1.1.0).
+Supports all 41 canonical tables with:
   - Enforced Swap-Only vs Add/Swap policies per table
   - Strict schema, data-type, enum, unique-key, and live Foreign-Key validation
   - Per-column human-readable EN/KU requirements & examples
   - Row-level Old -> New diff computation (Add, Swap Matching/Upsert, Full Table Swap)
   - Mandatory interactive preview & inline spreadsheet editing even when 0 errors occur
-  - Pre-import full 40-CSV backup saved to disk & emailed to Admin (emergency=True) before commit
+  - Pre-import full 41-CSV backup saved to disk & emailed to Admin (emergency=True) before commit
 """
 import csv
 import io
@@ -25,6 +25,7 @@ from app import bcrypt, db
 from app.models import (
     AutomationRule,
     CommentGuest,
+    Department,
     EmailSettings,
     EmailTemplate,
     ExamGuest,
@@ -38,9 +39,16 @@ from app.models import (
     Student,
     Subject,
     SubjectBookmark,
+    TeacherRequest,
     User,
 )
-from app.routes.helpers import generate_student_code, log_admin_audit
+from app.routes.helpers import (
+    cascade_department_rename,
+    generate_student_code,
+    log_admin_audit,
+    sync_student_to_department_teachers,
+    sync_teacher_to_department_students,
+)
 from app.selective_export import (
     EXPORT_CATEGORIES,
     SELECTIVE_EXPORT_TABLES,
@@ -107,6 +115,7 @@ _UNIQUE_KEYS = {
     'weak_topic_mastery': [('Student_Record_ID', 'Question_ID')],
     'lecture_progress': [('Student_Record_ID', 'Page_ID')],
     'subject_bookmarks': [('Student_Record_ID', 'Subject_ID')],
+    'departments': [('Name_EN',)],
 }
 
 # Foreign key header -> dynamic option key + model class
@@ -136,6 +145,7 @@ _FK_HEADER_MAP = {
     'Exam_Guest_ID': ('exam_guests', ExamGuest),
     'Comment_Guest_ID': ('comment_guests', CommentGuest),
     'Parent_ID': ('comments', PageComment),
+    'Department_ID': ('departments', Department),
 }
 
 _ENUM_OPTIONS = {
@@ -194,7 +204,8 @@ _OPTIONAL_HEADERS = {
     'User_ID', 'Error_Message', 'Traceback_Text', 'Admin_Email_Notif_Types', 'Birth_Date',
     'Taker_Birth_Date', 'Author_Birth_Date', 'Taker_Gender', 'Author_Age', 'Gender',
     'Related_Subject_ID', 'Related_Page_ID', 'Related_Question_ID', 'Actor_Type', 'Actor_ID',
-    'Actor_Name', 'Sender_ID', 'Student_ID',
+    'Actor_Name', 'Sender_ID', 'Student_ID', 'Department_ID', 'Custom_Department',
+    'Last_Edited_By_Admin', 'Description_EN',
 }
 
 # Re-tighten non-nullable or strictly required business fields per table
@@ -230,6 +241,7 @@ _REQUIRED_OVERRIDES = {
     'lecture_progress': {'Student_Record_ID', 'Page_ID', 'Subject_ID'},
     'email_queue_jobs': {'Recipient_Email', 'Subject', 'Text_Body'},
     'subject_bookmarks': {'Student_Record_ID', 'Subject_ID'},
+    'departments': {'Name_EN'},
 }
 
 
@@ -385,7 +397,7 @@ def _describe_col(table_key, header, col_type, enum_vals, fk_info, required):
 
 
 def get_import_table_specs():
-    """Return ordered list of all 40 table import specifications."""
+    """Return ordered list of all 41 table import specifications."""
     specs = []
     for t in SELECTIVE_EXPORT_TABLES:
         tkey = t['key']
@@ -411,7 +423,7 @@ IMPORT_SPECS_BY_KEY = {s['key']: s for s in get_import_table_specs()}
 
 
 def build_selective_import_metadata(lang='en'):
-    """Build UI JSON payload containing all 40 tables, groups, column specs, and live FK dropdown options."""
+    """Build UI JSON payload containing all 41 tables, groups, column specs, and live FK dropdown options."""
     try:
         lang = get_locale().language
     except Exception:
@@ -434,6 +446,7 @@ def build_selective_import_metadata(lang='en'):
         'exam_guests': [{'value': str(eg.id), 'label': f"{eg.id}: {eg.taker_name}"} for eg in ExamGuest.query.order_by(ExamGuest.id.asc()).all()],
         'comment_guests': [{'value': str(cg.id), 'label': f"{cg.id}: {cg.author_name}"} for cg in CommentGuest.query.order_by(CommentGuest.id.asc()).all()],
         'comments': [{'value': str(c.id), 'label': f"{c.id}: {c.author_name}"} for c in PageComment.query.order_by(PageComment.id.desc()).limit(100).all()],
+        'departments': [{'value': str(d.id), 'label': f"{d.id}: {d.display_name(lang)}"} for d in Department.query.order_by(Department.name_en.asc()).all()],
     }
 
     return {
@@ -969,7 +982,7 @@ def _apply_parsed_fields(model_obj, table_key, spec, parsed_row, raw_row, is_ins
 
 
 def _send_pre_import_backup_email(admin_user, table_key, zip_name, zip_bytes):
-    """Save pre-import 40-CSV ZIP on disk and email it to the Admin via emergency dispatch."""
+    """Save pre-import 41-CSV ZIP on disk and email it to the Admin via emergency dispatch."""
     backup_dir = os.path.join(current_app.instance_path, 'auto_backups')
     os.makedirs(backup_dir, exist_ok=True)
     ts = datetime.utcnow().strftime('%Y%m%d_%H%M%S')
@@ -1016,7 +1029,7 @@ def _send_pre_import_backup_email(admin_user, table_key, zip_name, zip_bytes):
 
 def commit_selective_import(table_key, mode, rows_list, current_admin_user):
     """
-    Re-validate strictly, save + email full 40-CSV backup to Admin BEFORE mutating,
+    Re-validate strictly, save + email full 41-CSV backup to Admin BEFORE mutating,
     execute Add / Swap Matching / Full Table Swap atomically, and write AdminAuditLog.
     """
     check = validate_and_diff_import(
@@ -1045,33 +1058,61 @@ def commit_selective_import(table_key, mode, rows_list, current_admin_user):
     updated = 0
     deleted = 0
     try:
+        affected_objs = []
         if mode == 'replace':
             if table_key == 'comments':
                 db.session.query(PageComment).update({PageComment.parent_id: None}, synchronize_session=False)
+            elif table_key == 'departments':
+                db.session.query(User).update({User.department_id: None}, synchronize_session=False)
+                db.session.query(Subject).update({Subject.department_id: None}, synchronize_session=False)
+                db.session.query(Student).update({Student.department_id: None}, synchronize_session=False)
+                db.session.query(TeacherRequest).update({TeacherRequest.department_id: None}, synchronize_session=False)
             deleted = db.session.query(model).delete(synchronize_session=False)
             db.session.flush()
             for parsed, raw in zip(parsed_rows, norm_rows):
                 obj = model()
                 _apply_parsed_fields(obj, table_key, spec, parsed, raw, is_insert=True)
                 db.session.add(obj)
+                affected_objs.append(obj)
                 added += 1
         elif mode == 'upsert':
             for parsed, raw in zip(parsed_rows, norm_rows):
                 existing = _find_existing_for_upsert(spec, raw)
                 if existing:
                     _apply_parsed_fields(existing, table_key, spec, parsed, raw, is_insert=False)
+                    affected_objs.append(existing)
                     updated += 1
                 else:
                     obj = model()
                     _apply_parsed_fields(obj, table_key, spec, parsed, raw, is_insert=True)
                     db.session.add(obj)
+                    affected_objs.append(obj)
                     added += 1
         else:  # 'add'
             for parsed, raw in zip(parsed_rows, norm_rows):
                 obj = model()
                 _apply_parsed_fields(obj, table_key, spec, parsed, raw, is_insert=True)
                 db.session.add(obj)
+                affected_objs.append(obj)
                 added += 1
+
+        db.session.flush()
+
+        if table_key == 'departments':
+            for dept_obj in affected_objs:
+                cascade_department_rename(dept_obj)
+        elif table_key == 'students':
+            for st_obj in affected_objs:
+                if getattr(st_obj, 'department_id', None):
+                    dept_obj = Department.query.get(st_obj.department_id)
+                    if dept_obj:
+                        st_obj.department_en = dept_obj.name_en
+                        st_obj.department_ku = dept_obj.name_ku or ''
+                        sync_student_to_department_teachers(st_obj, dept_obj.id, actor_user=current_admin_user)
+        elif table_key == 'users':
+            for usr_obj in affected_objs:
+                if not getattr(usr_obj, 'is_admin', False) and getattr(usr_obj, 'department_id', None):
+                    sync_teacher_to_department_students(usr_obj, usr_obj.department_id)
 
         db.session.flush()
         log_admin_audit(

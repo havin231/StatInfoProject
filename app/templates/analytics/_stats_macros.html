@@ -1,9 +1,9 @@
 {# Shared Analytics Macros for Phase 3 (#5 Question Insights & #14 Trend/Cohort Charts) #}
 
-{% macro render_stats_tab_bar(active_tab, question_count, overview_href, questions_href) %}
+{% macro render_stats_tab_bar(active_tab, question_count, overview_href, questions_href, departments_count=None, departments_href=None) %}
 <ul class="nav nav-tabs mb-4" id="statsMainTabs" role="tablist">
     <li class="nav-item" role="presentation">
-        <a class="nav-link fw-bold {{ 'active' if active_tab != 'questions' else '' }}"
+        <a class="nav-link fw-bold {{ 'active' if active_tab not in ('questions', 'departments') else '' }}"
             href="{{ overview_href }}" onclick="return switchStatsTab(event, 'overview');">
             <i class="fas fa-chart-line me-1"></i>{{ _('Overview & Trends') }}
         </a>
@@ -15,6 +15,15 @@
             <span class="badge bg-primary-subtle text-primary-emphasis border ms-1">{{ question_count }}</span>
         </a>
     </li>
+    {% if departments_href %}
+    <li class="nav-item" role="presentation">
+        <a class="nav-link fw-bold {{ 'active' if active_tab == 'departments' else '' }}"
+            href="{{ departments_href }}" onclick="return switchStatsTab(event, 'departments');">
+            <i class="fas fa-building me-1"></i>{{ _('Departments') }}
+            <span class="badge bg-info-subtle text-info-emphasis border ms-1">{{ departments_count or 0 }}</span>
+        </a>
+    </li>
+    {% endif %}
 </ul>
 {% endmacro %}
 
@@ -353,13 +362,18 @@ function switchStatsTab(evt, tabName) {
     if (evt) evt.preventDefault();
     const ov = document.getElementById('statsOverviewPane');
     const qi = document.getElementById('statsQuestionsPane');
+    const dp = document.getElementById('statsDepartmentsPane');
     if (ov && qi) {
-        ov.classList.toggle('d-none', tabName === 'questions');
+        ov.classList.toggle('d-none', tabName === 'questions' || tabName === 'departments');
         qi.classList.toggle('d-none', tabName !== 'questions');
+        if (dp) dp.classList.toggle('d-none', tabName !== 'departments');
         const links = document.querySelectorAll('#statsMainTabs .nav-link');
         if (links.length >= 2) {
-            links[0].classList.toggle('active', tabName !== 'questions');
+            links[0].classList.toggle('active', tabName !== 'questions' && tabName !== 'departments');
             links[1].classList.toggle('active', tabName === 'questions');
+            if (links.length >= 3) {
+                links[2].classList.toggle('active', tabName === 'departments');
+            }
         }
         const url = new URL(window.location.href);
         url.searchParams.set('tab', tabName);

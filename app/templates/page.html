@@ -61,15 +61,15 @@
                     {% endif %}
                 </div>
 
-                <!-- CONTENT BASED ON GLOBAL LOCALE -->
+                <!-- CONTENT BASED ON GLOBAL LOCALE (v1.1.0 live placeholders resolved) -->
                 {% if cur_lang == 'ku' and page.content_body_kurdish %}
                 <div id="content-display" class="rich-text-content overflow-hidden"
                     style="direction: rtl; text-align: right;">
-                    {{ page.content_body_kurdish | safe }}
+                    {{ (rendered_body_ku if rendered_body_ku is defined and rendered_body_ku else page.content_body_kurdish) | safe }}
                 </div>
                 {% else %}
                 <div id="content-display" class="rich-text-content overflow-hidden">
-                    {{ page.content_body | safe }}
+                    {{ (rendered_body_en if rendered_body_en is defined and rendered_body_en else page.content_body) | safe }}
                 </div>
                 {% endif %}
 

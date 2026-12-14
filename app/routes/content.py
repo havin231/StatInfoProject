@@ -1,7 +1,7 @@
 import json
 import pandas as pd
 from flask import Blueprint, render_template, url_for, flash, redirect, request, abort, jsonify, Response
-from flask_babel import gettext as _
+from flask_babel import gettext as _, get_locale
 from flask_login import login_required, current_user
 import csv
 import io
@@ -11,7 +11,7 @@ from app.models import (
     User, Subject, Page, Question, Resource, ExamResult,
     SystemCommand, SubjectTeacher, AdminNotification, PageComment, TeacherNotification,
     PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
-    GuestAccount, Student, StudentTeacher,
+    GuestAccount, Student, StudentTeacher, Department,
     ExamAttemptAnswer, WeakTopicMastery, LectureProgress
 )
 from app.forms import (
@@ -309,13 +309,22 @@ def add_subject():
             if not selected_ids:
                 selected_ids = [primary_tid]
 
+            raw_dept_id = _safe_optional_int(request.form.get('department_id'))
+            if raw_dept_id and not db.session.get(Department, raw_dept_id):
+                raw_dept_id = None
+            if not raw_dept_id:
+                prim_user = db.session.get(User, selected_ids[0])
+                if prim_user and prim_user.department_id:
+                    raw_dept_id = prim_user.department_id
+
             new_subj = Subject(
                 name=form.name.data,
                 name_kurdish=form.name_kurdish.data,
                 slug=form.slug.data,
                 description=form.description.data,
                 description_kurdish=form.description_kurdish.data,
-                teacher_id=selected_ids[0]
+                teacher_id=selected_ids[0],
+                department_id=raw_dept_id,
             )
             try:
                 db.session.add(new_subj)
@@ -351,6 +360,7 @@ def edit_subject(subject_id):
         abort(403)
 
     form = SubjectForm(obj=subj_record)
+    departments = Department.query.order_by(Department.name_en.asc()).all()
 
     # Restrict dropdown based on role
     if current_user.is_admin:
@@ -365,13 +375,17 @@ def edit_subject(subject_id):
         ).first()
         if duplicate_slug:
             flash(_('Error: The URL Slug must be unique across all subjects.'), 'danger')
-            return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record)
+            return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record, departments=departments)
 
         subj_record.name = form.name.data
         subj_record.name_kurdish = form.name_kurdish.data
         subj_record.slug = form.slug.data
         subj_record.description = form.description.data
         subj_record.description_kurdish = form.description_kurdish.data
+
+        if current_user.is_admin and 'department_id' in request.form:
+            raw_did = _safe_optional_int(request.form.get('department_id'))
+            subj_record.department_id = raw_did if (raw_did and db.session.get(Department, raw_did)) else None
 
         if current_user.is_admin and form.teacher_id.data:
             new_primary_tid = form.teacher_id.data
@@ -395,7 +409,7 @@ def edit_subject(subject_id):
         flash(_('Subject information updated.'), 'success')
         return redirect(url_for('teacher.teacher_dashboard'))
 
-    return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record)
+    return render_template('teacher/builder.html', form=form, title=_("Edit Subject Details"), subject=subj_record, departments=departments)
 
 
 @content.route('/teacher/delete/subject/<int:subject_id>', methods=['POST'])
@@ -500,6 +514,7 @@ def builder_info():
             title_kurdish=form.title_kurdish.data,
             content_body=form.content_body.data,
             content_body_kurdish=form.content_body_kurdish.data,
+            last_edited_by_admin=bool(current_user.is_admin),
             subject_id=subj_record.id
         )
         db.session.add(new_page_record)
@@ -524,7 +539,14 @@ def builder_info():
         flash(_('Lecture content published.'), 'success')
         return redirect(url_for('teacher.teacher_dashboard'))
 
-    return render_template('teacher/builder.html', form=form, title=_("Create New Lecture"), subject=subj_record)
+    from app.cms_placeholders import build_tinymce_helper_context
+    helper_ctx = build_tinymce_helper_context(
+        is_admin=bool(current_user.is_admin),
+        subject=subj_record,
+        page=None,
+        lang=get_locale().language,
+    )
+    return render_template('teacher/builder.html', form=form, title=_("Create New Lecture"), subject=subj_record, helper_ctx=helper_ctx)
 
 
 @content.route('/teacher/edit/page/<int:page_id>', methods=['GET', 'POST'])
@@ -547,6 +569,7 @@ def edit_page(page_id):
         target_page.title_kurdish = form.title_kurdish.data
         target_page.content_body = form.content_body.data
         target_page.content_body_kurdish = form.content_body_kurdish.data
+        target_page.last_edited_by_admin = bool(current_user.is_admin)
         edited_notif = None
         if not current_user.is_admin:
             edited_notif = AdminNotification(
@@ -567,13 +590,21 @@ def edit_page(page_id):
         flash(_('Changes saved.'), 'success')
         return redirect(url_for('public.subject_detail', slug=target_page.subject.slug))
 
+    from app.cms_placeholders import build_tinymce_helper_context
+    helper_ctx = build_tinymce_helper_context(
+        is_admin=bool(current_user.is_admin),
+        subject=target_page.subject,
+        page=target_page,
+        lang=get_locale().language,
+    )
     return render_template(
         'teacher/builder.html',
         form=form,
         title=_("Edit Lecture Content"),
         subject=target_page.subject,
         page=target_page,
-        resource_form=res_form_instance
+        resource_form=res_form_instance,
+        helper_ctx=helper_ctx,
     )
 
 

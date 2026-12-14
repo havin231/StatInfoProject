@@ -84,6 +84,13 @@
                         </div>
                     </div>
 
+                    <!-- 2-TAB TINYMCE HELPER CARD: LIVE PLACEHOLDERS + TEACHER HELP GUIDE -->
+                    {% set card_uid = 'lecHelper' %}
+                    {% set target_en_id = 'content_body' %}
+                    {% set target_ku_id = 'content_body_kurdish' %}
+                    {% set tab_ku_btn_id = 'lecTabKuBtn' %}
+                    {% include 'partials/_tinymce_helper_card.html' %}
+
                     <ul class="nav nav-pills nav-fill mb-3 p-1 rounded border bg-body-tertiary" id="lecTabNav" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link {{ 'active' if cur_lang != 'ku' else '' }} fw-bold" id="lecTabEnBtn"
@@ -345,6 +352,17 @@
                             <label class="form-label small fw-bold">{{ _('URL Slug (Unique)') }}</label>
                             {{ form.slug(class="form-control font-monospace") }}
                         </div>
+                        {% if current_user.is_admin %}
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Department (Optional)') }}</label>
+                            <select name="department_id" class="form-select">
+                                <option value="">{{ _('None / Auto') }}</option>
+                                {% for d in departments|default([]) %}
+                                <option value="{{ d.id }}" {% if subject and subject.department_id == d.id %}selected{% endif %}>{{ d.display_name(cur_lang) }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
                         <div class="col-12">
                             <label class="form-label small fw-bold">{{ _('Subject Description') }}</label>
                             {{ form.description(class="form-control", rows="3") }}

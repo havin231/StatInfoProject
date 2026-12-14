@@ -15,6 +15,7 @@ from app.models import (
     AdminNotification,
     AutomationRule,
     CommentGuest,
+    Department,
     EmailLog,
     EmailQueueJob,
     EmailSenderAccount,
@@ -185,8 +186,11 @@ SELECTIVE_EXPORT_TABLES = [
             ('Profile_Show_Bio', _b('profile_show_bio', True)),
             ('Profile_Show_Age', _b('profile_show_age', True)),
             ('Profile_Show_Gender', _b('profile_show_gender', True)),
+            ('Department_ID', _id_or_empty('department_id')),
         ],
         'filter_specs': [
+            {'key': 'department_id', 'label_en': 'Department', 'label_ku': 'بەش', 'type': 'select_dynamic',
+             'dynamic_key': 'department', 'predicate': lambda val: _flt_id_attr('department_id', val)},
             {'key': 'role', 'label_en': 'Role', 'label_ku': 'ڕۆڵ', 'type': 'select',
              'options': [('admin', 'Admins Only / تەنها بەڕێوەبەر'), ('teacher', 'Teachers Only / تەنها مامۆستا')],
              'predicate': lambda val: (lambda u: bool(u.is_admin) is (val == 'admin'))},
@@ -225,6 +229,7 @@ SELECTIVE_EXPORT_TABLES = [
             ('Description', _g('description')),
             ('Description_KU', _g('description_kurdish')),
             ('Teacher_ID', _g('teacher_id')),
+            ('Department_ID', _id_or_empty('department_id')),
             ('Is_Public', _b('is_public')),
             ('Exam_Student_Only', _b('exam_student_only')),
             ('Exam_Shuffle_Questions', _b('exam_shuffle_questions')),
@@ -234,6 +239,8 @@ SELECTIVE_EXPORT_TABLES = [
         'filter_specs': [
             {'key': 'teacher_id', 'label_en': 'Owner Teacher', 'label_ku': 'مامۆستای خاوەن', 'type': 'teacher',
              'predicate': lambda val: _flt_id_attr('teacher_id', val)},
+            {'key': 'department_id', 'label_en': 'Department', 'label_ku': 'بەش', 'type': 'select_dynamic',
+             'dynamic_key': 'department', 'predicate': lambda val: _flt_id_attr('department_id', val)},
             {'key': 'is_public', 'label_en': 'Public Visibility', 'label_ku': 'بینینی گشتی', 'type': 'bool',
              'predicate': lambda val: _flt_bool_attr('is_public', val)},
             {'key': 'exam_student_only', 'label_en': 'Student-Only Exam', 'label_ku': 'تاقیکردنەوەی تایبەت بە قوتابی', 'type': 'bool',
@@ -291,6 +298,7 @@ SELECTIVE_EXPORT_TABLES = [
             ('Quiz_Shuffle_Questions', _b('quiz_shuffle_questions')),
             ('Quiz_Shuffle_Options', _b('quiz_shuffle_options')),
             ('Quiz_Question_Limit', _id_or_empty('quiz_question_limit')),
+            ('Last_Edited_By_Admin', _b('last_edited_by_admin')),
         ],
         'filter_specs': [
             {'key': 'subject_id', 'label_en': 'Subject', 'label_ku': 'بابەت', 'type': 'subject',
@@ -452,6 +460,7 @@ SELECTIVE_EXPORT_TABLES = [
             ('Portal_Code', _g('portal_code')),
             ('Birth_Date', _d_col('birth_date')),
             ('Gender', _g('gender')),
+            ('Department_ID', _id_or_empty('department_id')),
             ('Department_EN', _g('department_en')),
             ('Department_KU', _g('department_ku')),
             ('Is_Student', _b('is_student', True)),
@@ -463,6 +472,8 @@ SELECTIVE_EXPORT_TABLES = [
             ('Created_At', _dt_col('created_at')),
         ],
         'filter_specs': [
+            {'key': 'department_id', 'label_en': 'Official Department', 'label_ku': 'بەشی فەرمی', 'type': 'select_dynamic',
+             'dynamic_key': 'department', 'predicate': lambda val: _flt_id_attr('department_id', val)},
             {'key': 'account_kind', 'label_en': 'Account Type', 'label_ku': 'جۆری هەژمار', 'type': 'select',
              'options': [('student', 'Official Students Only'), ('guest', 'Guests Only')],
              'predicate': lambda val: (lambda s: bool(s.is_student) is (val == 'student'))},
@@ -629,6 +640,8 @@ SELECTIVE_EXPORT_TABLES = [
             ('Bio_KU', _g('bio_ku')),
             ('Reason', _g('reason')),
             ('Reason_KU', _g('reason_ku')),
+            ('Department_ID', _id_or_empty('department_id')),
+            ('Custom_Department', _g('custom_department')),
             ('Status', _g('status')),
             ('Reviewed_By_ID', _id_or_empty('reviewed_by_id')),
             ('Reviewed_At', _dt_col('reviewed_at')),
@@ -1474,6 +1487,29 @@ SELECTIVE_EXPORT_TABLES = [
              'dynamic_key': 'teachers', 'predicate': lambda val: _flt_id_attr('locked_by_teacher_id', val)},
         ],
     },
+    # 41. Departments
+    {
+        'key': 'departments',
+        'filename': '41_departments.csv',
+        'category': 'people',
+        'label_en': 'Academic Departments',
+        'label_ku': 'بەشە ئەکادیمییەکان',
+        'model': Department,
+        'date_attr': 'created_at',
+        'search_attrs': ('name_en', 'name_ku', 'description_en', 'description_ku'),
+        'columns': [
+            ('ID', _g('id')),
+            ('Name_EN', _g('name_en')),
+            ('Name_KU', _g('name_ku')),
+            ('Description_EN', _g('description_en')),
+            ('Description_KU', _g('description_ku')),
+            ('Created_At', _dt_col('created_at')),
+        ],
+        'filter_specs': [
+            {'key': 'missing_ku', 'label_en': 'Missing Kurdish Name', 'label_ku': 'بێ ناوی کوردی', 'type': 'bool',
+             'predicate': lambda val: (lambda d: (not (d.name_ku or '').strip()) if str(val).lower() == 'true' else bool((d.name_ku or '').strip()))},
+        ],
+    },
 ]
 
 TABLES_BY_KEY = {spec['key']: spec for spec in SELECTIVE_EXPORT_TABLES}
@@ -1722,6 +1758,10 @@ def build_selective_export_metadata(lang='en'):
         {'value': str(pe.id), 'label': pe.display_title(lang)}
         for pe in PrivateExam.query.order_by(PrivateExam.id.desc()).all()
     ]
+    dept_opts = [
+        {'value': str(d.id), 'label': d.display_name(lang)}
+        for d in Department.query.order_by(Department.name_en.asc()).all()
+    ]
 
     dynamic_options = {
         'subject': subjects_opts,
@@ -1729,6 +1769,7 @@ def build_selective_export_metadata(lang='en'):
         'student': students_opts,
         'page': pages_opts,
         'private_exam': priv_opts,
+        'department': dept_opts,
     }
 
     tables_meta = []

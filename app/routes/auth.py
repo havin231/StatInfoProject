@@ -7,7 +7,7 @@ from flask_login import login_user, current_user, logout_user
 
 from sqlalchemy import func
 from app import db, bcrypt, limiter
-from app.models import User, TeacherRequest, AdminNotification, PasswordResetToken
+from app.models import User, TeacherRequest, AdminNotification, PasswordResetToken, Department
 from app.forms import LoginForm, TeacherRequestForm, ForgotPasswordForm, ResetPasswordForm
 from app.email_service import (
     validate_real_email, verify_email_otp, mirror_admin_notification_emails,
@@ -36,9 +36,16 @@ def login():
 
     if form.validate_on_submit():
         clean_email = (form.email.data or '').strip().lower()
-        user_record = User.query.filter_by(email=clean_email).first() or User.query.filter_by(email=form.email.data).first()
+        user_record = User.query.filter(func.lower(func.trim(User.email)) == clean_email).first()
 
-        if user_record and bcrypt.check_password_hash(user_record.password_hash, form.password.data):
+        pw_matches = False
+        if user_record and user_record.password_hash:
+            try:
+                pw_matches = bcrypt.check_password_hash(user_record.password_hash, form.password.data)
+            except (ValueError, TypeError):
+                pw_matches = False
+
+        if user_record and pw_matches:
             login_user(user_record, remember=form.remember.data)
             log_security_event('login_success', user_record.username, user_record.email, 'Staff portal login')
             flash(_('Logged in successfully.'), 'success')
@@ -173,6 +180,7 @@ def teacher_apply():
         return redirect(url_for('teacher.teacher_dashboard'))
 
     form = TeacherRequestForm()
+    departments = Department.query.order_by(Department.name_en.asc()).all()
     if form.validate_on_submit():
         name_en = form.name_en.data.strip()
         name_ku = form.name_ku.data.strip()
@@ -180,20 +188,44 @@ def teacher_apply():
         email_ok, email, email_err = validate_real_email(form.email.data)
         if not email_ok:
             flash(email_err, 'danger')
-            return render_template('teacher_apply.html', form=form)
+            return render_template('teacher_apply.html', form=form, departments=departments)
 
         if User.query.filter(func.lower(User.email) == email.lower()).first() or TeacherRequest.query.filter(func.lower(TeacherRequest.email) == email.lower(), TeacherRequest.status == 'pending').first():
             flash(_('An account or pending application with this email already exists.'), 'danger')
-            return render_template('teacher_apply.html', form=form)
+            return render_template('teacher_apply.html', form=form, departments=departments)
 
         if User.query.filter_by(username=name_en).first() or TeacherRequest.query.filter_by(name_en=name_en, status='pending').first():
             flash(_('An account or pending application with this English name already exists.'), 'danger')
-            return render_template('teacher_apply.html', form=form)
+            return render_template('teacher_apply.html', form=form, departments=departments)
+
+        dept_choice = (request.form.get('department_choice') or '').strip()
+        custom_dept = (request.form.get('custom_department') or '').strip()[:100]
+        chosen_dept_id = None
+        chosen_custom_dept = None
+        if 'department_choice' in request.form:
+            if dept_choice == '__other__':
+                if not custom_dept:
+                    flash(_('Please type your department name when selecting Other.'), 'danger')
+                    return render_template('teacher_apply.html', form=form, departments=departments)
+                chosen_custom_dept = custom_dept
+            elif dept_choice:
+                try:
+                    d_id = int(dept_choice)
+                except ValueError:
+                    d_id = 0
+                d_obj = db.session.get(Department, d_id) if d_id else None
+                if not d_obj:
+                    flash(_('Please select a valid department or choose Other.'), 'danger')
+                    return render_template('teacher_apply.html', form=form, departments=departments)
+                chosen_dept_id = d_obj.id
+            else:
+                flash(_('Please select a department or choose Other.'), 'danger')
+                return render_template('teacher_apply.html', form=form, departments=departments)
 
         otp_ok, otp_err = verify_email_otp(email, request.form.get('email_otp'), 'teacher_apply')
         if not otp_ok:
             flash(otp_err, 'danger')
-            return render_template('teacher_apply.html', form=form)
+            return render_template('teacher_apply.html', form=form, departments=departments)
 
         pw_hash = bcrypt.generate_password_hash(form.password.data).decode('utf-8')
         req = TeacherRequest(
@@ -207,18 +239,21 @@ def teacher_apply():
             bio_ku=form.bio_ku.data.strip() if form.bio_ku.data else None,
             reason=form.reason.data.strip(),
             reason_ku=form.reason_ku.data.strip() if form.reason_ku.data else None,
+            department_id=chosen_dept_id,
+            custom_department=chosen_custom_dept,
             status='pending'
         )
         try:
             db.session.add(req)
             db.session.flush()
             ku_reason_line = f"\nPurpose (KU): {req.reason_ku}" if req.reason_ku else ''
+            dept_label = req.department.name_en if req.department else (f"Other: {req.custom_department}" if req.custom_department else '-')
             notif = AdminNotification(
                 notification_type='teacher_request',
                 title=f"New Teacher Signup Request: {name_en} ({name_ku})",
                 message=(
                     f"Name: {name_en} / {name_ku} | Email: {email}\n"
-                    f"Gender: {form.gender.data} | Born: {form.birth_date.data.strftime('%Y-%m-%d')}\n"
+                    f"Department: {dept_label} | Gender: {form.gender.data} | Born: {form.birth_date.data.strftime('%Y-%m-%d')}\n"
                     f"Reason: {req.reason}{ku_reason_line}"
                 ),
                 actor_type='applicant',
@@ -246,4 +281,4 @@ def teacher_apply():
             current_app.logger.exception('Teacher application submission failed')
             flash(_('Error submitting application. Please try again later.'), 'danger')
 
-    return render_template('teacher_apply.html', form=form)
+    return render_template('teacher_apply.html', form=form, departments=departments)

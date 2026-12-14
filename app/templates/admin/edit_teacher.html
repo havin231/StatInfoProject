@@ -12,6 +12,16 @@
             </div>
 
             <div class="card-body p-4">
+                {% if form.errors %}
+                <div class="alert alert-danger small mb-4">
+                    <strong><i class="fas fa-exclamation-triangle me-1"></i>{{ _('Could not save changes:') }}</strong>
+                    <ul class="mb-0 mt-1">
+                        {% for field, errs in form.errors.items() %}
+                            {% for err in errs %}<li>{{ field }}: {{ err }}</li>{% endfor %}
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
                 <form method="POST" action="">
                     {{ form.hidden_tag() }}
                     <input type="hidden" name="email_prefs_submitted" value="1">
@@ -41,13 +51,22 @@
                     </div>
 
                     <div class="row g-3 mb-3">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             {{ form.gender.label(class="form-label small fw-bold text-muted") }}
                             {{ form.gender(class="form-select") }}
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             {{ form.birth_date.label(class="form-label small fw-bold text-muted") }}
                             {{ form.birth_date(class="form-control", type="date") }}
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">{{ _('Department') }}</label>
+                            <select name="department_id" class="form-select">
+                                <option value="">{{ _('None / Unassigned') }}</option>
+                                {% for d in departments|default([]) %}
+                                <option value="{{ d.id }}" {% if teacher.department_id == d.id %}selected{% endif %}>{{ d.display_name(get_locale().language) }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                     </div>
 
@@ -65,7 +84,11 @@
                     <!-- Password Reset -->
                     <div class="mb-4">
                         {{ form.password.label(class="form-label small fw-bold text-muted") }}
-                        {{ form.password(class="form-control", placeholder=_('Leave empty to keep current password')) }}
+                        {{ form.password(class="form-control" ~ (" is-invalid" if form.password.errors else ""), autocomplete="new-password", placeholder=_('Leave empty to keep current password')) }}
+                        {% if form.password.errors %}
+                        <div class="invalid-feedback">{{ form.password.errors[0] }}</div>
+                        {% endif %}
+                        <div class="form-text small text-muted">{{ _('Leave blank to keep the current password, or enter at least 6 characters to set a new password.') }}</div>
                     </div>
 
                     <!--

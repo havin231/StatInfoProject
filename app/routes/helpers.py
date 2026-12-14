@@ -652,3 +652,128 @@ def collect_system_health():
         'alerts': alerts,
         'overall_ok': db_ok and not alerts,
     }
+
+
+def _public_subjects_for_teachers(teacher_ids):
+    """Return all public Subject objects owned or co-taught by any teacher in `teacher_ids`."""
+    if not teacher_ids:
+        return []
+    from app.models import Subject, SubjectTeacher
+    tset = set(teacher_ids)
+    co_sids = {
+        r[0] for r in SubjectTeacher.query.with_entities(SubjectTeacher.subject_id)
+        .filter(SubjectTeacher.teacher_id.in_(list(tset))).all()
+    }
+    return Subject.query.filter(
+        Subject.is_public.is_(True),
+        (Subject.teacher_id.in_(list(tset))) | (Subject.id.in_(list(co_sids)) if co_sids else False),
+    ).all()
+
+
+def sync_student_to_department_teachers(student_obj, dept_id, actor_user=None):
+    """
+    Link a Student (`is_student=True`) to all Teachers in `dept_id` via StudentTeacher
+    (idempotent — keeps manually added cross-department links) and lock those teachers'
+    public subjects onto the Student's SubjectBookmarks.
+    """
+    if not student_obj or not getattr(student_obj, 'is_student', False) or not dept_id:
+        return []
+    from app import db
+    from app.models import User, StudentTeacher, SubjectBookmark
+
+    dept_teachers = User.query.filter_by(department_id=int(dept_id)).all()
+    if not dept_teachers:
+        return []
+
+    existing_tids = {
+        lk.teacher_id for lk in StudentTeacher.query.filter_by(student_id=student_obj.id).all()
+    }
+    added_teachers = []
+    for t in dept_teachers:
+        if t.id not in existing_tids:
+            db.session.add(StudentTeacher(student_id=student_obj.id, teacher_id=t.id))
+            existing_tids.add(t.id)
+            added_teachers.append(t)
+
+    dept_tids = [t.id for t in dept_teachers]
+    pub_subjects = _public_subjects_for_teachers(dept_tids)
+    if pub_subjects:
+        locker_id = actor_user.id if actor_user else dept_tids[0]
+        existing_bms = {
+            bm.subject_id: bm
+            for bm in SubjectBookmark.query.filter_by(student_record_id=student_obj.id).all()
+        }
+        for subj in pub_subjects:
+            bm = existing_bms.get(subj.id)
+            if bm:
+                bm.is_locked = True
+                if not bm.locked_by_teacher_id:
+                    bm.locked_by_teacher_id = subj.teacher_id or locker_id
+            else:
+                db.session.add(SubjectBookmark(
+                    student_record_id=student_obj.id,
+                    subject_id=subj.id,
+                    is_locked=True,
+                    locked_by_teacher_id=subj.teacher_id or locker_id,
+                ))
+    return added_teachers
+
+
+def sync_teacher_to_department_students(teacher_obj, dept_id):
+    """
+    Link a Teacher to all active Students currently in `dept_id` and lock that
+    teacher's public subjects onto those students.
+    """
+    if not teacher_obj or not dept_id:
+        return 0
+    from app import db
+    from app.models import Student, StudentTeacher, SubjectBookmark
+
+    dept_students = Student.query.filter_by(is_student=True, department_id=int(dept_id)).all()
+    if not dept_students:
+        return 0
+
+    existing_sids = {
+        lk.student_id for lk in StudentTeacher.query.filter_by(teacher_id=teacher_obj.id).all()
+    }
+    pub_subjects = _public_subjects_for_teachers([teacher_obj.id])
+    linked_count = 0
+
+    for stu in dept_students:
+        if stu.id not in existing_sids:
+            db.session.add(StudentTeacher(student_id=stu.id, teacher_id=teacher_obj.id))
+            existing_sids.add(stu.id)
+            linked_count += 1
+        if pub_subjects:
+            existing_bms = {
+                bm.subject_id: bm
+                for bm in SubjectBookmark.query.filter_by(student_record_id=stu.id).all()
+            }
+            for subj in pub_subjects:
+                bm = existing_bms.get(subj.id)
+                if bm:
+                    bm.is_locked = True
+                    if not bm.locked_by_teacher_id:
+                        bm.locked_by_teacher_id = teacher_obj.id
+                else:
+                    db.session.add(SubjectBookmark(
+                        student_record_id=stu.id,
+                        subject_id=subj.id,
+                        is_locked=True,
+                        locked_by_teacher_id=teacher_obj.id,
+                    ))
+    return linked_count
+
+
+def cascade_department_rename(dept_obj):
+    """Keep denormalized Student.department_en / department_ku synced whenever a Department is updated."""
+    if not dept_obj:
+        return 0
+    from app.models import Student
+    return Student.query.filter_by(department_id=dept_obj.id).update(
+        {
+            'department_en': dept_obj.name_en,
+            'department_ku': (dept_obj.name_ku or dept_obj.name_en),
+        },
+        synchronize_session=False,
+    )

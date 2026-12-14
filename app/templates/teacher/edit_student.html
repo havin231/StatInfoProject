@@ -45,14 +45,32 @@
                             {{ form.gender(class="form-select") }}
                         </div>
                     </div>
+                    {% if current_user.is_admin and departments %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">{{ _('Department (Auto-Assigns Teachers)') }}</label>
+                        <select name="department_id" class="form-select"
+                            onchange="const o=this.options[this.selectedIndex]; if(o&&o.value){ document.getElementById('editStuDeptEn').value=o.getAttribute('data-en')||''; document.getElementById('editStuDeptKu').value=o.getAttribute('data-ku')||''; }">
+                            <option value="">{{ _('Custom / None') }}</option>
+                            {% for d in departments %}
+                            <option value="{{ d.id }}" data-en="{{ d.name_en }}" data-ku="{{ d.name_ku or d.name_en }}" {% if student.department_id == d.id %}selected{% endif %}>
+                                {{ d.display_name(get_locale().language) }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% elif not current_user.is_admin and teacher_department %}
+                    <div class="alert alert-primary py-2 px-3 small mb-3">
+                        <i class="fas fa-lock me-1"></i>{{ _('Department Locked to Your Department:') }} <strong>{{ teacher_department.display_name(get_locale().language) }}</strong>
+                    </div>
+                    {% endif %}
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6">
                             <label class="form-label small fw-bold">{{ _('Department (English)') }}</label>
-                            {{ form.department_en(class="form-control") }}
+                            {{ form.department_en(id="editStuDeptEn", class="form-control") }}
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label small fw-bold">{{ _('Department (Kurdish)') }}</label>
-                            {{ form.department_ku(class="form-control", dir="rtl") }}
+                            {{ form.department_ku(id="editStuDeptKu", class="form-control", dir="rtl") }}
                         </div>
                     </div>
                     <div class="row g-3 mb-4">

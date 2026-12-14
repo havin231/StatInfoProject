@@ -28,7 +28,7 @@ from app.models import (
     EmailSenderAccount, PasswordResetToken, ErrorReport, SecurityLog,
     PortalAccessToken, PortalNotification, UserFeedback, AutomationRule,
     AdminAuditLog, ExamAttemptAnswer, WeakTopicMastery, LectureProgress, EmailQueueJob,
-    SubjectBookmark
+    SubjectBookmark, Department
 )
 from app.forms import (
     InfoPageForm, FaqForm, RestoreBackupForm, WipeCleanForm, AutoBackupSettingsForm
@@ -669,6 +669,144 @@ def teacher_stats():
     )
 
 
+def _compute_department_stats(selected_dept_id=None, lang='en'):
+    """Compute per-Department KPIs and (optionally) detailed Teacher/Subject/Student breakdown for selected_dept_id."""
+    departments = Department.query.order_by(Department.name_en.asc()).all()
+    all_rows = []
+    selected_detail = None
+
+    for d in departments:
+        teachers = User.query.filter_by(department_id=d.id).order_by(User.username.asc()).all()
+        t_ids = [t.id for t in teachers]
+        students = Student.query.filter_by(is_student=True, department_id=d.id).order_by(Student.name_en.asc()).all()
+        s_ids = [s.id for s in students]
+
+        co_sub_ids = {
+            r[0] for r in SubjectTeacher.query.with_entities(SubjectTeacher.subject_id)
+            .filter(SubjectTeacher.teacher_id.in_(t_ids)).all()
+        } if t_ids else set()
+        subjects = Subject.query.filter(
+            (Subject.department_id == d.id)
+            | (Subject.teacher_id.in_(t_ids) if t_ids else False)
+            | (Subject.id.in_(list(co_sub_ids)) if co_sub_ids else False)
+        ).order_by(Subject.name.asc()).all()
+        sub_ids = [sub.id for sub in subjects]
+
+        lectures_count = Page.query.filter(Page.subject_id.in_(sub_ids)).count() if sub_ids else 0
+
+        if s_ids:
+            results = ExamResult.query.filter(ExamResult.student_record_id.in_(s_ids)).all()
+        elif sub_ids:
+            results = ExamResult.query.filter(ExamResult.subject_id.in_(sub_ids)).all()
+        else:
+            results = []
+
+        att_cnt = len(results)
+        avg_sc = round(sum(r.score for r in results) / att_cnt, 1) if att_cnt else 0.0
+        pass_cnt = sum(1 for r in results if r.score >= 50)
+        pass_rt = round((pass_cnt / att_cnt) * 100.0, 1) if att_cnt else 0.0
+
+        lp_completed = LectureProgress.query.filter(
+            LectureProgress.student_record_id.in_(s_ids),
+            LectureProgress.is_completed.is_(True),
+        ).count() if s_ids else 0
+        lp_bookmarked = LectureProgress.query.filter(
+            LectureProgress.student_record_id.in_(s_ids),
+            LectureProgress.is_bookmarked.is_(True),
+        ).count() if s_ids else 0
+        weak_pending = WeakTopicMastery.query.filter(
+            WeakTopicMastery.student_record_id.in_(s_ids),
+            WeakTopicMastery.is_mastered.is_(False),
+        ).count() if s_ids else 0
+        weak_mastered = WeakTopicMastery.query.filter(
+            WeakTopicMastery.student_record_id.in_(s_ids),
+            WeakTopicMastery.is_mastered.is_(True),
+        ).count() if s_ids else 0
+
+        summary = {
+            'dept': d,
+            'teachers_count': len(teachers),
+            'students_count': len(students),
+            'subjects_count': len(subjects),
+            'lectures_count': lectures_count,
+            'attempts_count': att_cnt,
+            'avg_score': avg_sc,
+            'pass_rate': pass_rt,
+            'completed_lectures': lp_completed,
+            'bookmarked_lectures': lp_bookmarked,
+            'weak_pending': weak_pending,
+            'weak_mastered': weak_mastered,
+        }
+        all_rows.append(summary)
+
+        if selected_dept_id and d.id == selected_dept_id:
+            t_detail = []
+            for t in teachers:
+                t_co = {
+                    r[0] for r in SubjectTeacher.query.with_entities(SubjectTeacher.subject_id)
+                    .filter_by(teacher_id=t.id).all()
+                }
+                t_subs = Subject.query.filter(
+                    (Subject.teacher_id == t.id) | (Subject.id.in_(list(t_co)) if t_co else False)
+                ).count()
+                t_detail.append({'teacher': t, 'subjects_count': t_subs})
+
+            sub_detail = []
+            for sub in subjects:
+                sub_lecs = Page.query.filter_by(subject_id=sub.id).count()
+                sub_res = [r for r in results if r.subject_id == sub.id] if s_ids else ExamResult.query.filter_by(subject_id=sub.id).all()
+                sr_cnt = len(sub_res)
+                sr_avg = round(sum(r.score for r in sub_res) / sr_cnt, 1) if sr_cnt else 0.0
+                sr_pass = round((sum(1 for r in sub_res if r.score >= 50) / sr_cnt) * 100.0, 1) if sr_cnt else 0.0
+                sub_detail.append({
+                    'subject': sub,
+                    'lectures_count': sub_lecs,
+                    'attempts': sr_cnt,
+                    'avg_score': sr_avg,
+                    'pass_rate': sr_pass,
+                })
+
+            stu_detail = []
+            lp_by_stu = {}
+            if s_ids:
+                for lp in LectureProgress.query.filter(LectureProgress.student_record_id.in_(s_ids)).all():
+                    b = lp_by_stu.setdefault(lp.student_record_id, [0, 0])
+                    if lp.is_completed:
+                        b[0] += 1
+                    if lp.is_bookmarked:
+                        b[1] += 1
+            weak_by_stu = {}
+            if s_ids:
+                for wm in WeakTopicMastery.query.filter(
+                    WeakTopicMastery.student_record_id.in_(s_ids),
+                    WeakTopicMastery.is_mastered.is_(False),
+                ).all():
+                    weak_by_stu[wm.student_record_id] = weak_by_stu.get(wm.student_record_id, 0) + 1
+
+            for stu in students:
+                stu_res = [r for r in results if r.student_record_id == stu.id]
+                sc = len(stu_res)
+                s_avg = round(sum(r.score for r in stu_res) / sc, 1) if sc else 0.0
+                lc_cnt, lb_cnt = lp_by_stu.get(stu.id, [0, 0])
+                stu_detail.append({
+                    'student': stu,
+                    'attempts': sc,
+                    'avg_score': s_avg,
+                    'completed': lc_cnt,
+                    'bookmarked': lb_cnt,
+                    'weak_active': weak_by_stu.get(stu.id, 0),
+                })
+
+            selected_detail = {
+                'summary': summary,
+                'teachers': t_detail,
+                'subjects': sub_detail,
+                'students': stu_detail,
+            }
+
+    return all_rows, selected_detail
+
+
 def _filtered_admin_results_and_context():
     lang = get_locale().language
     all_subjects = Subject.query.order_by(Subject.name.asc()).all()
@@ -741,8 +879,12 @@ def _filtered_admin_results_and_context():
     learning_stats = _compute_learning_and_weak_stats(active_ids, lang, include_student_details=True)
 
     active_tab = (request.args.get('tab') or 'overview').strip().lower()
-    if active_tab not in ('overview', 'questions'):
+    if active_tab not in ('overview', 'questions', 'departments'):
         active_tab = 'overview'
+    dept_stats_id = request.args.get('dept_stats_id', type=int)
+    department_stats_rows, selected_dept_detail = _compute_department_stats(
+        selected_dept_id=dept_stats_id, lang=lang
+    )
     granularity = request.args.get('granularity', 'weekly')
     q_subject_id = request.args.get('q_subject_id', type=int)
     q_page_id = request.args.get('q_page_id', type=int)
@@ -778,6 +920,9 @@ def _filtered_admin_results_and_context():
         'results': filtered_results,
         'student_rows': student_rows,
         'dept_stats': dept_stats,
+        'department_stats_rows': department_stats_rows,
+        'dept_stats_id': dept_stats_id,
+        'selected_dept_detail': selected_dept_detail,
         'active_tab': active_tab,
         **payload,
         **learning_stats,
@@ -894,13 +1039,99 @@ def export_admin_question_insights():
     )
 
 
+@analytics.route('/admin/stats/departments/export')
+@login_required
+def export_admin_department_stats():
+    """Export all Departments summary OR detailed breakdown for a selected Department as UTF-8-SIG CSV."""
+    if not current_user.is_admin:
+        abort(403)
+
+    dept_stats_id = request.args.get('dept_stats_id', type=int) or request.args.get('department_id', type=int)
+    lang = get_locale().language
+    all_rows, detail = _compute_department_stats(selected_dept_id=dept_stats_id, lang=lang)
+
+    s_obj = io.StringIO()
+    s_obj.write('\ufeff')
+    w = csv.writer(s_obj, quoting=csv.QUOTE_ALL)
+
+    if detail:
+        sd = detail['summary']
+        d = sd['dept']
+        w.writerow([
+            'Section', 'Department_EN', 'Department_KU', 'Name_Or_Title', 'Code_Or_Email',
+            'Secondary', 'Attempts', 'Avg_Score_Pct', 'Pass_Rate_Pct',
+            'Completed_Lectures', 'Bookmarked_Lectures', 'Active_Weak_Topics'
+        ])
+        w.writerow([
+            'Department Summary', d.name_en, d.name_ku or '', d.name_en, f'ID:{d.id}',
+            f"Teachers:{sd['teachers_count']} | Students:{sd['students_count']} | Subjects:{sd['subjects_count']}",
+            sd['attempts_count'], sd['avg_score'], sd['pass_rate'],
+            sd['completed_lectures'], sd['bookmarked_lectures'], sd['weak_pending']
+        ])
+        for tr in detail['teachers']:
+            t = tr['teacher']
+            w.writerow([
+                'Teacher', d.name_en, d.name_ku or '', t.username, t.email,
+                f"Subjects:{tr['subjects_count']}", '', '', '', '', '', ''
+            ])
+        for sr in detail['subjects']:
+            sub = sr['subject']
+            w.writerow([
+                'Subject', d.name_en, d.name_ku or '', sub.name, sub.slug,
+                f"Lectures:{sr['lectures_count']}", sr['attempts'], sr['avg_score'], sr['pass_rate'], '', '', ''
+            ])
+        for strw in detail['students']:
+            st = strw['student']
+            w.writerow([
+                'Student', d.name_en, d.name_ku or '', st.name_en, st.student_code,
+                st.email or '', strw['attempts'], strw['avg_score'], '',
+                strw['completed'], strw['bookmarked'], strw['weak_active']
+            ])
+        log_admin_audit(
+            'department_stats_exported',
+            target_type='department',
+            target_id=d.id,
+            summary=f'Exported detailed CSV analytics for department "{d.name_en}"',
+            commit=True,
+        )
+        fname = f"StatInfo_Dept_{re.sub(r'[^A-Za-z0-9_-]+', '_', d.name_en)}_{datetime.now().strftime('%Y%m%d_%H%M')}.csv"
+    else:
+        w.writerow([
+            'Department_ID', 'Name_EN', 'Name_KU', 'Teachers', 'Students', 'Subjects',
+            'Lectures', 'Attempts', 'Avg_Score_Pct', 'Pass_Rate_Pct',
+            'Completed_Lectures', 'Bookmarked_Lectures', 'Weak_Topics_Active', 'Weak_Topics_Mastered'
+        ])
+        for dr in all_rows:
+            d = dr['dept']
+            w.writerow([
+                d.id, d.name_en, d.name_ku or '',
+                dr['teachers_count'], dr['students_count'], dr['subjects_count'],
+                dr['lectures_count'], dr['attempts_count'], dr['avg_score'],
+                dr['pass_rate'], dr['completed_lectures'], dr['bookmarked_lectures'],
+                dr['weak_pending'], dr['weak_mastered']
+            ])
+        log_admin_audit(
+            'department_stats_exported',
+            target_type='department',
+            summary=f'Exported summary CSV analytics for all {len(all_rows)} departments',
+            commit=True,
+        )
+        fname = f"StatInfo_All_Departments_Stats_{datetime.now().strftime('%Y%m%d_%H%M')}.csv"
+
+    return Response(
+        s_obj.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': f'attachment;filename={fname}'}
+    )
+
+
 # ==============================================================================
 # ZERO-LOSS FULL SYSTEM BACKUP & RESTORE (ALL DOMAIN TABLES / 29 CSV FILES)
 # ==============================================================================
 
 def build_full_backup_zip_bytes():
     """
-    Generate the complete zero-loss 34-CSV ZIP backup strictly in memory.
+    Generate the complete zero-loss 41-CSV ZIP backup strictly in memory.
     Returns (zip_bytes, default_filename).
     """
     binary_stream = io.BytesIO()
@@ -915,7 +1146,7 @@ def build_full_backup_zip_bytes():
         master_zip.writestr(filename, s_obj.getvalue())
 
     with zipfile.ZipFile(binary_stream, 'w', zipfile.ZIP_DEFLATED) as master_zip:
-        # 1. Users (includes v0.9.1 privacy, v0.9.3 email_verified, v0.9.4 notif/digest, v0.9.7 accept_student_messages)
+        # 1. Users (includes v0.9.1 privacy, v0.9.3 email_verified, v0.9.4 notif/digest, v0.9.7 accept_student_messages, v1.1.0 Department_ID)
         write_csv(
             '1_users.csv',
             ['ID', 'Name', 'Name_KU', 'Email', 'Email_Verified', 'Password_Hash', 'Gender', 'Birth_Date', 'Bio', 'Bio_KU',
@@ -923,7 +1154,7 @@ def build_full_backup_zip_bytes():
              'Email_Notifications_Enabled', 'Admin_Email_Notif_Types', 'Email_Digest_Mode',
              'Accept_Student_Messages',
              'Profile_Public', 'Profile_Show_Name', 'Profile_Show_Bio',
-             'Profile_Show_Age', 'Profile_Show_Gender'],
+             'Profile_Show_Age', 'Profile_Show_Gender', 'Department_ID'],
             [[u.id, u.username, u.username_kurdish or '', u.email, bool(u.email_verified), u.password_hash,
               u.gender or '', u.birth_date.isoformat() if u.birth_date else '',
               u.bio or '', u.bio_ku or '', u.is_admin, u.show_name_on_subject, u.preferred_lang or 'en',
@@ -932,7 +1163,8 @@ def build_full_backup_zip_bytes():
               u.email_digest_mode or 'instant',
               bool(getattr(u, 'accept_student_messages', True)),
               bool(u.profile_public), bool(u.profile_show_name), bool(u.profile_show_bio),
-              bool(u.profile_show_age), bool(u.profile_show_gender)]
+              bool(u.profile_show_age), bool(u.profile_show_gender),
+              u.department_id if getattr(u, 'department_id', None) else '']
              for u in User.query.order_by(User.id.asc()).all()]
         )
 
@@ -940,10 +1172,12 @@ def build_full_backup_zip_bytes():
         write_csv(
             '2_subjects.csv',
             ['ID', 'Name', 'Name_KU', 'Slug', 'Description', 'Description_KU',
-             'Teacher_ID', 'Is_Public', 'Exam_Student_Only',
+             'Teacher_ID', 'Department_ID', 'Is_Public', 'Exam_Student_Only',
              'Exam_Shuffle_Questions', 'Exam_Shuffle_Options', 'Exam_Question_Limit'],
             [[s.id, s.name, s.name_kurdish or '', s.slug, s.description or '',
-              s.description_kurdish or '', s.teacher_id, s.is_public, bool(s.exam_student_only),
+              s.description_kurdish or '', s.teacher_id,
+              s.department_id if getattr(s, 'department_id', None) else '',
+              s.is_public, bool(s.exam_student_only),
               bool(getattr(s, 'exam_shuffle_questions', False)),
               bool(getattr(s, 'exam_shuffle_options', False)),
               s.exam_question_limit if getattr(s, 'exam_question_limit', None) else '']
@@ -963,12 +1197,13 @@ def build_full_backup_zip_bytes():
         write_csv(
             '4_pages.csv',
             ['ID', 'Subject_ID', 'Title', 'Title_KU', 'Content_EN', 'Content_KU', 'Quiz_Student_Only',
-             'Quiz_Shuffle_Questions', 'Quiz_Shuffle_Options', 'Quiz_Question_Limit'],
+             'Quiz_Shuffle_Questions', 'Quiz_Shuffle_Options', 'Quiz_Question_Limit', 'Last_Edited_By_Admin'],
             [[p.id, p.subject_id, p.title, p.title_kurdish or '', p.content_body,
               p.content_body_kurdish or '', bool(p.quiz_student_only),
               bool(getattr(p, 'quiz_shuffle_questions', False)),
               bool(getattr(p, 'quiz_shuffle_options', False)),
-              p.quiz_question_limit if getattr(p, 'quiz_question_limit', None) else '']
+              p.quiz_question_limit if getattr(p, 'quiz_question_limit', None) else '',
+              bool(getattr(p, 'last_edited_by_admin', False))]
              for p in Page.query.order_by(Page.id.asc()).all()]
         )
 
@@ -1021,16 +1256,17 @@ def build_full_backup_zip_bytes():
              for r in ExamResult.query.order_by(ExamResult.id.asc()).all()]
         )
 
-        # 8. Students & Unified Guests (v0.9.7 Is_Student, Bio_EN, Bio_KU)
+        # 8. Students & Unified Guests (v0.9.7 Is_Student, Bio_EN, Bio_KU, v1.1.0 Department_ID)
         write_csv(
             '8_students.csv',
             ['ID', 'Name_EN', 'Name_KU', 'Email', 'Email_Verified', 'Email_Notifications_Enabled',
-             'Preferred_Lang', 'Portal_Code', 'Birth_Date', 'Gender', 'Department_EN',
+             'Preferred_Lang', 'Portal_Code', 'Birth_Date', 'Gender', 'Department_ID', 'Department_EN',
              'Department_KU', 'Is_Student', 'Bio_EN', 'Bio_KU',
              'Student_Code', 'Linked_Guest_Account_ID', 'Created_By_ID', 'Created_At'],
             [[s.id, s.name_en, s.name_ku, s.email or '', bool(s.email_verified),
               bool(s.email_notifications_enabled), s.preferred_lang or 'en', s.portal_code or '',
               s.birth_date.isoformat() if s.birth_date else '', s.gender or '',
+              s.department_id if getattr(s, 'department_id', None) else '',
               s.department_en or '', s.department_ku or '', bool(getattr(s, 'is_student', True)),
               s.bio_en or '', s.bio_ku or '', s.student_code,
               s.linked_guest_account_id if s.linked_guest_account_id else '',
@@ -1102,11 +1338,16 @@ def build_full_backup_zip_bytes():
         write_csv(
             '14_teacher_requests.csv',
             ['ID', 'Name_EN', 'Name_KU', 'Email', 'Password_Hash', 'Gender',
-             'Birth_Date', 'Bio', 'Bio_KU', 'Reason', 'Reason_KU', 'Status', 'Reviewed_By_ID',
+             'Birth_Date', 'Bio', 'Bio_KU', 'Reason', 'Reason_KU',
+             'Department_ID', 'Custom_Department',
+             'Status', 'Reviewed_By_ID',
              'Reviewed_At', 'Admin_Note', 'Created_At'],
             [[tr.id, tr.name_en, tr.name_ku, tr.email, tr.password_hash, tr.gender,
               tr.birth_date.isoformat() if tr.birth_date else '', tr.bio or '', tr.bio_ku or '',
-              tr.reason, tr.reason_ku or '', tr.status,
+              tr.reason, tr.reason_ku or '',
+              tr.department_id if getattr(tr, 'department_id', None) else '',
+              tr.custom_department or '',
+              tr.status,
               tr.reviewed_by_id if tr.reviewed_by_id else '',
               tr.reviewed_at.isoformat(sep=' ') if tr.reviewed_at else '',
               tr.admin_note or '',
@@ -1474,6 +1715,15 @@ def build_full_backup_zip_bytes():
              for sb in SubjectBookmark.query.order_by(SubjectBookmark.id.asc()).all()]
         )
 
+        # 41. Departments (v1.1.0 Academic Departments)
+        write_csv(
+            '41_departments.csv',
+            ['ID', 'Name_EN', 'Name_KU', 'Description_EN', 'Description_KU', 'Created_At'],
+            [[d.id, d.name_en, d.name_ku or '', d.description_en or '', d.description_ku or '',
+              d.created_at.isoformat(sep=' ') if d.created_at else '']
+             for d in Department.query.order_by(Department.id.asc()).all()]
+        )
+
     binary_stream.seek(0)
     current_time_str = datetime.utcnow().strftime("%Y_%m_%d_%H%M%S")
     backup_file_name = f"StatInfo_FULL_BACKUP_{current_time_str}.zip"
@@ -1820,7 +2070,7 @@ def selective_import_validate():
 @analytics.route('/admin/import/selective/commit', methods=['POST'])
 @login_required
 def selective_import_commit():
-    """Save & email 40-CSV pre-import backup ZIP to Admin, commit import atomically, and log audit."""
+    """Save & email 41-CSV pre-import backup ZIP to Admin, commit import atomically, and log audit."""
     if not current_user.is_admin:
         abort(403)
     from app.selective_import import commit_selective_import
@@ -1881,6 +2131,8 @@ def _wipe_all_non_user_tables():
     db.session.query(SubjectTeacher).delete()
     db.session.query(Subject).delete()
     db.session.query(TeacherRequest).delete()
+    db.session.query(User).update({User.department_id: None}, synchronize_session=False)
+    db.session.query(Department).delete()
     db.session.query(FooterContactItem).delete()
     db.session.query(FaqItem).delete()
     db.session.query(SiteInfo).delete()
@@ -1931,6 +2183,7 @@ _RESTORE_INSPECT_SPECS = [
     ('38_lecture_progress.csv', 'Lecture Reading Progress', lambda: LectureProgress.query.count()),
     ('39_email_queue_jobs.csv', 'Email Queue Jobs', lambda: EmailQueueJob.query.count()),
     ('40_subject_bookmarks.csv', 'Subject Bookmarks', lambda: SubjectBookmark.query.count()),
+    ('41_departments.csv', 'Departments', lambda: Department.query.count()),
 ]
 
 
@@ -1970,8 +2223,10 @@ def _inspect_backup_zip(zip_bytes):
                     errors.append(_('Missing required archive file: %(name)s', name=req))
 
             csv_count = sum(1 for n in file_list if n.lower().endswith('.csv'))
-            if '40_subject_bookmarks.csv' in file_list:
-                archive_version = '40-CSV (v1.0.0+)'
+            if '41_departments.csv' in file_list:
+                archive_version = '41-CSV (v1.1.0+)'
+            elif '40_subject_bookmarks.csv' in file_list:
+                archive_version = '40-CSV (v1.0.0)'
             elif '39_email_queue_jobs.csv' in file_list:
                 archive_version = '39-CSV (v0.9.14–v0.9.15)'
             elif '38_lecture_progress.csv' in file_list:
@@ -2093,6 +2348,18 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                 _wipe_all_non_user_tables()
                 db.session.flush()
 
+                # A0. Departments FIRST so User, TeacherRequest, Subject & Student department_id FKs resolve
+                for row in stream_csv('41_departments.csv'):
+                    db.session.add(Department(
+                        id=int(row['ID']),
+                        name_en=row['Name_EN'],
+                        name_ku=row.get('Name_KU') or None,
+                        description_en=clean_newlines(row.get('Description_EN', '')) or None,
+                        description_ku=clean_newlines(row.get('Description_KU', '')) or None,
+                        created_at=_parse_dt(row.get('Created_At', ''), default_now=True),
+                    ))
+                db.session.flush()
+
                 # A. Users (Upsert + remove stale users not in backup)
                 restored_uids = {int(r['ID']) for r in user_rows}
                 if restored_uids:
@@ -2131,6 +2398,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                     target.profile_show_bio = (row.get('Profile_Show_Bio', 'True') == 'True')
                     target.profile_show_age = (row.get('Profile_Show_Age', 'True') == 'True')
                     target.profile_show_gender = (row.get('Profile_Show_Gender', 'True') == 'True')
+                    target.department_id = int(row['Department_ID']) if row.get('Department_ID') else None
                     if not existing:
                         db.session.add(target)
                 db.session.flush()
@@ -2149,6 +2417,8 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         bio_ku=row.get('Bio_KU') or None,
                         reason=row['Reason'],
                         reason_ku=row.get('Reason_KU') or None,
+                        department_id=int(row['Department_ID']) if row.get('Department_ID') else None,
+                        custom_department=row.get('Custom_Department') or None,
                         status=row.get('Status') or 'pending',
                         reviewed_by_id=int(row['Reviewed_By_ID']) if row.get('Reviewed_By_ID') else None,
                         reviewed_at=_parse_dt(row.get('Reviewed_At', '')),
@@ -2168,6 +2438,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         description=clean_newlines(row.get('Description', '')),
                         description_kurdish=clean_newlines(row.get('Description_KU', '')) or None,
                         teacher_id=int(row['Teacher_ID']),
+                        department_id=int(row['Department_ID']) if row.get('Department_ID') else None,
                         is_public=(row.get('Is_Public', 'True') == 'True'),
                         exam_student_only=(row.get('Exam_Student_Only', 'False') == 'True'),
                         exam_shuffle_questions=(row.get('Exam_Shuffle_Questions', 'False') == 'True'),
@@ -2228,6 +2499,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         portal_code=row.get('Portal_Code') or None,
                         birth_date=_parse_date(row.get('Birth_Date', '')) or date(2000, 1, 1),
                         gender=row.get('Gender') or 'other',
+                        department_id=int(row['Department_ID']) if row.get('Department_ID') else None,
                         department_en=row.get('Department_EN') or '',
                         department_ku=row.get('Department_KU') or '',
                         is_student=(row.get('Is_Student', 'True') == 'True'),
@@ -2265,6 +2537,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                         quiz_shuffle_questions=(row.get('Quiz_Shuffle_Questions', 'False') == 'True'),
                         quiz_shuffle_options=(row.get('Quiz_Shuffle_Options', 'False') == 'True'),
                         quiz_question_limit=int(_qz_lim) if _qz_lim.isdigit() and int(_qz_lim) > 0 else None,
+                        last_edited_by_admin=(row.get('Last_Edited_By_Admin', 'False') == 'True'),
                     ))
                     if len(batch) >= 50:
                         db.session.add_all(batch)
@@ -2832,7 +3105,7 @@ def _execute_restore_from_zip_bytes(zip_bytes, audit_action='system_restore'):
                 db.session.commit()
                 from app import migrate_legacy_guests_to_unified_records
                 migrate_legacy_guests_to_unified_records()
-                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 40-CSV backup archive.')
+                log_security_event('system_restore', current_user.username, current_user.email, 'Restored full 41-CSV backup archive.')
                 log_admin_audit(
                     audit_action,
                     target_type='system',
@@ -3099,18 +3372,26 @@ SITE_INFO_SECTIONS = {
 @analytics.route('/admin/edit/about', methods=['GET', 'POST'])
 @login_required
 def edit_about():
-    """Unified CMS & Help Manager for About Us, role-based How-to-Use guides, FAQs, and Footer Contacts."""
+    """Unified CMS & Help Manager for About Us, role-based How-to-Use guides, FAQs, Footer Contacts, and Placeholder Permissions."""
     if not current_user.is_admin:
         abort(403)
 
+    from app.cms_placeholders import (
+        CMS_PLACEHOLDER_CATALOG,
+        CATEGORY_LABELS,
+        build_tinymce_helper_context,
+        get_teacher_allowed_placeholders,
+    )
+
     section = (request.form.get('section') or request.args.get('section') or 'about').strip()
-    if section not in SITE_INFO_SECTIONS and section not in ('faq', 'footer'):
+    if section not in SITE_INFO_SECTIONS and section not in ('faq', 'footer', 'placeholders'):
         section = 'about'
 
     faqs = FaqItem.query.order_by(FaqItem.sort_order.asc(), FaqItem.id.asc()).all()
     faq_form = FaqForm()
     footer_items = ensure_default_footer_contacts()
     footer_cfg = get_footer_config()
+    cur_lang = get_locale().language
 
     if section in SITE_INFO_SECTIONS:
         default_en, default_ku = SITE_INFO_SECTIONS[section]
@@ -3147,6 +3428,9 @@ def edit_about():
     else:
         edit_form = InfoPageForm()
 
+    helper_ctx = build_tinymce_helper_context(is_admin=True, lang=cur_lang)
+    teacher_allowed_set = get_teacher_allowed_placeholders()
+
     return render_template(
         'admin/edit_about.html',
         section=section,
@@ -3156,7 +3440,46 @@ def edit_about():
         footer_items=footer_items,
         footer_cfg=footer_cfg,
         contact_type_defaults=CONTACT_TYPE_DEFAULTS,
+        helper_ctx=helper_ctx,
+        placeholder_catalog=CMS_PLACEHOLDER_CATALOG,
+        placeholder_categories=CATEGORY_LABELS,
+        teacher_allowed_set=teacher_allowed_set,
     )
+
+
+@analytics.route('/admin/cms-placeholders/permissions', methods=['POST'])
+@login_required
+def update_cms_placeholder_permissions():
+    """Admin-only: control which TinyMCE live DB placeholders Teachers may see and use."""
+    if not current_user.is_admin:
+        abort(403)
+
+    from app.cms_placeholders import (
+        CANONICAL_SET,
+        DEFAULT_TEACHER_ALLOWED_PLACEHOLDERS,
+        save_teacher_allowed_placeholders,
+    )
+
+    action_mode = (request.form.get('action_mode') or 'save').strip().lower()
+    if action_mode == 'enable_all':
+        chosen = list(CANONICAL_SET)
+    elif action_mode == 'disable_all':
+        chosen = []
+    elif action_mode == 'defaults':
+        chosen = list(DEFAULT_TEACHER_ALLOWED_PLACEHOLDERS)
+    else:
+        chosen = request.form.getlist('teacher_allowed_keys')
+
+    saved = save_teacher_allowed_placeholders(chosen)
+    log_admin_audit(
+        'cms_placeholder_permissions_updated',
+        target_type='site_info',
+        summary=f'Updated teacher TinyMCE placeholder permissions ({len(saved)}/{len(CANONICAL_SET)} enabled)',
+        details={'enabled_keys': saved, 'mode': action_mode},
+    )
+    db.session.commit()
+    flash(_('Teacher placeholder access saved (%(count)d enabled).', count=len(saved)), 'success')
+    return redirect(url_for('analytics.edit_about', section='placeholders'))
 
 
 @analytics.route('/admin/footer/config', methods=['POST'])

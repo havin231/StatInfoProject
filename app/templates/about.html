@@ -49,7 +49,7 @@
                 id="about-pane" role="tabpanel" aria-labelledby="about-tab" tabindex="0">
                 <div class="card shadow-lg border-0 card-accent">
                     <div class="card-body p-4 p-md-5">
-                        {% set about_html = info.display_content(lang) if info else '' %}
+                        {% set about_html = rendered_about_html if rendered_about_html is defined else (info.display_content(lang) if info else '') %}
                         {% if about_html %}
                         <div class="rich-text-content">
                             {{ about_html | safe }}
@@ -112,7 +112,7 @@
                                             {% set role_label = _('Visitor / Guest Guide') %}
                                             {% set role_badge_class = 'bg-secondary' %}
                                         {% endif %}
-                                        {% set guide_html = guide_info.display_content(lang) if guide_info else '' %}
+                                        {% set guide_html = (rendered_guides.get(role_key) if rendered_guides is defined else None) or (guide_info.display_content(lang) if guide_info else '') %}
                                         {% set guide_title = guide_info.display_title(lang) if (guide_info and guide_info.display_title(lang)) else '' %}
 
                                         <div class="{{ 'p-3 p-md-4 rounded border bg-body-tertiary' if user_role == 'admin' else '' }}">

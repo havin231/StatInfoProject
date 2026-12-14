@@ -15,7 +15,7 @@ from app.models import (
     SystemCommand, AdminNotification, PageComment, Subject, Page,
     TeacherRequest, User, EmailSettings, EmailTemplate, EmailLog,
     EmailSenderAccount, ErrorReport, SecurityLog, AutomationRule,
-    AdminAuditLog, EmailQueueJob
+    AdminAuditLog, EmailQueueJob, Department, Student, StudentTeacher, SubjectTeacher
 )
 from app.forms import (
     BulkImportForm, CommandForm, CommentReplyForm,
@@ -35,7 +35,11 @@ from app.automation_engine import (
     RECIPIENT_LABELS, FIELD_METADATA, build_automation_ui_metadata,
     emit_event, ensure_starter_automation_rules, build_draft_rule_from_data
 )
-from app.routes.helpers import log_admin_audit, collect_system_health
+from app.routes.helpers import (
+    log_admin_audit, collect_system_health,
+    sync_student_to_department_teachers, sync_teacher_to_department_students,
+    cascade_department_rename,
+)
 
 admin = Blueprint('admin', __name__)
 
@@ -335,7 +339,8 @@ def admin_teacher_requests():
         TeacherRequest.status.asc(),
         TeacherRequest.created_at.desc()
     ).limit(500).all()
-    return render_template('admin/teacher_requests.html', requests=requests_list)
+    departments = Department.query.order_by(Department.name_en.asc()).all()
+    return render_template('admin/teacher_requests.html', requests=requests_list, departments=departments)
 
 
 @admin.route('/admin/teacher-requests/<int:req_id>/approve', methods=['POST'])
@@ -349,39 +354,74 @@ def approve_teacher_request(req_id):
         flash(_('This application was already approved.'), 'info')
         return redirect(url_for('admin.admin_teacher_requests'))
 
-    if User.query.filter(func.lower(User.email) == (req.email or '').lower()).first():
+    clean_req_email = (req.email or '').strip().lower()
+    if User.query.filter(func.lower(func.trim(User.email)) == clean_req_email).first():
         flash(_('Error: A user with email "%(email)s" already exists.', email=req.email), 'danger')
         return redirect(url_for('admin.admin_teacher_requests'))
     if User.query.filter_by(username=req.name_en).first():
         flash(_('Error: A user named "%(username)s" already exists.', username=req.name_en), 'danger')
         return redirect(url_for('admin.admin_teacher_requests'))
 
-    new_teacher = User(
-        username=req.name_en,
-        username_kurdish=req.name_ku,
-        email=req.email,
-        email_verified=True,
-        password_hash=req.password_hash,
-        gender=req.gender,
-        birth_date=req.birth_date,
-        bio=req.bio,
-        bio_ku=req.bio_ku,
-        is_admin=False
-    )
-    req.status = 'approved'
-    req.reviewed_by_id = current_user.id
-    req.reviewed_at = datetime.utcnow()
-    req.admin_note = (request.form.get('admin_note') or '').strip() or None
+    # Resolve Department (existing choice, Admin override, or auto-created custom department)
+    resolved_dept_id = None
+    raw_override_dept = (request.form.get('department_id') or '').strip()
+    auto_create_flag = (request.form.get('auto_create_department') == '1')
+    created_dept_obj = None
+
+    if raw_override_dept and raw_override_dept not in ('__auto__', '__none__'):
+        try:
+            d_id = int(raw_override_dept)
+            if db.session.get(Department, d_id):
+                resolved_dept_id = d_id
+        except ValueError:
+            resolved_dept_id = None
+    elif (raw_override_dept == '__auto__' or not raw_override_dept) and (req.custom_department or '').strip():
+        custom_name = (req.custom_department or '').strip()[:100]
+        if auto_create_flag or not raw_override_dept:
+            existing_d = Department.query.filter(func.lower(Department.name_en) == custom_name.lower()).first()
+            if existing_d:
+                resolved_dept_id = existing_d.id
+            else:
+                created_dept_obj = Department(name_en=custom_name, name_ku=None)
+                db.session.add(created_dept_obj)
+    elif raw_override_dept != '__none__' and req.department_id:
+        if db.session.get(Department, req.department_id):
+            resolved_dept_id = req.department_id
 
     try:
+        if created_dept_obj is not None:
+            db.session.flush()
+            resolved_dept_id = created_dept_obj.id
+            req.department_id = resolved_dept_id
+
+        new_teacher = User(
+            username=req.name_en,
+            username_kurdish=req.name_ku,
+            email=clean_req_email,
+            email_verified=True,
+            password_hash=req.password_hash,
+            gender=req.gender,
+            birth_date=req.birth_date,
+            bio=req.bio,
+            bio_ku=req.bio_ku,
+            department_id=resolved_dept_id,
+            is_admin=False
+        )
+        req.status = 'approved'
+        req.reviewed_by_id = current_user.id
+        req.reviewed_at = datetime.utcnow()
+        req.admin_note = (request.form.get('admin_note') or '').strip() or None
+
         db.session.add(new_teacher)
         db.session.flush()
+        if resolved_dept_id:
+            sync_teacher_to_department_students(new_teacher, resolved_dept_id)
         log_admin_audit(
             'teacher_request_approved',
             target_type='user',
             target_id=new_teacher.id,
             summary=f'Approved teacher request for {new_teacher.username} ({new_teacher.email})',
-            details={'request_id': req.id, 'email': new_teacher.email},
+            details={'request_id': req.id, 'email': new_teacher.email, 'department_id': resolved_dept_id},
         )
         db.session.commit()
         note_line = f"\nNote from Admin: {req.admin_note}" if req.admin_note else ''
@@ -1553,4 +1593,281 @@ def clear_sender_cooldowns():
         flash(_('Error clearing sender cooldowns: %(error)s', error=str(e)), 'danger')
 
     return redirect(url_for('admin.admin_health'))
+
+
+# ==============================================================================
+# ACADEMIC DEPARTMENTS MANAGEMENT & EDITOR (Admin Only — v1.1.0)
+# ==============================================================================
+
+@admin.route('/admin/departments', methods=['GET', 'POST'])
+@login_required
+def admin_departments():
+    """Admin-only Department Directory & Creator."""
+    if not current_user.is_admin:
+        abort(403)
+
+    if request.method == 'POST':
+        name_en = (request.form.get('name_en') or '').strip()[:100]
+        name_ku = (request.form.get('name_ku') or '').strip()[:100] or None
+        desc_en = (request.form.get('description_en') or '').strip() or None
+        desc_ku = (request.form.get('description_ku') or '').strip() or None
+
+        if not name_en:
+            flash(_('Department English Name is required.'), 'danger')
+            return redirect(url_for('admin.admin_departments'))
+
+        if Department.query.filter(func.lower(Department.name_en) == name_en.lower()).first():
+            flash(_('A department named "%(name)s" already exists.', name=name_en), 'danger')
+            return redirect(url_for('admin.admin_departments'))
+
+        dept = Department(
+            name_en=name_en,
+            name_ku=name_ku,
+            description_en=desc_en,
+            description_ku=desc_ku,
+        )
+        try:
+            db.session.add(dept)
+            db.session.flush()
+            log_admin_audit(
+                'department_created',
+                target_type='department',
+                target_id=dept.id,
+                summary=f'Created department "{dept.name_en}"',
+            )
+            db.session.commit()
+            flash(_('Department "%(name)s" created.', name=dept.name_en), 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(_('Error creating department: %(error)s', error=str(e)), 'danger')
+        return redirect(url_for('admin.admin_departments'))
+
+    departments = Department.query.order_by(Department.name_en.asc()).all()
+    dept_cards = []
+    for d in departments:
+        teachers = User.query.filter_by(department_id=d.id).order_by(User.username.asc()).all()
+        t_ids = [t.id for t in teachers]
+        students_cnt = Student.query.filter_by(is_student=True, department_id=d.id).count()
+        co_sub_ids = {
+            r[0] for r in SubjectTeacher.query.with_entities(SubjectTeacher.subject_id)
+            .filter(SubjectTeacher.teacher_id.in_(t_ids)).all()
+        } if t_ids else set()
+        subj_q = Subject.query.filter(
+            (Subject.department_id == d.id)
+            | (Subject.teacher_id.in_(t_ids) if t_ids else False)
+            | (Subject.id.in_(list(co_sub_ids)) if co_sub_ids else False)
+        )
+        dept_cards.append({
+            'dept': d,
+            'teachers_count': len(teachers),
+            'students_count': students_cnt,
+            'subjects_count': subj_q.count(),
+        })
+    return render_template('admin/departments.html', dept_cards=dept_cards)
+
+
+@admin.route('/admin/departments/<int:dept_id>', methods=['GET', 'POST'])
+@login_required
+def admin_department_editor(dept_id):
+    """Admin-only Department Editor with cascade update to all Teachers, Students, and Subjects."""
+    if not current_user.is_admin:
+        abort(403)
+
+    dept = Department.query.get_or_404(dept_id)
+    if request.method == 'POST':
+        new_en = (request.form.get('name_en') or '').strip()[:100]
+        new_ku = (request.form.get('name_ku') or '').strip()[:100] or None
+        new_desc_en = (request.form.get('description_en') or '').strip() or None
+        new_desc_ku = (request.form.get('description_ku') or '').strip() or None
+
+        if not new_en:
+            flash(_('Department English Name is required.'), 'danger')
+            return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+        dup = Department.query.filter(func.lower(Department.name_en) == new_en.lower(), Department.id != dept.id).first()
+        if dup:
+            flash(_('Another department named "%(name)s" already exists.', name=new_en), 'danger')
+            return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+        old_en = dept.name_en
+        dept.name_en = new_en
+        dept.name_ku = new_ku
+        dept.description_en = new_desc_en
+        dept.description_ku = new_desc_ku
+        try:
+            updated_students = cascade_department_rename(dept)
+            log_admin_audit(
+                'department_updated',
+                target_type='department',
+                target_id=dept.id,
+                summary=f'Updated department "{old_en}" -> "{dept.name_en}" (cascaded to {updated_students} students)',
+            )
+            db.session.commit()
+            flash(_('Department updated and cascaded to %(count)d student(s).', count=updated_students), 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(_('Error updating department: %(error)s', error=str(e)), 'danger')
+        return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+    teachers = User.query.filter_by(department_id=dept.id).order_by(User.username.asc()).all()
+    other_teachers = User.query.filter(
+        or_(User.department_id.is_(None), User.department_id != dept.id)
+    ).order_by(User.username.asc()).all()
+
+    students = Student.query.filter_by(is_student=True, department_id=dept.id).order_by(Student.name_en.asc()).all()
+    other_students = Student.query.filter(
+        Student.is_student.is_(True),
+        or_(Student.department_id.is_(None), Student.department_id != dept.id),
+    ).order_by(Student.name_en.asc()).all()
+
+    t_ids = [t.id for t in teachers]
+    co_sub_ids = {
+        r[0] for r in SubjectTeacher.query.with_entities(SubjectTeacher.subject_id)
+        .filter(SubjectTeacher.teacher_id.in_(t_ids)).all()
+    } if t_ids else set()
+    dept_subjects = Subject.query.filter(
+        (Subject.department_id == dept.id)
+        | (Subject.teacher_id.in_(t_ids) if t_ids else False)
+        | (Subject.id.in_(list(co_sub_ids)) if co_sub_ids else False)
+    ).order_by(Subject.name.asc()).all()
+    dept_sub_ids = {s.id for s in dept_subjects}
+    other_subjects = Subject.query.filter(Subject.id.notin_(list(dept_sub_ids)) if dept_sub_ids else True).order_by(Subject.name.asc()).all()
+
+    return render_template(
+        'admin/department_editor.html',
+        dept=dept,
+        teachers=teachers,
+        other_teachers=other_teachers,
+        students=students,
+        other_students=other_students,
+        dept_subjects=dept_subjects,
+        other_subjects=other_subjects,
+    )
+
+
+@admin.route('/admin/departments/<int:dept_id>/assign-teacher', methods=['POST'])
+@login_required
+def admin_dept_assign_teacher(dept_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    uid = request.form.get('user_id', type=int)
+    teacher_obj = User.query.get_or_404(uid)
+    teacher_obj.department_id = dept.id
+    linked_cnt = sync_teacher_to_department_students(teacher_obj, dept.id)
+    log_admin_audit(
+        'department_member_assigned',
+        target_type='department',
+        target_id=dept.id,
+        summary=f'Assigned teacher {teacher_obj.username} to department "{dept.name_en}" ({linked_cnt} student links synced)',
+    )
+    db.session.commit()
+    flash(_('Assigned %(name)s to %(dept)s.', name=teacher_obj.username, dept=dept.name_en), 'success')
+    return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+
+@admin.route('/admin/departments/<int:dept_id>/remove-teacher/<int:user_id>', methods=['POST'])
+@login_required
+def admin_dept_remove_teacher(dept_id, user_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    u = User.query.get_or_404(user_id)
+    if u.department_id == dept.id:
+        u.department_id = None
+        db.session.commit()
+        flash(_('Unlinked %(name)s from %(dept)s.', name=u.username, dept=dept.name_en), 'info')
+    return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+
+@admin.route('/admin/departments/<int:dept_id>/assign-student', methods=['POST'])
+@login_required
+def admin_dept_assign_student(dept_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    sid = request.form.get('student_id', type=int)
+    stu = Student.query.get_or_404(sid)
+    stu.department_id = dept.id
+    stu.department_en = dept.name_en
+    stu.department_ku = dept.name_ku or dept.name_en
+    added = sync_student_to_department_teachers(stu, dept.id, actor_user=current_user)
+    log_admin_audit(
+        'department_student_assigned',
+        target_type='department',
+        target_id=dept.id,
+        summary=f'Moved student {stu.name_en} into "{dept.name_en}" (synced {len(added)} teacher(s))',
+    )
+    db.session.commit()
+    flash(_('Assigned student %(name)s to %(dept)s.', name=stu.name_en, dept=dept.name_en), 'success')
+    return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+
+@admin.route('/admin/departments/<int:dept_id>/remove-student/<int:student_id>', methods=['POST'])
+@login_required
+def admin_dept_remove_student(dept_id, student_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    stu = Student.query.get_or_404(student_id)
+    if stu.department_id == dept.id:
+        stu.department_id = None
+        db.session.commit()
+        flash(_('Unlinked student %(name)s from %(dept)s.', name=stu.name_en, dept=dept.name_en), 'info')
+    return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+
+@admin.route('/admin/departments/<int:dept_id>/assign-subject', methods=['POST'])
+@login_required
+def admin_dept_assign_subject(dept_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    sub_id = request.form.get('subject_id', type=int)
+    sub = Subject.query.get_or_404(sub_id)
+    sub.department_id = dept.id
+    db.session.commit()
+    flash(_('Linked subject "%(sub)s" to %(dept)s.', sub=sub.name, dept=dept.name_en), 'success')
+    return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+
+@admin.route('/admin/departments/<int:dept_id>/remove-subject/<int:subject_id>', methods=['POST'])
+@login_required
+def admin_dept_remove_subject(dept_id, subject_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    sub = Subject.query.get_or_404(subject_id)
+    if sub.department_id == dept.id:
+        sub.department_id = None
+        db.session.commit()
+        flash(_('Unlinked subject "%(sub)s" from %(dept)s.', sub=sub.name, dept=dept.name_en), 'info')
+    return redirect(url_for('admin.admin_department_editor', dept_id=dept.id))
+
+
+@admin.route('/admin/departments/<int:dept_id>/delete', methods=['POST'])
+@login_required
+def delete_department(dept_id):
+    if not current_user.is_admin:
+        abort(403)
+    dept = Department.query.get_or_404(dept_id)
+    dname = dept.name_en
+    try:
+        User.query.filter_by(department_id=dept.id).update({'department_id': None}, synchronize_session=False)
+        TeacherRequest.query.filter_by(department_id=dept.id).update({'department_id': None}, synchronize_session=False)
+        Student.query.filter_by(department_id=dept.id).update({'department_id': None}, synchronize_session=False)
+        Subject.query.filter_by(department_id=dept.id).update({'department_id': None}, synchronize_session=False)
+        db.session.delete(dept)
+        log_admin_audit(
+            'department_deleted',
+            target_type='department',
+            target_id=dept_id,
+            summary=f'Deleted department "{dname}" (members preserved and unlinked)',
+        )
+        db.session.commit()
+        flash(_('Department "%(name)s" deleted cleanly. Teachers, Students, and Subjects were kept.', name=dname), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error deleting department: %(error)s', error=str(e)), 'danger')
+    return redirect(url_for('admin.admin_departments'))
 

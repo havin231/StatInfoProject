@@ -70,6 +70,28 @@
                         </div>
                     </div>
 
+                    <!-- DEPARTMENT CHOICE (Existing or Other) -->
+                    {% set cur_lang = get_locale().language %}
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">{{ _('Department') }} <span class="text-danger">*</span></label>
+                            <select name="department_choice" id="applyDeptSelect" class="form-select" required
+                                onchange="document.getElementById('applyCustomDeptWrap').classList.toggle('d-none', this.value !== '__other__'); document.getElementById('applyCustomDeptInput').required = (this.value === '__other__');">
+                                <option value="">{{ _('Select your Department...') }}</option>
+                                {% for d in departments %}
+                                <option value="{{ d.id }}" {% if request.form.get('department_choice') == (d.id|string) %}selected{% endif %}>{{ d.display_name(cur_lang) }}</option>
+                                {% endfor %}
+                                <option value="__other__" {% if request.form.get('department_choice') == '__other__' %}selected{% endif %}>{{ _('Other (Type my department)') }}</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 {{ '' if request.form.get('department_choice') == '__other__' else 'd-none' }}" id="applyCustomDeptWrap">
+                            <label class="form-label small fw-bold">{{ _('Type Your Department') }} <span class="text-danger">*</span></label>
+                            <input type="text" name="custom_department" id="applyCustomDeptInput" class="form-control" maxlength="100"
+                                value="{{ request.form.get('custom_department', '') }}"
+                                placeholder="{{ _('e.g., Computer Science') }}">
+                        </div>
+                    </div>
+
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">{{ _('Password') }} <span class="text-danger">*</span></label>

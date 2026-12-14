@@ -9,7 +9,7 @@ from datetime import datetime, date, timedelta
 from flask import Blueprint, render_template, url_for, flash, redirect, abort, request, jsonify, Response, current_app
 from flask_babel import gettext as _
 from flask_login import login_required, current_user
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 
 from app import db, bcrypt
 from app.models import (
@@ -18,7 +18,7 @@ from app.models import (
     Student, StudentTeacher, TeacherRequest, GuestAccount, ErrorReport,
     PrivateExam, PrivateQuestion, PrivateExamQuestion, PrivateExamStudent,
     PortalNotification, PortalAccessToken, UserFeedback, AdminAuditLog,
-    ExamAttemptAnswer, WeakTopicMastery, LectureProgress, SubjectBookmark
+    ExamAttemptAnswer, WeakTopicMastery, LectureProgress, SubjectBookmark, Department
 )
 from app.forms import (
     SubjectForm, TeacherSignupForm, TeacherEditForm,
@@ -27,7 +27,8 @@ from app.forms import (
 )
 from app.routes.helpers import (
     can_edit_subject, generate_student_code, find_account_by_email,
-    log_admin_audit, collect_system_health
+    log_admin_audit, collect_system_health,
+    sync_student_to_department_teachers, sync_teacher_to_department_students
 )
 from app.email_service import (
     validate_real_email, verify_email_otp, send_templated_email, enqueue_templated_email,
@@ -178,11 +179,15 @@ def teacher_dashboard():
         except Exception:
             health_alerts = []
 
+        departments_list = Department.query.order_by(Department.name_en.asc()).all()
+
         return render_template(
             'admin_dashboard.html',
             subjects=all_global_subjects,
             missing_ku_subject_ids=_compute_missing_ku_subject_ids(all_global_subjects),
             teachers=all_staff_members,
+            departments=departments_list,
+            department_count=len(departments_list),
             subject_form=subject_creation_form,
             teacher_form=new_teacher_form,
             admin_message_form=admin_message_form,
@@ -653,6 +658,7 @@ def edit_teacher(teacher_id):
 
     # Fetch existing data
     target_staff = User.query.get_or_404(teacher_id)
+    departments = Department.query.order_by(Department.name_en.asc()).all()
     form = TeacherEditForm(obj=target_staff)
 
     if form.validate_on_submit():
@@ -662,13 +668,13 @@ def edit_teacher(teacher_id):
                 flash(_('Error: The new username is already taken.'), 'danger')
                 return redirect(url_for('teacher.edit_teacher', teacher_id=target_staff.id))
 
-        submitted_email = (form.email.data or '').strip()
-        if submitted_email.lower() != (target_staff.email or '').lower():
+        submitted_email = (form.email.data or '').strip().lower()
+        if submitted_email != (target_staff.email or '').strip().lower():
             email_ok, clean_email, email_err = validate_real_email(submitted_email)
             if not email_ok:
                 flash(email_err, 'danger')
                 return redirect(url_for('teacher.edit_teacher', teacher_id=target_staff.id))
-            existing_email_owner = User.query.filter_by(email=clean_email).first()
+            existing_email_owner = User.query.filter(func.lower(func.trim(User.email)) == clean_email).first()
             if existing_email_owner and existing_email_owner.id != target_staff.id:
                 flash(_('Error: The new email is already in use.'), 'danger')
                 return redirect(url_for('teacher.edit_teacher', teacher_id=target_staff.id))
@@ -679,6 +685,8 @@ def edit_teacher(teacher_id):
                 target_staff.email_verified = bool(otp_ok)
             else:
                 target_staff.email_verified = False
+        elif (target_staff.email or '') != submitted_email and submitted_email:
+            target_staff.email = submitted_email
 
         # Update Visible Info
         target_staff.username = form.username.data
@@ -695,6 +703,11 @@ def edit_teacher(teacher_id):
         target_staff.profile_show_bio = bool(form.profile_show_bio.data)
         target_staff.profile_show_age = bool(form.profile_show_age.data)
         target_staff.profile_show_gender = bool(form.profile_show_gender.data)
+
+        old_dept_id = target_staff.department_id
+        if 'department_id' in request.form:
+            raw_did = request.form.get('department_id', type=int)
+            target_staff.department_id = raw_did if (raw_did and db.session.get(Department, raw_did)) else None
 
         # Admin Privileges & Email Preferences
         if target_staff.id == current_user.id:
@@ -713,17 +726,25 @@ def edit_teacher(teacher_id):
             target_staff.password_hash = new_pw_hash
             flash(_('Password has been reset.'), 'success')
 
+        if target_staff.department_id and target_staff.department_id != old_dept_id:
+            sync_teacher_to_department_students(target_staff, target_staff.department_id)
+
         log_admin_audit(
             'staff_updated',
             target_type='user',
             target_id=target_staff.id,
-            summary=f'Updated staff account "{target_staff.username}" (is_admin={target_staff.is_admin})',
+            summary=f'Updated staff account "{target_staff.username}" (is_admin={target_staff.is_admin}, dept_id={target_staff.department_id})',
         )
         db.session.commit()
         flash(_('Staff profile updated.'), 'success')
         return redirect(url_for('teacher.teacher_dashboard'))
 
-    return render_template('admin/edit_teacher.html', form=form, teacher=target_staff)
+    if request.method == 'POST' and form.errors:
+        for field_name, errs in form.errors.items():
+            for err in errs:
+                flash(f"{field_name}: {err}", 'danger')
+
+    return render_template('admin/edit_teacher.html', form=form, teacher=target_staff, departments=departments)
 
 
 @teacher.route('/admin/delete/teacher/<int:teacher_id>', methods=['POST'])
@@ -1261,13 +1282,49 @@ def _sync_locked_subject_bookmarks(student_obj, actor_user, target_teachers=None
                     db.session.delete(bm)
 
 
-def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_ku='', bio_en=None, bio_ku=None, send_email=True):
+def _resolve_student_department_for_staff(staff_user, raw_dept_id, fallback_en, fallback_ku, for_student=True, match_by_name=False):
+    """
+    Determine `(department_id, department_en, department_ku)` for Student creation/update:
+    - Non-admin Teachers with an assigned Department ALWAYS lock the Student to their own Department.
+    - Admins picking a Department ID resolve & sync its official EN/KU names.
+    - Bulk imports (`match_by_name=True`) match Department names case-insensitively.
+    """
+    clean_en = (fallback_en or '').strip()[:100]
+    clean_ku = (fallback_ku or '').strip()[:100]
+    if not for_student:
+        return None, '', ''
+
+    if not getattr(staff_user, 'is_admin', False) and getattr(staff_user, 'department_id', None):
+        dept_obj = db.session.get(Department, staff_user.department_id)
+        if dept_obj:
+            return dept_obj.id, dept_obj.name_en, (dept_obj.name_ku or dept_obj.name_en)
+
+    if raw_dept_id:
+        dept_obj = db.session.get(Department, raw_dept_id)
+        if dept_obj:
+            return dept_obj.id, dept_obj.name_en, (dept_obj.name_ku or dept_obj.name_en)
+
+    if match_by_name and (clean_en or clean_ku):
+        cand = None
+        if clean_en:
+            cand = Department.query.filter(func.lower(Department.name_en) == clean_en.lower()).first()
+        if not cand and clean_ku:
+            cand = Department.query.filter(func.lower(Department.name_ku) == clean_ku.lower()).first()
+        if cand:
+            return cand.id, cand.name_en, (cand.name_ku or cand.name_en)
+
+    return None, clean_en, clean_ku
+
+
+def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_ku='', bio_en=None, bio_ku=None, send_email=True, dept_id=None):
     """Shared logic: attach an existing Student or promote a Guest to Student for target_teachers."""
     was_guest = not bool(account_obj.is_student)
     account_obj.is_student = True
-    if dept_en and not (account_obj.department_en or '').strip():
+    if dept_id and not account_obj.department_id:
+        account_obj.department_id = dept_id
+    if dept_en and (dept_id or not (account_obj.department_en or '').strip()):
         account_obj.department_en = dept_en
-    if dept_ku and not (account_obj.department_ku or '').strip():
+    if dept_ku and (dept_id or not (account_obj.department_ku or '').strip()):
         account_obj.department_ku = dept_ku
     if bio_en and not (account_obj.bio_en or '').strip():
         account_obj.bio_en = bio_en
@@ -1279,6 +1336,12 @@ def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_k
         if t_obj and not StudentTeacher.query.filter_by(student_id=account_obj.id, teacher_id=t_obj.id).first():
             db.session.add(StudentTeacher(student_id=account_obj.id, teacher_id=t_obj.id))
             added_teachers.append(t_obj)
+
+    if account_obj.department_id:
+        extra_dept_teachers = sync_student_to_department_teachers(account_obj, account_obj.department_id, actor_user=current_user)
+        for dt in extra_dept_teachers:
+            if dt not in added_teachers:
+                added_teachers.append(dt)
 
     db.session.commit()
 
@@ -1296,12 +1359,14 @@ def _attach_account_to_teachers(account_obj, target_teachers, dept_en='', dept_k
 def manage_students():
     """
     Create, search, attach, promote, and manage unified code-based Students & Guests.
-    - Teachers see only students linked to them in StudentTeacher and can search/attach
-      existing Students or Guests by email/name without duplicating accounts.
-    - Admins see all accounts, can filter by role, create either Student or Guest, and share across teachers.
+    - Teachers see only students linked to them in StudentTeacher; if assigned a Department,
+      new students automatically lock to their Department and assign all teachers from it.
+    - Admins pick any Department (auto-assigning all teachers in that Department) or share manually.
     """
     form = StudentManageForm()
     all_teachers = User.query.order_by(User.username.asc()).all()
+    departments = Department.query.order_by(Department.name_en.asc()).all()
+    teacher_department = db.session.get(Department, current_user.department_id) if current_user.department_id else None
 
     if form.validate_on_submit():
         email_ok, clean_email, email_err = validate_real_email(form.email.data)
@@ -1314,8 +1379,14 @@ def manage_students():
             account_role = 'student'
         make_is_student = (account_role != 'guest')
 
-        dept_en = (form.department_en.data or '').strip()[:100]
-        dept_ku = (form.department_ku.data or '').strip()[:100]
+        raw_dept_id = request.form.get('department_id', type=int)
+        resolved_dept_id, dept_en, dept_ku = _resolve_student_department_for_staff(
+            current_user,
+            raw_dept_id,
+            form.department_en.data,
+            form.department_ku.data,
+            for_student=make_is_student,
+        )
         bio_en = (form.bio_en.data or '').strip()[:1000] or None
         bio_ku = (form.bio_ku.data or '').strip()[:1000] or None
 
@@ -1330,6 +1401,10 @@ def manage_students():
                             target_tids.append(tid)
                     except ValueError:
                         continue
+            if resolved_dept_id:
+                for dt in User.query.filter_by(department_id=resolved_dept_id).all():
+                    if dt.id not in target_tids:
+                        target_tids.append(dt.id)
             if not target_tids:
                 target_tids = [current_user.id]
             target_teachers = User.query.filter(User.id.in_(target_tids)).all() if target_tids else []
@@ -1338,6 +1413,7 @@ def manage_students():
                 was_guest, added_teachers = _attach_account_to_teachers(
                     existing, target_teachers,
                     dept_en=dept_en, dept_ku=dept_ku, bio_en=bio_en, bio_ku=bio_ku,
+                    dept_id=resolved_dept_id,
                 )
                 if existing.is_student:
                     _sync_locked_subject_bookmarks(
@@ -1374,7 +1450,7 @@ def manage_students():
                 return redirect(url_for('teacher.manage_students'))
 
         if make_is_student and (not dept_en or not dept_ku):
-            flash(_('Both English and Kurdish departments are required for Students.'), 'danger')
+            flash(_('Both English and Kurdish departments are required for Students (or select a configured Department).'), 'danger')
             return redirect(url_for('teacher.manage_students'))
 
         code = generate_student_code(8)
@@ -1389,6 +1465,7 @@ def manage_students():
             portal_code=None,
             birth_date=form.birth_date.data,
             gender=form.gender.data,
+            department_id=resolved_dept_id,
             department_en=dept_en,
             department_ku=dept_ku,
             bio_en=bio_en,
@@ -1402,24 +1479,31 @@ def manage_students():
             db.session.flush()
 
             if make_is_student:
+                tids = []
                 if current_user.is_admin:
-                    raw_tids = request.form.getlist('teacher_ids')
-                    tids = []
-                    for r in raw_tids:
+                    for r in request.form.getlist('teacher_ids'):
                         try:
                             tid = int(r)
                             if tid not in tids:
                                 tids.append(tid)
                         except ValueError:
                             continue
-                    if not tids:
-                        tids = [current_user.id]
-                    for tid in tids:
-                        db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=tid))
-                    chosen_t_objs = User.query.filter(User.id.in_(tids)).all()
                 else:
-                    db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=current_user.id))
-                    chosen_t_objs = [current_user]
+                    tids = [current_user.id]
+
+                if resolved_dept_id:
+                    for dt in User.query.filter_by(department_id=resolved_dept_id).all():
+                        if dt.id not in tids:
+                            tids.append(dt.id)
+
+                if not tids:
+                    tids = [current_user.id]
+                for tid in tids:
+                    db.session.add(StudentTeacher(student_id=new_student.id, teacher_id=tid))
+                chosen_t_objs = User.query.filter(User.id.in_(tids)).all()
+
+                if resolved_dept_id:
+                    sync_student_to_department_teachers(new_student, resolved_dept_id, actor_user=current_user)
 
                 _sync_locked_subject_bookmarks(
                     new_student,
@@ -1495,6 +1579,7 @@ def manage_students():
 
     q_str = (request.args.get('q') or '').strip()
     filter_tid = request.args.get('teacher_id', type=int)
+    filter_dept_id = request.args.get('department_id', type=int)
     role_filter = (request.args.get('role') or 'students').strip().lower()
     if role_filter not in ('students', 'guests', 'all'):
         role_filter = 'students'
@@ -1516,6 +1601,9 @@ def manage_students():
             Student.is_student == True,
         )
 
+    if filter_dept_id:
+        query = query.filter(Student.department_id == filter_dept_id)
+
     if q_str:
         query = query.filter(or_(
             Student.name_en.ilike(f'%{q_str}%'),
@@ -1528,11 +1616,19 @@ def manage_students():
 
     students_list = query.order_by(Student.created_at.desc()).all()
     assignable_subjects = _assignable_subjects_for_staff(current_user)
+    dept_teachers_map = {
+        str(d.id): [t.id for t in all_teachers if t.department_id == d.id]
+        for d in departments
+    }
     return render_template(
         'teacher/students.html',
         form=form,
         students=students_list,
         all_teachers=all_teachers,
+        departments=departments,
+        teacher_department=teacher_department,
+        dept_teachers_map=dept_teachers_map,
+        filter_dept_id=filter_dept_id,
         assignable_subjects=assignable_subjects,
         search_query=q_str,
         role_filter=role_filter,
@@ -1591,8 +1687,14 @@ def attach_existing_student():
         return redirect(url_for('teacher.manage_students'))
 
     acc = Student.query.get_or_404(account_id)
-    dept_en = (request.form.get('department_en') or '').strip()[:100]
-    dept_ku = (request.form.get('department_ku') or '').strip()[:100]
+    raw_dept_id = request.form.get('department_id', type=int)
+    resolved_dept_id, dept_en, dept_ku = _resolve_student_department_for_staff(
+        current_user,
+        raw_dept_id or acc.department_id,
+        request.form.get('department_en') or acc.department_en,
+        request.form.get('department_ku') or acc.department_ku,
+        for_student=True,
+    )
 
     target_tids = []
     if current_user.is_admin:
@@ -1603,13 +1705,19 @@ def attach_existing_student():
                     target_tids.append(tid)
             except ValueError:
                 continue
+    if resolved_dept_id:
+        for dt in User.query.filter_by(department_id=resolved_dept_id).all():
+            if dt.id not in target_tids:
+                target_tids.append(dt.id)
+    if current_user.id not in target_tids and not current_user.is_admin:
+        target_tids.insert(0, current_user.id)
     if not target_tids:
         target_tids = [current_user.id]
     target_teachers = User.query.filter(User.id.in_(target_tids)).all() if target_tids else []
 
     try:
         was_guest, added_teachers = _attach_account_to_teachers(
-            acc, target_teachers, dept_en=dept_en, dept_ku=dept_ku
+            acc, target_teachers, dept_en=dept_en, dept_ku=dept_ku, dept_id=resolved_dept_id
         )
         _sync_locked_subject_bookmarks(
             acc,
@@ -1651,6 +1759,8 @@ def edit_student(student_id):
             abort(403)
 
     assignable_subjects = _assignable_subjects_for_staff(current_user)
+    departments = Department.query.order_by(Department.name_en.asc()).all()
+    teacher_department = db.session.get(Department, current_user.department_id) if current_user.department_id else None
     locked_subject_ids = {
         sb.subject_id for sb in SubjectBookmark.query.filter_by(student_record_id=student.id, is_locked=True).all()
     }
@@ -1659,11 +1769,11 @@ def edit_student(student_id):
         email_ok, clean_email, email_err = validate_real_email(form.email.data)
         if not email_ok:
             flash(email_err, 'danger')
-            return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids)
+            return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids, departments=departments, teacher_department=teacher_department)
         dup_student = find_account_by_email(clean_email)
         if dup_student and dup_student.id != student.id:
             flash(_('An account with email "%(email)s" already exists.', email=clean_email), 'danger')
-            return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids)
+            return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids, departments=departments, teacher_department=teacher_department)
 
         student.name_en = form.name_en.data.strip()
         student.name_ku = form.name_ku.data.strip()
@@ -1674,10 +1784,22 @@ def edit_student(student_id):
                 student.linked_guest_account_id = matching_guest.id
         student.birth_date = form.birth_date.data
         student.gender = form.gender.data
-        student.department_en = (form.department_en.data or '').strip()[:100]
-        student.department_ku = (form.department_ku.data or '').strip()[:100]
+
+        raw_dept_id = request.form.get('department_id', type=int) if 'department_id' in request.form else student.department_id
+        resolved_dept_id, resolved_en, resolved_ku = _resolve_student_department_for_staff(
+            current_user,
+            raw_dept_id,
+            form.department_en.data,
+            form.department_ku.data,
+            for_student=bool(student.is_student),
+        )
+        student.department_id = resolved_dept_id
+        student.department_en = resolved_en
+        student.department_ku = resolved_ku
         student.bio_en = (form.bio_en.data or '').strip()[:1000] or None
         student.bio_ku = (form.bio_ku.data or '').strip()[:1000] or None
+        if student.is_student and resolved_dept_id:
+            sync_student_to_department_teachers(student, resolved_dept_id, actor_user=current_user)
         if student.is_student and request.form.get('locked_subjects_present') == '1':
             _sync_locked_subject_bookmarks(
                 student,
@@ -1694,7 +1816,7 @@ def edit_student(student_id):
             db.session.rollback()
             flash(_('Error updating account: %(error)s', error=str(e)), 'danger')
 
-    return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids)
+    return render_template('teacher/edit_student.html', form=form, student=student, assignable_subjects=assignable_subjects, locked_subject_ids=locked_subject_ids, departments=departments, teacher_department=teacher_department)
 
 
 @teacher.route('/staff/students/<int:student_id>/regenerate_code', methods=['POST'])
@@ -2251,21 +2373,35 @@ def confirm_student_import():
     try:
         for r in rows:
             clean_email = r['email'].strip().lower()
+            b_dept_id, b_dept_en, b_dept_ku = _resolve_student_department_for_staff(
+                current_user,
+                None,
+                r.get('department_en', ''),
+                r.get('department_ku', ''),
+                for_student=True,
+                match_by_name=True,
+            )
+            eff_teachers = list(target_teachers)
+            if b_dept_id:
+                for dt in User.query.filter_by(department_id=b_dept_id).all():
+                    if dt not in eff_teachers:
+                        eff_teachers.append(dt)
             existing = find_account_by_email(clean_email)
             if existing:
                 was_guest, added_teachers = _attach_account_to_teachers(
                     existing,
-                    target_teachers,
-                    dept_en=r.get('department_en', ''),
-                    dept_ku=r.get('department_ku', ''),
+                    eff_teachers,
+                    dept_en=b_dept_en,
+                    dept_ku=b_dept_ku,
                     bio_en=r.get('bio_en') or None,
                     bio_ku=r.get('bio_ku') or None,
                     send_email=send_welcome_emails,
+                    dept_id=b_dept_id,
                 )
                 _sync_locked_subject_bookmarks(
                     existing,
                     current_user,
-                    target_teachers=target_teachers,
+                    target_teachers=eff_teachers,
                     raw_subject_ids=locked_subj_raw_ids,
                     explicit_form=locked_subj_explicit,
                     replace_existing=False,
@@ -2282,8 +2418,8 @@ def confirm_student_import():
                     'name_ku': existing.name_ku,
                     'email': existing.email or clean_email,
                     'student_code': existing.student_code,
-                    'department_en': existing.department_en or r.get('department_en', ''),
-                    'department_ku': existing.department_ku or r.get('department_ku', ''),
+                    'department_en': existing.department_en or b_dept_en,
+                    'department_ku': existing.department_ku or b_dept_ku,
                     'action': action_lbl,
                 })
             else:
@@ -2300,8 +2436,9 @@ def confirm_student_import():
                     portal_code=None,
                     birth_date=parsed_dob,
                     gender=r.get('gender') or 'other',
-                    department_en=r.get('department_en') or 'General',
-                    department_ku=r.get('department_ku') or 'گشتی',
+                    department_id=b_dept_id,
+                    department_en=b_dept_en or 'General',
+                    department_ku=b_dept_ku or 'گشتی',
                     bio_en=r.get('bio_en') or None,
                     bio_ku=r.get('bio_ku') or None,
                     student_code=code,
@@ -2310,12 +2447,14 @@ def confirm_student_import():
                 )
                 db.session.add(new_stu)
                 db.session.flush()
-                for t_obj in target_teachers:
+                for t_obj in eff_teachers:
                     db.session.add(StudentTeacher(student_id=new_stu.id, teacher_id=t_obj.id))
+                if b_dept_id:
+                    sync_student_to_department_teachers(new_stu, b_dept_id, actor_user=current_user)
                 _sync_locked_subject_bookmarks(
                     new_stu,
                     current_user,
-                    target_teachers=target_teachers,
+                    target_teachers=eff_teachers,
                     raw_subject_ids=locked_subj_raw_ids,
                     explicit_form=locked_subj_explicit,
                     replace_existing=False,

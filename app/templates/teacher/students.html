@@ -85,14 +85,41 @@
                         </div>
                     </div>
                     <div id="deptFieldsWrapper">
+                        {% if not current_user.is_admin and teacher_department %}
+                        <div class="alert alert-primary py-2 px-3 small mb-2">
+                            <div class="fw-bold"><i class="fas fa-lock me-1"></i>{{ _('Department (Locked):') }} {{ teacher_department.display_name(cur_lang) }}</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ _('Students you create are automatically assigned to your department and all teachers in it.') }}</div>
+                        </div>
+                        <input type="hidden" name="department_id" value="{{ teacher_department.id }}">
+                        <input type="hidden" name="department_en" value="{{ teacher_department.name_en }}">
+                        <input type="hidden" name="department_ku" value="{{ teacher_department.name_ku or teacher_department.name_en }}">
+                        {% else %}
+                            {% if not current_user.is_admin and not teacher_department %}
+                            <div class="alert alert-warning py-2 px-3 small mb-2" style="font-size: 0.75rem;">
+                                <i class="fas fa-info-circle me-1"></i>{{ _('No official Department is assigned to your account yet. Contact an Admin to join a Department for automatic teacher sharing.') }}
+                            </div>
+                            {% endif %}
+                            {% if departments %}
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">{{ _('Choose Department (Auto-Assigns Teachers)') }}</label>
+                                <select name="department_id" id="adminDeptSelect" class="form-select form-select-sm" onchange="onStudentDeptSelectChange(this)">
+                                    <option value="">{{ _('Custom / Type Below...') }}</option>
+                                    {% for d in departments %}
+                                    <option value="{{ d.id }}" data-en="{{ d.name_en }}" data-ku="{{ d.name_ku or d.name_en }}">{{ d.display_name(cur_lang) }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="form-text text-muted" style="font-size: 0.7rem;">{{ _('Picking a Department auto-assigns ALL Teachers from that Department.') }}</div>
+                            </div>
+                            {% endif %}
                         <div class="mb-2">
                             <label class="form-label small fw-bold">{{ _('Department (English)') }}</label>
-                            {{ form.department_en(class="form-control form-control-sm", placeholder=_('e.g., Statistics & Informatics')) }}
+                            {{ form.department_en(id="stuDeptEnInput", class="form-control form-control-sm", placeholder=_('e.g., Statistics & Informatics')) }}
                         </div>
                         <div class="mb-2">
                             <label class="form-label small fw-bold">{{ _('Department (Kurdish)') }}</label>
-                            {{ form.department_ku(class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: ئامار و زانیاری')) }}
+                            {{ form.department_ku(id="stuDeptKuInput", class="form-control form-control-sm", dir="rtl", placeholder=_('نموونە: ئامار و زانیاری')) }}
                         </div>
+                        {% endif %}
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-bold">{{ _('Bio (English, Optional)') }}</label>
@@ -177,12 +204,22 @@
     <div class="col-lg-8">
         <!-- Search & Role Filter -->
         <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-            <form method="GET" action="{{ url_for('teacher.manage_students') }}" class="input-group input-group-sm shadow-sm" style="max-width: 420px;">
+            <form method="GET" action="{{ url_for('teacher.manage_students') }}" class="d-flex flex-wrap gap-2 align-items-center">
                 {% if current_user.is_admin %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
-                <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="{{ _('Search by name, email, code, or department...') }}">
-                <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i></button>
-                {% if search_query %}
-                <a href="{{ url_for('teacher.manage_students', role=role_filter) }}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+                <div class="input-group input-group-sm shadow-sm" style="max-width: 280px;">
+                    <input type="search" name="q" value="{{ search_query }}" class="form-control" placeholder="{{ _('Search name, email, code...') }}">
+                    <button class="btn btn-primary" type="submit"><i class="fas fa-search"></i></button>
+                </div>
+                {% if departments %}
+                <select name="department_id" class="form-select form-select-sm shadow-sm" style="max-width: 190px;" onchange="this.form.submit()">
+                    <option value="">{{ _('All Departments') }}</option>
+                    {% for d in departments %}
+                    <option value="{{ d.id }}" {% if filter_dept_id == d.id %}selected{% endif %}>{{ d.display_name(cur_lang) }}</option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+                {% if search_query or filter_dept_id %}
+                <a href="{{ url_for('teacher.manage_students', role=role_filter) }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-times"></i></a>
                 {% endif %}
             </form>
 
@@ -429,6 +466,24 @@ function toggleDeptRequirement(role) {
     if (tBox) tBox.style.display = (role === 'guest') ? 'none' : '';
     const sBox = document.getElementById('assignableSubjectsWrapper');
     if (sBox) sBox.style.display = (role === 'guest') ? 'none' : '';
+    const dBox = document.getElementById('deptFieldsWrapper');
+    if (dBox) dBox.style.display = (role === 'guest') ? 'none' : '';
+}
+
+const DEPT_TEACHERS_MAP = {{ dept_teachers_map | default({}) | tojson }};
+function onStudentDeptSelectChange(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const enInp = document.getElementById('stuDeptEnInput');
+    const kuInp = document.getElementById('stuDeptKuInput');
+    if (opt && opt.value) {
+        if (enInp) enInp.value = opt.getAttribute('data-en') || '';
+        if (kuInp) kuInp.value = opt.getAttribute('data-ku') || '';
+        const tids = DEPT_TEACHERS_MAP[String(opt.value)] || [];
+        tids.forEach(function (tid) {
+            const cb = document.getElementById('create_stu_t_' + tid);
+            if (cb) cb.checked = true;
+        });
+    }
 }
 </script>
 {% endblock %}

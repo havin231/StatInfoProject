@@ -25,10 +25,12 @@
     active_tab,
     question_insights|length,
     url_for('analytics.admin_stats', tab='overview'),
-    url_for('analytics.admin_stats', tab='questions')
+    url_for('analytics.admin_stats', tab='questions'),
+    departments_count=department_stats_rows|length,
+    departments_href=url_for('analytics.admin_stats', tab='departments', dept_stats_id=dept_stats_id)
 ) }}
 
-<div id="statsOverviewPane" class="{{ 'd-none' if active_tab == 'questions' else '' }}">
+<div id="statsOverviewPane" class="{{ 'd-none' if active_tab in ('questions', 'departments') else '' }}">
 <!-- ORGANIZER & MULTI-FILTER PANEL -->
 <form method="GET" action="{{ url_for('analytics.admin_stats') }}" class="card shadow-sm mb-4 card-accent">
     <input type="hidden" name="granularity" value="{{ granularity }}">
@@ -360,6 +362,222 @@
     export_url=url_for('analytics.export_admin_question_insights', subjects=selected_ids, teacher_id=teacher_id, q_subject_id=q_subject_id, q_page_id=q_page_id, q_private_exam_id=q_private_exam_id),
     cur_lang=cur_lang
 ) }}
+</div>
+
+<!-- DEPARTMENTS DETAILED ANALYTICS & CSV EXPORT TAB (v1.1.0) -->
+<div id="statsDepartmentsPane" class="{{ '' if active_tab == 'departments' else 'd-none' }}">
+    <div class="card shadow-sm card-accent mb-4">
+        <div class="card-body p-3">
+            <form method="GET" action="{{ url_for('analytics.admin_stats') }}" class="row g-2 align-items-end">
+                <input type="hidden" name="tab" value="departments">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold">{{ _('Inspect Specific Department Details') }}</label>
+                    <select name="dept_stats_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">{{ _('All Departments Overview') }}</option>
+                        {% for dr in department_stats_rows %}
+                        <option value="{{ dr.dept.id }}" {% if dept_stats_id == dr.dept.id %}selected{% endif %}>
+                            {{ dr.dept.display_name(cur_lang) }} ({{ dr.students_count }} {{ _('Students') }}, {{ dr.teachers_count }} {{ _('Teachers') }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-7 d-flex flex-wrap gap-2 justify-content-md-end">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="fas fa-filter me-1"></i>{{ _('Load Department Stats') }}
+                    </button>
+                    <a href="{{ url_for('analytics.export_admin_department_stats', dept_stats_id=dept_stats_id) }}" class="btn btn-sm btn-success fw-bold">
+                        <i class="fas fa-file-csv me-1"></i>
+                        {% if selected_dept_detail %}
+                            {{ _('Export Selected Department CSV') }}
+                        {% else %}
+                            {{ _('Export All Departments CSV') }}
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('admin.admin_departments') }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-building me-1"></i>{{ _('Manage Departments') }}
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ALL DEPARTMENTS SUMMARY TABLE -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-transparent fw-bold py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span><i class="fas fa-building me-2 text-primary"></i>{{ _('All Official Departments Summary') }}</span>
+            <span class="badge bg-info-subtle text-info-emphasis border">{{ department_stats_rows|length }} {{ _('Departments') }}</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-body-secondary">
+                    <tr>
+                        <th class="ps-3">{{ _('Department') }}</th>
+                        <th class="text-end">{{ _('Teachers') }}</th>
+                        <th class="text-end">{{ _('Students') }}</th>
+                        <th class="text-end">{{ _('Subjects') }}</th>
+                        <th class="text-end">{{ _('Lectures') }}</th>
+                        <th class="text-end">{{ _('Attempts') }}</th>
+                        <th class="text-end">{{ _('Avg Score') }}</th>
+                        <th class="text-end">{{ _('Pass Rate') }}</th>
+                        <th class="text-end">{{ _('Completed / Starred') }}</th>
+                        <th class="text-end pe-3">{{ _('Details / CSV') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dr in department_stats_rows %}
+                    <tr class="{{ 'table-primary' if dept_stats_id == dr.dept.id else '' }}">
+                        <td class="ps-3">
+                            <div class="fw-bold text-body-emphasis">{{ dr.dept.display_name(cur_lang) }}</div>
+                            {% if dr.dept.name_ku and cur_lang != 'ku' %}
+                            <div class="small text-muted">{{ dr.dept.name_ku }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end font-monospace">{{ dr.teachers_count }}</td>
+                        <td class="text-end font-monospace">{{ dr.students_count }}</td>
+                        <td class="text-end font-monospace">{{ dr.subjects_count }}</td>
+                        <td class="text-end font-monospace">{{ dr.lectures_count }}</td>
+                        <td class="text-end font-monospace">{{ dr.attempts_count }}</td>
+                        <td class="text-end fw-bold">{{ dr.avg_score }}%</td>
+                        <td class="text-end fw-semibold text-success">{{ dr.pass_rate }}%</td>
+                        <td class="text-end small font-monospace">{{ dr.completed_lectures }} / {{ dr.bookmarked_lectures }}</td>
+                        <td class="text-end pe-3">
+                            <div class="d-inline-flex gap-1">
+                                <a href="{{ url_for('analytics.admin_stats', tab='departments', dept_stats_id=dr.dept.id) }}" class="btn btn-sm btn-outline-primary py-0 px-2">
+                                    {{ _('Inspect') }}
+                                </a>
+                                <a href="{{ url_for('analytics.export_admin_department_stats', dept_stats_id=dr.dept.id) }}" class="btn btn-sm btn-outline-success py-0 px-2" title="{{ _('Export CSV') }}">
+                                    <i class="fas fa-file-csv"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10" class="text-center py-4 text-muted">{{ _('No official departments configured yet.') }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if selected_dept_detail %}
+    {% set sd = selected_dept_detail %}
+    <!-- SPECIFIC SELECTED DEPARTMENT DEEP BREAKDOWN -->
+    <div class="card shadow-sm card-accent mb-4">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+            <div>
+                <h5 class="fw-bold mb-0"><i class="fas fa-microscope me-2 text-info"></i>{{ sd.summary.dept.display_name(cur_lang) }} — {{ _('Detailed Department Analytics') }}</h5>
+                <small class="text-muted">
+                    {{ sd.summary.teachers_count }} {{ _('Teachers') }} &bull;
+                    {{ sd.summary.students_count }} {{ _('Students') }} &bull;
+                    {{ sd.summary.subjects_count }} {{ _('Subjects') }} &bull;
+                    {{ _('Avg') }}: {{ sd.summary.avg_score }}% &bull;
+                    {{ _('Pass Rate') }}: {{ sd.summary.pass_rate }}%
+                </small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('admin.admin_department_editor', dept_id=sd.summary.dept.id) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-edit me-1"></i>{{ _('Edit Department') }}
+                </a>
+                <a href="{{ url_for('analytics.export_admin_department_stats', dept_stats_id=sd.summary.dept.id) }}" class="btn btn-sm btn-success fw-bold">
+                    <i class="fas fa-file-csv me-1"></i>{{ _('Export Detail CSV') }}
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-4 mb-4">
+                <div class="col-lg-5">
+                    <h6 class="fw-bold text-primary mb-2"><i class="fas fa-chalkboard-teacher me-1"></i>{{ _('Department Teachers') }} ({{ sd.teachers|length }})</h6>
+                    <div class="table-responsive border rounded">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead class="bg-body-secondary">
+                                <tr>
+                                    <th class="ps-2">{{ _('Teacher') }}</th>
+                                    <th class="text-end pe-2">{{ _('Subjects') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for t_row in sd.teachers %}
+                                <tr>
+                                    <td class="ps-2 small">
+                                        <div class="fw-bold">{{ t_row.teacher.display_name(cur_lang) }}</div>
+                                        <div class="text-muted" style="font-size: 0.72rem;">{{ t_row.teacher.email }}</div>
+                                    </td>
+                                    <td class="text-end pe-2 font-monospace small">{{ t_row.subjects_count }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="2" class="text-center py-3 text-muted small">{{ _('No teachers in this department.') }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="col-lg-7">
+                    <h6 class="fw-bold text-info mb-2"><i class="fas fa-book me-1"></i>{{ _('Department Subjects') }} ({{ sd.subjects|length }})</h6>
+                    <div class="table-responsive border rounded">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead class="bg-body-secondary">
+                                <tr>
+                                    <th class="ps-2">{{ _('Subject') }}</th>
+                                    <th class="text-end">{{ _('Lectures') }}</th>
+                                    <th class="text-end">{{ _('Attempts') }}</th>
+                                    <th class="text-end pe-2">{{ _('Avg / Pass') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sub_row in sd.subjects %}
+                                <tr>
+                                    <td class="ps-2 small fw-semibold">{{ sub_row.subject.display_name(cur_lang) }}</td>
+                                    <td class="text-end font-monospace small">{{ sub_row.lectures_count }}</td>
+                                    <td class="text-end font-monospace small">{{ sub_row.attempts }}</td>
+                                    <td class="text-end pe-2 font-monospace small">{{ sub_row.avg_score }}% / {{ sub_row.pass_rate }}%</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-center py-3 text-muted small">{{ _('No subjects linked to this department.') }}</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <h6 class="fw-bold text-success mb-2"><i class="fas fa-user-graduate me-1"></i>{{ _('Students Performance & Progress') }} ({{ sd.students|length }})</h6>
+            <div class="table-responsive border rounded">
+                <table class="table table-sm table-hover mb-0 align-middle">
+                    <thead class="bg-body-secondary">
+                        <tr>
+                            <th class="ps-2">{{ _('Student') }}</th>
+                            <th>{{ _('Code') }}</th>
+                            <th class="text-end">{{ _('Attempts') }}</th>
+                            <th class="text-end">{{ _('Avg Score') }}</th>
+                            <th class="text-end">{{ _('Completed') }}</th>
+                            <th class="text-end">{{ _('Bookmarked') }}</th>
+                            <th class="text-end pe-2">{{ _('Weak Topics Active') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for st_row in sd.students %}
+                        <tr>
+                            <td class="ps-2 small">
+                                <div class="fw-bold">{{ st_row.student.display_name(cur_lang) }}</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ st_row.student.email }}</div>
+                            </td>
+                            <td class="font-monospace small">{{ st_row.student.student_code }}</td>
+                            <td class="text-end font-monospace small">{{ st_row.attempts }}</td>
+                            <td class="text-end font-monospace small fw-bold">{{ st_row.avg_score }}%</td>
+                            <td class="text-end font-monospace small text-success">{{ st_row.completed }}</td>
+                            <td class="text-end font-monospace small text-warning">{{ st_row.bookmarked }}</td>
+                            <td class="text-end pe-2 font-monospace small text-danger">{{ st_row.weak_active }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center py-3 text-muted small">{{ _('No students registered in this department.') }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </div>
 
 {{ render_stats_charts_script(

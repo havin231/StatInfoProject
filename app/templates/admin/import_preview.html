@@ -47,7 +47,7 @@
                             <select name="bulk_lecture_id" class="form-select">
                                 <option value="">{{ _('(None - General Subject Exam)') }}</option>
                                 {% for lec in lectures %}
-                                <option value="{{ lec.id }}">{{ lec.display_title(get_locale().language) }}</option>
+                                <option value="{{ lec.id }}">{{ lec.display_title(get_locale().language) if lec.display_title is defined else lec.title }}</option>
                                 {% endfor %}
                             </select>
                         </div>

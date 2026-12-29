@@ -105,7 +105,7 @@ def import_questions_step1(subject_id):
         abort(403)
 
     form = BulkImportForm()
-    available_lectures = [{'id': p.id, 'title': p.title} for p in target_subject.pages]
+    available_lectures = list(target_subject.pages)
 
     if form.validate_on_submit():
         try:

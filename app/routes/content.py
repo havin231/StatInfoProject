@@ -71,6 +71,9 @@ def _parse_bilingual_question_upload(uploaded_file):
     def clean_cell(val):
         return '' if pd.isna(val) else str(val).strip()
 
+    exp_en_col = next((c for c in ('explanation', 'explanation_en', 'explanation en') if c in data_frame.columns), None)
+    exp_ku_col = next((c for c in ('explanation_ku', 'explanation ku', 'explanation_kurdish') if c in data_frame.columns), None)
+
     preview_rows = []
     for _, row in data_frame.iterrows():
         raw_ans = clean_cell(row['answer']).upper()
@@ -86,7 +89,9 @@ def _parse_bilingual_question_upload(uploaded_file):
             'option_b_kurdish': clean_cell(row.get('opt b_ku', '')) if 'opt b_ku' in data_frame.columns else '',
             'option_c_kurdish': clean_cell(row.get('opt c_ku', '')) if 'opt c_ku' in data_frame.columns else '',
             'option_d_kurdish': clean_cell(row.get('opt d_ku', '')) if 'opt d_ku' in data_frame.columns else '',
-            'correct_answer': ans_char
+            'correct_answer': ans_char,
+            'explanation_en': clean_cell(row[exp_en_col]) if exp_en_col else '',
+            'explanation_ku': clean_cell(row[exp_ku_col]) if exp_ku_col else '',
         })
     return preview_rows, None
 
@@ -177,6 +182,8 @@ def process_import_confirmation():
                     option_c_kurdish=q_row.get('option_c_kurdish') or None,
                     option_d_kurdish=q_row.get('option_d_kurdish') or None,
                     correct_answer=q_row['correct_answer'],
+                    explanation_en=q_row.get('explanation_en') or None,
+                    explanation_ku=q_row.get('explanation_ku') or None,
                     subject_id=subject_record.id,
                     page_id=global_pid,
                     is_kurdish=False
@@ -232,7 +239,9 @@ def process_import_confirmation():
                     option_b_kurdish=q_row.get('option_b_kurdish') or None,
                     option_c_kurdish=q_row.get('option_c_kurdish') or None,
                     option_d_kurdish=q_row.get('option_d_kurdish') or None,
-                    correct_answer=q_row['correct_answer']
+                    correct_answer=q_row['correct_answer'],
+                    explanation_en=q_row.get('explanation_en') or None,
+                    explanation_ku=q_row.get('explanation_ku') or None,
                 )
                 db.session.add(pq)
                 if valid_pe:
@@ -874,14 +883,15 @@ def _export_bilingual_questions_csv(rows, filename):
     csv_writer_obj.writerow([
         'Question', 'Opt A', 'Opt B', 'Opt C', 'Opt D',
         'Question_KU', 'Opt A_KU', 'Opt B_KU', 'Opt C_KU', 'Opt D_KU',
-        'Answer'
+        'Answer', 'Explanation', 'Explanation_KU'
     ])
     for q in rows:
         csv_writer_obj.writerow([
             q.question_text, q.option_a, q.option_b, q.option_c, q.option_d,
             q.question_text_kurdish or '', q.option_a_kurdish or '',
             q.option_b_kurdish or '', q.option_c_kurdish or '', q.option_d_kurdish or '',
-            q.correct_answer
+            q.correct_answer,
+            q.explanation_en or '', q.explanation_ku or ''
         ])
     return Response(
         string_io_obj.getvalue(),

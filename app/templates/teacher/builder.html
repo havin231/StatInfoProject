@@ -490,7 +490,8 @@
                     {{ import_form.hidden_tag() }}
                     <div class="alert alert-info small mb-4">
                         <strong>{{ _('Required Columns:') }}</strong><br>
-                        {{ _('Question, Opt A, Opt B, Opt C, Opt D, Answer') }}
+                        {{ _('Question, Opt A, Opt B, Opt C, Opt D, Answer') }}<br>
+                        <strong>{{ _('Optional Columns:') }}</strong> {{ _('Question_KU, Opt A_KU, Opt B_KU, Opt C_KU, Opt D_KU, Explanation, Explanation_KU') }}
                     </div>
                     {{ import_form.file(class="form-control") }}
                 </div>

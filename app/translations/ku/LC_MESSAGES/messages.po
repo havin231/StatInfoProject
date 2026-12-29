@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-14 22:25+0300\n"
+"POT-Creation-Date: 2026-12-30 02:13+0300\n"
 "PO-Revision-Date: 2026-04-01 00:38+0300\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ku\n"
@@ -1439,158 +1439,158 @@ msgstr "داواکاری مامۆستایەتییەکەت نێردرا! بەڕێ
 msgid "Error submitting application. Please try again later."
 msgstr "هەڵە لە ناردنی داواکاری. تکایە دواتر هەوڵبدەرەوە."
 
-#: app/routes/content.py:114 app/routes/content.py:1491
+#: app/routes/content.py:119 app/routes/content.py:1501
 #, python-format
 msgid "Import Error: Missing columns: %(fields)s"
 msgstr "هەڵەی هاوردەکردن: ئەم ستوونانە بوونیان نییە: %(fields)s"
 
-#: app/routes/content.py:126 app/routes/content.py:1503
+#: app/routes/content.py:131 app/routes/content.py:1513
 #, python-format
 msgid "Processing Error: %(error)s"
 msgstr "هەڵەی پرۆسەکردن: %(error)s"
 
-#: app/routes/content.py:129 app/routes/content.py:1506
+#: app/routes/content.py:134 app/routes/content.py:1516
 msgid "Invalid request or file format."
 msgstr "داواکاری یان فۆرماتی پەڕگەکە نادروستە."
 
-#: app/routes/content.py:204
+#: app/routes/content.py:211
 #, python-format
 msgid "Batch Processed: %(count)s questions assigned to bank."
 msgstr "بەکۆمەڵ پرۆسە کرا: %(count)s پرسیار بۆ بانکی پرسیارەکان دیاریکران."
 
-#: app/routes/content.py:244
+#: app/routes/content.py:253
 #, python-format
 msgid "Imported %(count)s hidden exam question(s)."
 msgstr "%(count)s پرسیاری تاقیکردنەوەی شاردراوە هاوردە کرا."
 
-#: app/routes/content.py:264
+#: app/routes/content.py:273
 #, python-format
 msgid "Batch Processed: %(count)s system commands documented."
 msgstr "بە کۆمەڵ جێبەجێکرا: %(count)s فرمانی سیستەم تۆمارکرا."
 
-#: app/routes/content.py:269
+#: app/routes/content.py:278
 #, python-format
 msgid "Critical Commit Failure: %(error)s"
 msgstr "شکستهێنانی مەترسیدار لە جێبەجێکردندا: %(error)s"
 
-#: app/routes/content.py:293 app/routes/content.py:377
+#: app/routes/content.py:302 app/routes/content.py:386
 msgid "Error: The URL Slug must be unique across all subjects."
 msgstr "هەڵە: دەبێت سلەگی URL بێهاوتا بێت لە نێوان هەموو بابەتەکاندا."
 
-#: app/routes/content.py:345
+#: app/routes/content.py:354
 #, python-format
 msgid "Subject \"%(name)s\" created successfully."
 msgstr "بابەتی \"%(name)s\" بە سەرکەوتوویی دروستکرا."
 
-#: app/routes/content.py:348
+#: app/routes/content.py:357
 #, python-format
 msgid "Error creating subject: %(error)s"
 msgstr "هەڵە لە دروستکردنی بابەتدا: %(error)s"
 
-#: app/routes/content.py:378 app/routes/content.py:412
+#: app/routes/content.py:387 app/routes/content.py:421
 msgid "Edit Subject Details"
 msgstr "دەستکاریکردنی وردەکارییەکانی بابەت"
 
-#: app/routes/content.py:409
+#: app/routes/content.py:418
 msgid "Subject information updated."
 msgstr "زانیارییەکانی بابەت نوێکرایەوە."
 
-#: app/routes/content.py:484
+#: app/routes/content.py:493
 #, python-format
 msgid "Subject \"%(name)s\" and all internal content has been deleted."
 msgstr "بابەتی \"%(name)s\" و هەموو ناوەڕۆکە ناوخۆییەکانی سڕدرانەوە."
 
-#: app/routes/content.py:488
+#: app/routes/content.py:497
 #, python-format
 msgid "Deletion failed: %(error)s"
 msgstr "سڕینەوە سەرکەوتوو نەبوو: %(error)s"
 
-#: app/routes/content.py:539
+#: app/routes/content.py:548
 msgid "Lecture content published."
 msgstr "ناوەڕۆکی وانە بڵاوکرایەوە."
 
-#: app/routes/content.py:549
+#: app/routes/content.py:558
 msgid "Create New Lecture"
 msgstr "دروستکردنی وانەی نوێ"
 
-#: app/routes/content.py:590
+#: app/routes/content.py:599
 msgid "Changes saved."
 msgstr "گۆڕانکارییەکان پاشەکەوت کران."
 
-#: app/routes/content.py:603
+#: app/routes/content.py:612
 msgid "Edit Lecture Content"
 msgstr "دەستکاریکردنی ناوەڕۆکی وانە"
 
-#: app/routes/content.py:632
+#: app/routes/content.py:641
 msgid "Lecture deleted."
 msgstr "وانەکە سڕدرایەوە."
 
-#: app/routes/content.py:635
+#: app/routes/content.py:644
 #, python-format
 msgid "Error deleting lecture: %(error)s"
 msgstr "هەڵە لە سڕینەوەی وانەدا: %(error)s"
 
-#: app/routes/content.py:658
+#: app/routes/content.py:667
 msgid "Comment deleted."
 msgstr "لێدوانەکە سڕایەوە."
 
-#: app/routes/content.py:661
+#: app/routes/content.py:670
 #, python-format
 msgid "Error deleting comment: %(error)s"
 msgstr "هەڵە لە سڕینەوەی لێدواندا: %(error)s"
 
-#: app/routes/content.py:741
+#: app/routes/content.py:750
 msgid "Reply posted."
 msgstr "وەڵامەکە بڵاوکرایەوە."
 
-#: app/routes/content.py:761
+#: app/routes/content.py:770
 #, python-format
 msgid "Error posting reply: %(error)s"
 msgstr "هەڵە لە بڵاوکردنەوەی وەڵام: %(error)s"
 
-#: app/routes/content.py:763 app/routes/portal.py:1408
+#: app/routes/content.py:772 app/routes/portal.py:1408
 msgid "Reply text cannot be empty."
 msgstr "دەقی وەڵام ناتوانێت بەتاڵ بێت."
 
-#: app/routes/content.py:790
+#: app/routes/content.py:799
 msgid "Learning resource attached."
 msgstr "سەرچاوەی فێربوون هاوپێچ کرا."
 
-#: app/routes/content.py:792
+#: app/routes/content.py:801
 msgid "Attachment Error: Title and Link are required."
 msgstr "هەڵەی هاوپێچکردن: سەردێڕ و بەستەر داواکراون."
 
-#: app/routes/content.py:809
+#: app/routes/content.py:818
 msgid "Resource removed."
 msgstr "سەرچاوە سڕدرایەوە."
 
-#: app/routes/content.py:862
+#: app/routes/content.py:871
 msgid "Question Bank Spreadsheet"
 msgstr "خشتەی بانکی پرسیارەکان"
 
-#: app/routes/content.py:1055
+#: app/routes/content.py:1065
 msgid "Question updated."
 msgstr "پرسیارەکە نوێکرایەوە."
 
-#: app/routes/content.py:1058
+#: app/routes/content.py:1068
 msgid "Modify Question"
 msgstr "دەستکاریکردنی پرسیار"
 
-#: app/routes/content.py:1076
+#: app/routes/content.py:1086
 msgid "Question removed from bank."
 msgstr "پرسیارەکە لە بانک سڕدرایەوە."
 
-#: app/routes/content.py:1079
+#: app/routes/content.py:1089
 #, python-format
 msgid "Error during question deletion: %(error)s"
 msgstr "هەڵە لە کاتی سڕینەوەی پرسیارەکە: %(error)s"
 
-#: app/routes/content.py:1117
+#: app/routes/content.py:1127
 #, python-format
 msgid "Hidden Exam Assigned: %(title)s"
 msgstr "تاقیکردنەوەی شاردراوە دیاری کرا: %(title)s"
 
-#: app/routes/content.py:1119
+#: app/routes/content.py:1129
 #, python-format
 msgid ""
 "Your teacher %(teacher)s assigned you the hidden exam \"%(title)s\" (%(subject)s).\n"
@@ -1601,70 +1601,70 @@ msgstr ""
 "بەستەری تاقیکردنەوە: %(url)s\n"
 "کۆدە ٨ پیتییەکەت: %(code)s"
 
-#: app/routes/content.py:1257
+#: app/routes/content.py:1267
 #, python-format
 msgid "Hidden exam \"%(title)s\" created for %(count)s student(s) (%(notified)s notified with link & code)."
 msgstr ""
 "تاقیکردنەوەی شاردراوەی \"%(title)s\" بۆ %(count)s قوتابی دروست کرا (%(notified)s کەس بە بەستەر و کۆدەوە ئاگادار "
 "کرانەوە)."
 
-#: app/routes/content.py:1263
+#: app/routes/content.py:1273
 #, python-format
 msgid "Error creating hidden exam: %(error)s"
 msgstr "هەڵە لە دروستکردنی تاقیکردنەوەی شاردراوە: %(error)s"
 
-#: app/routes/content.py:1315
+#: app/routes/content.py:1325
 #, python-format
 msgid "Updated assigned students for \"%(title)s\" (%(added)s new student(s) emailed)."
 msgstr "قوتابییە دیاریکراوەکان بۆ \"%(title)s\" نوێکرانەوە (ئیمەیڵ بۆ %(added)s قوتابیی نوێ نێردرا)."
 
-#: app/routes/content.py:1321
+#: app/routes/content.py:1331
 #, python-format
 msgid "Error updating assigned students: %(error)s"
 msgstr "هەڵە لە نوێکردنەوەی قوتابییە دیاریکراوەکان: %(error)s"
 
-#: app/routes/content.py:1337
+#: app/routes/content.py:1347
 #, python-format
 msgid "Generated a new link for \"%(title)s\"."
 msgstr "لینکێکی نوێ دروستکرا بۆ \"%(title)s\"."
 
-#: app/routes/content.py:1340
+#: app/routes/content.py:1350
 #, python-format
 msgid "Error regenerating link: %(error)s"
 msgstr "هەڵە لە دووبارە دروستکردنەوەی لینک: %(error)s"
 
-#: app/routes/content.py:1360
+#: app/routes/content.py:1370
 msgid "Hidden exam link deleted."
 msgstr "لینکی تاقیکردنەوەی شاردراوە سڕایەوە."
 
-#: app/routes/content.py:1363
+#: app/routes/content.py:1373
 #, python-format
 msgid "Error deleting hidden exam: %(error)s"
 msgstr "هەڵە لە سڕینەوەی تاقیکردنەوەی شاردراوە: %(error)s"
 
-#: app/routes/content.py:1524
+#: app/routes/content.py:1534
 msgid "Subject exam randomization settings saved."
 msgstr "ڕێکخستنەکانی تێکەڵکردنی تاقیکردنەوەی بابەت پاشەکەوت کران."
 
-#: app/routes/content.py:1527
+#: app/routes/content.py:1537
 #, python-format
 msgid "Error saving exam settings: %(error)s"
 msgstr "هەڵە لە پاشەکەوتکردنی ڕێکخستنەکانی تاقیکردنەوەدا: %(error)s"
 
-#: app/routes/content.py:1545
+#: app/routes/content.py:1555
 msgid "Lecture quiz randomization settings saved."
 msgstr "ڕێکخستنەکانی تێکەڵکردنی کویزی وانە پاشەکەوت کران."
 
-#: app/routes/content.py:1548
+#: app/routes/content.py:1558
 #, python-format
 msgid "Error saving quiz settings: %(error)s"
 msgstr "هەڵە لە پاشەکەوتکردنی ڕێکخستنەکانی کویزدا: %(error)s"
 
-#: app/routes/content.py:1574
+#: app/routes/content.py:1584
 msgid "Hidden exam settings saved."
 msgstr "ڕێکخستنەکانی تاقیکردنەوەی شاردراوە پاشەکەوت کران."
 
-#: app/routes/content.py:1577
+#: app/routes/content.py:1587
 #, python-format
 msgid "Error saving hidden exam settings: %(error)s"
 msgstr "هەڵە لە پاشەکەوتکردنی ڕێکخستنەکانی تاقیکردنەوەی شاردراوەدا: %(error)s"
@@ -2998,8 +2998,8 @@ msgstr "ئامادەکردنی بابەت"
 msgid "Needs Translation"
 msgstr "پێویستی بە وەرگێڕان هەیە"
 
-#: app/templates/admin_dashboard.html:378 app/templates/subject.html:93 app/templates/teacher/builder.html:719
-#: app/templates/teacher/builder.html:795 app/templates/teacher/builder.html:856 app/templates/teacher/dashboard.html:482
+#: app/templates/admin_dashboard.html:378 app/templates/subject.html:93 app/templates/teacher/builder.html:720
+#: app/templates/teacher/builder.html:796 app/templates/teacher/builder.html:857 app/templates/teacher/dashboard.html:482
 msgid "Missing KU"
 msgstr "کوردی کەمە"
 
@@ -3526,7 +3526,7 @@ msgstr "هەڵە"
 msgid "Your Answer"
 msgstr "وەڵامی تۆ"
 
-#: app/templates/exam_review.html:120
+#: app/templates/admin/import_preview.html:124 app/templates/exam_review.html:120
 msgid "Explanation:"
 msgstr "ڕوونکردنەوە:"
 
@@ -4340,7 +4340,7 @@ msgstr "هیچ فەرمانێک پاشەکەوت نەکراوە"
 msgid "Add common terminal commands here to keep a safe backup of your server knowledge."
 msgstr "لێرە فەرمانە باوەکانی تێرمیناڵ زیاد بکە بۆ ئەوەی پاڵپشتییەکی پارێزراو بۆ زانیارییەکانی سێرڤەرەکەت بهێڵیتەوە."
 
-#: app/templates/admin/commands.html:145 app/templates/teacher/private_builder.html:523
+#: app/templates/admin/commands.html:145 app/templates/teacher/private_builder.html:524
 msgid "Copied!"
 msgstr "لەبەرگیراوەیە!"
 
@@ -4931,7 +4931,7 @@ msgstr "سڕینەوەی پرسیاری باو"
 msgid "No FAQs added yet. Use the form above to add your first question and answer."
 msgstr "هێشتا هیچ پرسیارێکی باو زیاد نەکراوە. فۆرمەکەی سەرەوە بەکاربهێنە بۆ زیادکردنی یەکەم پرسیار و وەڵام."
 
-#: app/templates/admin/edit_about.html:808 app/templates/teacher/builder.html:604
+#: app/templates/admin/edit_about.html:808 app/templates/teacher/builder.html:605
 msgid "The target language pane already has text. Overwrite it?"
 msgstr "پەنجەرەی زمانی مەبەست پێشتر دەقی تێدایە. بەسەریدا بنووسرێتەوە؟"
 
@@ -5485,8 +5485,8 @@ msgid "Dry-Run Automation Rule Tester"
 msgstr "تاقیکەرەوەی تاقیکاریی یاسای خۆکار"
 
 #: app/templates/admin/emails.html:1017 app/templates/admin/emails.html:1099 app/templates/teacher/builder.html:471
-#: app/templates/teacher/builder.html:498 app/templates/teacher/private_builder.html:245
-#: app/templates/teacher/private_builder.html:384
+#: app/templates/teacher/builder.html:499 app/templates/teacher/private_builder.html:245
+#: app/templates/teacher/private_builder.html:385
 msgid "Close"
 msgstr "داخستن"
 
@@ -6260,11 +6260,11 @@ msgstr "ناونیشان"
 msgid "Command"
 msgstr "فرمان"
 
-#: app/templates/admin/import_preview.html:144
+#: app/templates/admin/import_preview.html:150
 msgid "Cancel & Discard"
 msgstr "پاشگەزبوونەوە و فڕێدان"
 
-#: app/templates/admin/import_preview.html:147
+#: app/templates/admin/import_preview.html:153
 msgid "Confirm Import"
 msgstr "پشتڕاستکردنەوەی هاوردەکردن"
 
@@ -8220,8 +8220,8 @@ msgstr "پاڵ بە پاڵ EN/KU"
 msgid "Import Excel"
 msgstr "هێنانەناوەوەی ئێکسڵ"
 
-#: app/templates/teacher/builder.html:298 app/templates/teacher/builder.html:962
-#: app/templates/teacher/private_builder.html:328 app/templates/teacher/private_builder.html:677
+#: app/templates/teacher/builder.html:298 app/templates/teacher/builder.html:963
+#: app/templates/teacher/private_builder.html:328 app/templates/teacher/private_builder.html:678
 msgid "Save All Changes"
 msgstr "پاشەکەوتکردنی هەموو گۆڕانکارییەکان"
 
@@ -8293,7 +8293,7 @@ msgstr "وەشانی ئینگلیزی"
 msgid "Kurdish Version"
 msgstr "وەشانی کوردی"
 
-#: app/templates/teacher/builder.html:464 app/templates/teacher/builder.html:922
+#: app/templates/teacher/builder.html:464 app/templates/teacher/builder.html:923
 msgid "Video Preview"
 msgstr "پێشبینینی ڤیدیۆ"
 
@@ -8309,54 +8309,64 @@ msgstr "ستوونە داواکراوەکان:"
 msgid "Question, Opt A, Opt B, Opt C, Opt D, Answer"
 msgstr "پرسیار، بژاردەی ئەی، بژاردەی بی، بژاردەی سی، بژاردەی دی، وەڵام"
 
-#: app/templates/teacher/builder.html:499 app/templates/teacher/private_builder.html:385
+#: app/templates/teacher/builder.html:494 app/templates/teacher/private_builder.html:380
+msgid "Optional Columns:"
+msgstr "ستوونە ئارەزوومەندانەکان:"
+
+#: app/templates/teacher/builder.html:494 app/templates/teacher/private_builder.html:380
+msgid "Question_KU, Opt A_KU, Opt B_KU, Opt C_KU, Opt D_KU, Explanation, Explanation_KU"
+msgstr ""
+"Question_KU, Opt A_KU, Opt B_KU, Opt C_KU, Opt D_KU, Explanation, Explanation_KU (پرسیار و بژاردە کوردییەکان و "
+"ڕوونکردنەوەی ئینگلیزی/کوردی)"
+
+#: app/templates/teacher/builder.html:500 app/templates/teacher/private_builder.html:386
 msgid "Preview Questions"
 msgstr "پێشبینینی پرسیارەکان"
 
-#: app/templates/teacher/builder.html:649
+#: app/templates/teacher/builder.html:650
 msgid "The target language fields already have text. Overwrite them?"
 msgstr "خانەکانی زمانی مەبەست پێشتر دەقیان تێدایە. بەسەریاندا بنووسرێتەوە؟"
 
-#: app/templates/teacher/builder.html:714
+#: app/templates/teacher/builder.html:715
 msgid "No questions match current filter. Tap Add New Question below."
 msgstr "هیچ پرسیارێک لەگەڵ فلتەری ئێستا ناگونجێت. لە خوارەوە پرسیاری نوێ زیاد بکە."
 
-#: app/templates/teacher/builder.html:767 app/templates/teacher/builder.html:831
-#: app/templates/teacher/private_builder.html:488
+#: app/templates/teacher/builder.html:768 app/templates/teacher/builder.html:832
+#: app/templates/teacher/private_builder.html:489
 msgid "Explanation (EN, optional)"
 msgstr "ڕوونکردنەوە (ئینگلیزی، ئارەزوومەندانە)"
 
-#: app/templates/teacher/builder.html:770 app/templates/teacher/builder.html:839
-#: app/templates/teacher/private_builder.html:491
+#: app/templates/teacher/builder.html:771 app/templates/teacher/builder.html:840
+#: app/templates/teacher/private_builder.html:492
 msgid "ڕوونکردنەوە (KU, ئارەزوومەندانە)"
 msgstr "ڕوونکردنەوە (KU, ئارەزوومەندانە)"
 
-#: app/templates/teacher/builder.html:775 app/templates/teacher/builder.html:815 app/templates/teacher/builder.html:888
-#: app/templates/teacher/private_builder.html:496 app/templates/teacher/private_builder.html:588
+#: app/templates/teacher/builder.html:776 app/templates/teacher/builder.html:816 app/templates/teacher/builder.html:889
+#: app/templates/teacher/private_builder.html:497 app/templates/teacher/private_builder.html:589
 msgid "Lock Opts"
 msgstr "قوفڵدانی هەڵبژاردنەکان"
 
-#: app/templates/teacher/builder.html:790
+#: app/templates/teacher/builder.html:791
 msgid "No questions match current filter."
 msgstr "هیچ پرسیارێک لەگەڵ فلتەری ئێستا ناگونجێت."
 
-#: app/templates/teacher/builder.html:819
+#: app/templates/teacher/builder.html:820
 msgid "EN → KU"
 msgstr "EN ← KU"
 
-#: app/templates/teacher/builder.html:820
+#: app/templates/teacher/builder.html:821
 msgid "KU → EN"
 msgstr "KU ← EN"
 
-#: app/templates/teacher/builder.html:828
+#: app/templates/teacher/builder.html:829
 msgid "English"
 msgstr "ئینگلیزی"
 
-#: app/templates/teacher/builder.html:836
+#: app/templates/teacher/builder.html:837
 msgid "Kurdish (کوردی)"
 msgstr "کوردی"
 
-#: app/templates/teacher/builder.html:952
+#: app/templates/teacher/builder.html:953
 msgid "All changes saved to the Question Bank!"
 msgstr "هەموو گۆڕانکارییەکان لە بانکی پرسیارەکاندا پاشەکەوت کران!"
 
@@ -8743,23 +8753,23 @@ msgstr "لینکە دیاریکراوەکانی تاقیکردنەوە"
 msgid "Bulk Import Hidden Questions"
 msgstr "هاوردەکردنی بەکۆمەڵی پرسیارە شاردراوەکان"
 
-#: app/templates/teacher/private_builder.html:426 app/templates/teacher/private_builder.html:537
+#: app/templates/teacher/private_builder.html:427 app/templates/teacher/private_builder.html:538
 msgid "Create an exam link above first"
 msgstr "سەرەتا لینکێکی تاقیکردنەوە لە سەرەوە دروست بکە"
 
-#: app/templates/teacher/private_builder.html:442
+#: app/templates/teacher/private_builder.html:443
 msgid "No hidden questions yet. Add one below or import CSV/Excel."
 msgstr "هێشتا هیچ پرسیارێکی شاردراوە نییە. لە خوارەوە دانەیەک زیاد بکە یان لە CSV/Excel هاوردەی بکە."
 
-#: app/templates/teacher/private_builder.html:463
+#: app/templates/teacher/private_builder.html:464
 msgid "Links:"
 msgstr "بەستەرەکان:"
 
-#: app/templates/teacher/private_builder.html:599
+#: app/templates/teacher/private_builder.html:600
 msgid "No hidden questions yet. Add a row or import CSV/Excel."
 msgstr "هێشتا هیچ پرسیارێکی شاردراوە نییە. ڕیزێک زیاد بکە یان لە CSV/Excel هاوردە بکە."
 
-#: app/templates/teacher/private_builder.html:665
+#: app/templates/teacher/private_builder.html:666
 msgid "All hidden exam questions & links saved!"
 msgstr "هەموو پرسیارە شاردراوەکان و لینکەکان پاشەکەوت کران!"
 

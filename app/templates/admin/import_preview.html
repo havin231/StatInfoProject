@@ -119,6 +119,12 @@
                                             A: {{ row.option_a_kurdish }} | B: {{ row.option_b_kurdish }} | C: {{ row.option_c_kurdish }} | D: {{ row.option_d_kurdish }}
                                         </div>
                                         {% endif %}
+                                        {% if row.explanation_en or row.explanation_ku %}
+                                        <div class="text-success-emphasis small mt-1 pt-1 border-top">
+                                            {% if row.explanation_en %}<div><strong>{{ _('Explanation:') }}</strong> {{ row.explanation_en | truncate(120) }}</div>{% endif %}
+                                            {% if row.explanation_ku %}<div dir="rtl">{{ row.explanation_ku | truncate(120) }}</div>{% endif %}
+                                        </div>
+                                        {% endif %}
                                     </td>
                                     <td class="fw-bold text-success text-center">{{ row.correct_answer }}</td>
 

@@ -838,13 +838,17 @@ def builder_exam():
     form = QuestionForm()
     import_form = BulkImportForm()
 
-    # Prepare lecture list for the spreadsheet column
-    subject_lectures_list = [{'id': p.id, 'title': p.title} for p in Page.query.filter_by(subject_id=target_subject.id).all()]
+    # Prepare lecture list for the spreadsheet column + per-lecture quiz settings panel
+    subject_pages = Page.query.filter_by(subject_id=target_subject.id).order_by(Page.id.asc()).all()
+    subject_lectures_list = [{'id': p.id, 'title': p.title} for p in subject_pages]
+    lecture_q_counts = {p.id: 0 for p in subject_pages}
 
     # Use direct query instead of relationship for reliability after restoration
     existing_questions_data = []
     all_questions = Question.query.filter_by(subject_id=target_subject.id).all()
     for question in all_questions:
+        if question.page_id in lecture_q_counts:
+            lecture_q_counts[question.page_id] += 1
         existing_questions_data.append({
             'id': question.id,
             'text': question.question_text,
@@ -871,7 +875,9 @@ def builder_exam():
         title=_("Question Bank Spreadsheet"),
         subject=target_subject,
         questions_json=existing_questions_data,
-        pages=subject_lectures_list
+        pages=subject_lectures_list,
+        lecture_pages=subject_pages,
+        lecture_q_counts=lecture_q_counts,
     )
 
 
@@ -1557,6 +1563,30 @@ def update_page_quiz_settings(page_id):
         db.session.rollback()
         flash(_('Error saving quiz settings: %(error)s', error=str(e)), 'danger')
     return redirect(url_for('content.edit_page', page_id=target_page.id))
+
+
+@content.route('/teacher/subject/<int:subject_id>/lecture_quiz_settings', methods=['POST'])
+@login_required
+def update_subject_lecture_quiz_settings(subject_id):
+    """Bulk-save shuffle, option-shuffle, and question-limit settings for all lectures in a subject."""
+    target_subject = Subject.query.get_or_404(subject_id)
+    if not can_edit_subject(target_subject):
+        abort(403)
+
+    subject_pages = Page.query.filter_by(subject_id=target_subject.id).all()
+    for p in subject_pages:
+        p.quiz_shuffle_questions = bool(request.form.get(f'quiz_shuffle_questions_{p.id}'))
+        p.quiz_shuffle_options = bool(request.form.get(f'quiz_shuffle_options_{p.id}'))
+        raw_lim = request.form.get(f'quiz_question_limit_{p.id}', type=int)
+        p.quiz_question_limit = raw_lim if (raw_lim and raw_lim > 0) else None
+
+    try:
+        db.session.commit()
+        flash(_('Lecture quiz randomization & limit settings saved for %(count)d lecture(s).', count=len(subject_pages)), 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(_('Error saving quiz settings: %(error)s', error=str(e)), 'danger')
+    return redirect(url_for('content.builder_exam', subject=target_subject.id))
 
 
 @content.route('/teacher/private_exam/<int:exam_id>/settings', methods=['POST'])

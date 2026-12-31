@@ -56,7 +56,7 @@
                 <div class="small text-muted mt-2 d-flex flex-wrap align-items-center gap-1">
                     <span><i class="fas fa-chalkboard-teacher me-1 text-success"></i>{{ _('Assigned Teachers:') }}</span>
                     {% for t in assigned_teachers %}
-                    <span class="badge bg-success-subtle text-success-emphasis border">{{ t.display_name(cur_lang) }}</span>
+                    <span class="badge bg-success-subtle text-success-emphasis border">{{ teacher_label_map.get(t.id, _('Teacher')) }}</span>
                     {% endfor %}
                 </div>
                 {% endif %}
@@ -633,7 +633,7 @@
                             <option value="">{{ _('All Available Teachers & Admins') }}</option>
                             {% for t in teachers_list %}
                             <option value="{{ t.id }}">
-                                {{ t.display_name(cur_lang) }}{% if t.id in assigned_tids %} ({{ _('Your Teacher') }}){% endif %}
+                                {{ teacher_label_map.get(t.id, _('Teacher')) }}{% if t.id in assigned_tids %} ({{ _('Your Teacher') }}){% endif %}
                             </option>
                             {% endfor %}
                         </select>

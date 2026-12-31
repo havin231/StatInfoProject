@@ -436,6 +436,62 @@ def get_comment_author_profile_url(comment, subject):
     return url_for('public.teacher_public_profile', user_id=user.id)
 
 
+def get_teacher_subjects(teacher_id):
+    """Return deduplicated Subject rows taught by a teacher (via SubjectTeacher or primary teacher_id)."""
+    from app.models import Subject, SubjectTeacher
+    by_id = {}
+    for link in SubjectTeacher.query.filter_by(teacher_id=teacher_id).all():
+        if link.subject:
+            by_id[link.subject.id] = link.subject
+    for subj in Subject.query.filter_by(teacher_id=teacher_id).all():
+        if subj:
+            by_id[subj.id] = subj
+    return list(by_id.values())
+
+
+def is_teacher_name_public(teacher, subjects=None, subject_links=None):
+    """
+    True when a teacher allows showing their name publicly in the student/guest portal:
+    - False if `profile_public` or `profile_show_name` is disabled.
+    - If they teach at least one subject, also False when `show_name_on_subject` is False
+      AND none of their SubjectTeacher links has `show_name=True`.
+    """
+    if not teacher:
+        return False
+    if not (getattr(teacher, 'profile_public', False) and getattr(teacher, 'profile_show_name', False)):
+        return False
+    if subjects is None:
+        subjects = get_teacher_subjects(teacher.id)
+    if subjects:
+        if getattr(teacher, 'show_name_on_subject', False):
+            return True
+        if subject_links is None:
+            from app.models import SubjectTeacher
+            subject_links = SubjectTeacher.query.filter_by(teacher_id=teacher.id).all()
+        return any(bool(getattr(lk, 'show_name', False)) for lk in subject_links)
+    return True
+
+
+def format_teacher_portal_label(teacher, lang='en', subjects=None, subject_links=None):
+    """
+    Format a teacher's display label in the student/guest portal messaging UI:
+    - Private name: "<Subject Names> (Teacher)" (or "Teacher" / "Administrator" if 0 subjects)
+    - Public name with exactly 1 subject: "<Teacher Name> (<Subject Name>)"
+    - Public name with 0 or 2+ subjects: "<Teacher Name>"
+    """
+    if subjects is None:
+        subjects = get_teacher_subjects(teacher.id)
+    subj_names = sorted({(s.display_name(lang) or '').strip() for s in subjects if s and (s.display_name(lang) or '').strip()})
+    if is_teacher_name_public(teacher, subjects=subjects, subject_links=subject_links):
+        name = teacher.display_name(lang)
+        if len(subj_names) == 1:
+            return f"{name} ({subj_names[0]})"
+        return name
+    if subj_names:
+        return f"{', '.join(subj_names)} ({_('Teacher')})"
+    return _('Administrator') if getattr(teacher, 'is_admin', False) else _('Teacher')
+
+
 def log_admin_audit(action_type, target_type='', target_id='', summary='', details=None, commit=False):
     """Safely record an immutable AdminAuditLog entry for sensitive staff/admin actions."""
     try:

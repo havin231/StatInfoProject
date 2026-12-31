@@ -613,15 +613,16 @@
 
     document.addEventListener("DOMContentLoaded", function () {
         const isMobile = window.innerWidth < 768;
-        const tinyPlugins = 'advlist anchor autolink charmap code directionality emoticons fullscreen help image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount';
+        const tinyPlugins = 'advlist anchor autolink charmap code directionality emoticons fullscreen help hr image insertdatetime link lists media nonbreaking pagebreak preview searchreplace table visualblocks visualchars wordcount';
         const desktopCss = 'body { max-width: 21cm; min-height: 29.7cm; margin: 1cm auto; padding: 2cm; background: white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #f0f2f5; }';
         const mobileCss = 'body { max-width: 100%; margin: 0; padding: 12px; background: white; font-family: Arial, sans-serif; font-size: 16px; box-sizing: border-box; } html { background: #ffffff; }';
         const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
         const darkCss = isDark ? ' body { background: #1e1e1e !important; color: #e0e0e0; } html { background: #121212 !important; } a { color: #6ea8fe; }' : '';
         const videoCss = ' .video-container { position: relative; width: 100%; max-width: 100%; height: 0; background: #000; border-radius: 8px; margin: 1rem 0; overflow: hidden; } .video-container::before { content: ""; display: block; padding-bottom: 56.25%; width: 100%; height: 0; } .video-container iframe, .video-container video, .video-container embed { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; border-radius: 8px; }';
+        const breakCss = ' hr, hr.lecture-section-break { border: 0; border-top: 2px dashed rgba(128,128,128,0.45); margin: 1.5rem 0; opacity: 1; }';
 
-        const fullToolbar = 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link media | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl';
-        const phoneToolbar = 'undo redo | blocks | bold italic underline | bullist numlist | link image videoembed | ltr rtl';
+        const fullToolbar = 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | table image link media | sectionbreak escapebox hr | charmap emoticons pagebreak | searchreplace fullscreen preview wordcount ltr rtl';
+        const phoneToolbar = 'undo redo | blocks | bold italic underline | bullist numlist | sectionbreak escapebox | link image videoembed | ltr rtl';
 
         const msWordSettings = {
             plugins: tinyPlugins,
@@ -637,7 +638,7 @@
             extended_valid_elements: 'iframe[src|width|height|frameborder|allow|allowfullscreen|loading|style|class],video[*],source[src|type]',
             skin: isDark ? 'oxide-dark' : 'oxide',
             content_css: isDark ? 'dark' : 'default',
-            content_style: (isMobile ? mobileCss : desktopCss) + videoCss + darkCss,
+            content_style: (isMobile ? mobileCss : desktopCss) + videoCss + breakCss + darkCss,
             paste_preprocess: function (plugin, args) {
                 let content = args.content || '';
                 content = content.replace(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:embed\/|v\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/g, function (match, id) {
@@ -648,6 +649,59 @@
                 args.content = content.replace(/<o:p>.*?<\/o:p>/g, '');
             },
             setup: function (editor) {
+                function getTopLevelBlock(ed) {
+                    const body = ed.getBody();
+                    let node = ed.selection.getNode();
+                    if (!node || node === body) return null;
+                    while (node && node.parentNode && node.parentNode !== body) {
+                        node = node.parentNode;
+                    }
+                    return (node && node.parentNode === body) ? node : null;
+                }
+
+                editor.ui.registry.addButton('sectionbreak', {
+                    text: {{ _('Section Break') | tojson }},
+                    tooltip: {{ _('Insert a visual section break outside the current box or color') | tojson }},
+                    icon: 'horizontal-rule',
+                    onAction: function () {
+                        editor.undoManager.transact(function () {
+                            const body = editor.getBody();
+                            const topNode = getTopLevelBlock(editor);
+                            const hr = editor.dom.create('hr', { class: 'lecture-section-break my-4' });
+                            const newP = editor.dom.create('p', {}, '<br data-mce-bogus="1">');
+                            if (topNode && topNode.parentNode === body) {
+                                editor.dom.insertAfter(hr, topNode);
+                                editor.dom.insertAfter(newP, hr);
+                            } else {
+                                body.appendChild(hr);
+                                body.appendChild(newP);
+                            }
+                            editor.selection.setCursorLocation(newP, 0);
+                            editor.focus();
+                        });
+                    }
+                });
+
+                editor.ui.registry.addButton('escapebox', {
+                    text: {{ _('Exit Box') | tojson }},
+                    tooltip: {{ _('Exit the current box or color into a clean normal paragraph') | tojson }},
+                    icon: 'new-document',
+                    onAction: function () {
+                        editor.undoManager.transact(function () {
+                            const body = editor.getBody();
+                            const topNode = getTopLevelBlock(editor);
+                            const newP = editor.dom.create('p', {}, '<br data-mce-bogus="1">');
+                            if (topNode && topNode.parentNode === body) {
+                                editor.dom.insertAfter(newP, topNode);
+                            } else {
+                                body.appendChild(newP);
+                            }
+                            editor.selection.setCursorLocation(newP, 0);
+                            editor.focus();
+                        });
+                    }
+                });
+
                 editor.ui.registry.addButton('videoembed', {
                     text: 'Video', tooltip: 'Embed Video', icon: 'media',
                     onAction: function () {

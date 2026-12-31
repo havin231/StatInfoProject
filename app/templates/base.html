@@ -52,6 +52,36 @@
         Allows rendering of mathematical formulas.
     -->
     <script>
+        window.fitMathJaxEquations = function (root) {
+            const scope = root && root.querySelectorAll ? root : document;
+            const containers = scope.querySelectorAll('mjx-container');
+            containers.forEach(function (container) {
+                const parent = container.closest('.rich-text-content, .card-body, .exam-question-card, .list-group-item, td, th, li, p') || container.parentElement;
+                if (!parent || parent.clientWidth === 0) return;
+
+                container.style.fontSize = '';
+                container.style.overflowX = '';
+                container.style.verticalAlign = '';
+
+                const cs = window.getComputedStyle(parent);
+                const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+                const avail = Math.max(120, parent.clientWidth - padX - 8);
+                const mathEl = container.querySelector('mjx-math') || container;
+                const eqW = mathEl.getBoundingClientRect().width;
+                const isDisplay = container.getAttribute('display') === 'true';
+
+                if (eqW > avail) {
+                    const scale = Math.max(0.62, (avail / eqW) * 0.98);
+                    container.style.fontSize = scale.toFixed(3) + 'em';
+                    if (!isDisplay && mathEl.getBoundingClientRect().width > avail) {
+                        container.style.overflowX = 'auto';
+                        container.style.maxWidth = '100%';
+                        container.style.verticalAlign = 'bottom';
+                    }
+                }
+            });
+        };
+
         window.MathJax = {
             tex: {
                 inlineMath: [['$', '$'], ['\\(', '\\)']],
@@ -59,8 +89,32 @@
             },
             svg: {
                 fontCache: 'global'
+            },
+            startup: {
+                pageReady: function () {
+                    return MathJax.startup.defaultPageReady().then(function () {
+                        if (window.fitMathJaxEquations) window.fitMathJaxEquations();
+                    });
+                }
             }
         };
+
+        (function () {
+            let _mjxResizeTimer = null;
+            window.addEventListener('resize', function () {
+                clearTimeout(_mjxResizeTimer);
+                _mjxResizeTimer = setTimeout(function () {
+                    if (window.fitMathJaxEquations) window.fitMathJaxEquations();
+                }, 150);
+            });
+            document.addEventListener('toggle', function (ev) {
+                if (ev.target && ev.target.tagName === 'DETAILS' && ev.target.open && window.fitMathJaxEquations) {
+                    requestAnimationFrame(function () {
+                        window.fitMathJaxEquations(ev.target);
+                    });
+                }
+            }, true);
+        })();
     </script>
     <script type="text/javascript" id="MathJax-script" async
         src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
@@ -68,32 +122,36 @@
 
     <!--
         6. RESPONSIVE MATH FIX
-        Ensures long equations scroll instead of breaking the layout.
+        Auto-scales equations to fit mobile widths cleanly without unwanted scrollbars.
     -->
     <style>
-        /* Force MathJax containers to scroll if they exceed screen width */
-        mjx-container {
-            max-width: 100% !important;
-            overflow-x: auto !important;
-            overflow-y: hidden !important;
-            white-space: nowrap;
-            /* Prevents awkward wrapping */
+        /* Inline MathJax flows naturally inside text without tiny scrollbars */
+        mjx-container:not([display="true"]) {
+            display: inline-block;
+            max-width: 100%;
+            overflow: visible;
+            vertical-align: middle;
         }
 
-        /* Ensure display math ($$ ... $$) centers and scrolls properly */
+        /* Display math ($$ ... $$) centers cleanly and only scrolls if ultra-wide */
         mjx-container[display="true"] {
             display: block !important;
-            margin: 1em 0 !important;
+            max-width: 100% !important;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            margin: 0.75rem 0 !important;
+            padding: 0.15rem 0;
             text-align: center;
+            scrollbar-width: thin;
         }
 
-        /* Hide scrollbar for cleaner look (optional, works on Chrome/Safari) */
         mjx-container::-webkit-scrollbar {
             height: 4px;
         }
 
         mjx-container::-webkit-scrollbar-thumb {
-            background: rgba(0, 0, 0, 0.2);
+            background: rgba(128, 128, 128, 0.35);
             border-radius: 4px;
         }
     </style>

@@ -24,8 +24,8 @@ from app.models import (
     TeacherNotification, User, UserFeedback, WeakTopicMastery, calculate_age
 )
 from app.routes.helpers import (
-    find_account_by_code, find_account_by_email, generate_unified_guest_code,
-    log_admin_audit
+    find_account_by_code, find_account_by_email, format_teacher_portal_label,
+    generate_unified_guest_code, log_admin_audit
 )
 
 portal = Blueprint('portal', __name__)
@@ -609,13 +609,35 @@ def _build_portal_dashboard_context(account_type, account_obj, view_as_admin=Fal
     assigned_tids = {
         lk.teacher_id for lk in StudentTeacher.query.filter_by(student_id=account_obj.id).all()
     }
-    teachers_list = sorted(
-        all_staff,
-        key=lambda u: (0 if u.id in assigned_tids else 1, 1 if u.is_admin else 0, (u.username or '').lower())
-    )
     assigned_teachers = [
         lk.teacher for lk in StudentTeacher.query.filter_by(student_id=account_obj.id).all() if lk.teacher
     ]
+    staff_union = list({u.id: u for u in (all_staff + assigned_teachers)}.values())
+    staff_ids = [u.id for u in staff_union]
+    teacher_subjects_map = {tid: {} for tid in staff_ids}
+    teacher_links_map = {tid: [] for tid in staff_ids}
+    if staff_ids:
+        for st_link in SubjectTeacher.query.filter(SubjectTeacher.teacher_id.in_(staff_ids)).all():
+            teacher_links_map.setdefault(st_link.teacher_id, []).append(st_link)
+            if st_link.subject:
+                teacher_subjects_map.setdefault(st_link.teacher_id, {})[st_link.subject.id] = st_link.subject
+        for direct_subj in Subject.query.filter(Subject.teacher_id.in_(staff_ids)).all():
+            if direct_subj:
+                teacher_subjects_map.setdefault(direct_subj.teacher_id, {})[direct_subj.id] = direct_subj
+
+    teacher_label_map = {
+        u.id: format_teacher_portal_label(
+            u,
+            cur_lang,
+            list(teacher_subjects_map.get(u.id, {}).values()),
+            subject_links=teacher_links_map.get(u.id, []),
+        )
+        for u in staff_union
+    }
+    teachers_list = sorted(
+        all_staff,
+        key=lambda u: (0 if u.id in assigned_tids else 1, 1 if u.is_admin else 0, teacher_label_map.get(u.id, '').lower())
+    )
 
     assigned_private_exams = []
     if account_obj.is_student:
@@ -714,6 +736,7 @@ def _build_portal_dashboard_context(account_type, account_obj, view_as_admin=Fal
         'my_notifications': my_notifications,
         'unread_notif_count': unread_notif_count,
         'teachers_list': teachers_list,
+        'teacher_label_map': teacher_label_map,
         'assigned_tids': assigned_tids,
         'assigned_teachers': assigned_teachers,
         'assigned_private_exams': assigned_private_exams,

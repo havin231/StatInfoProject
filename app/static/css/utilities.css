@@ -7,6 +7,26 @@
 .rich-text-content {
     color: var(--text-main);
     line-height: 1.65;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+
+.rich-text-content p,
+.rich-text-content li,
+.rich-text-content .card,
+.rich-text-content .card-body,
+.exam-question-card {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: break-word;
+}
+
+.rich-text-content hr.lecture-section-break {
+    border: 0;
+    border-top: 2px dashed var(--bs-border-color, rgba(128, 128, 128, 0.35));
+    margin: 1.75rem 0;
+    opacity: 1;
 }
 
 .rich-text-content a {
